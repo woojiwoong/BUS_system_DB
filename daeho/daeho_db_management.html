@@ -1636,6 +1636,45 @@ main{padding-top:18px !important;}
 }
 </style>
 
+
+<style id="tab-reorder-style">
+#tabContainer .tab-btn{
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: pan-x;
+}
+#tabContainer .tab-btn:active{
+  cursor: grabbing;
+}
+#tabContainer.tab-reordering{
+  touch-action: none !important;
+  overflow-x: hidden !important;
+}
+#tabContainer .tab-btn.tab-drag-placeholder{
+  opacity: 0.28 !important;
+  border: 2px dashed #3872bd !important;
+  background: #e1ebf5 !important;
+  color: transparent !important;
+  box-shadow: none !important;
+}
+#tabContainer .tab-btn.tab-drag-placeholder *{
+  opacity: 0 !important;
+}
+.tab-drag-ghost{
+  position: fixed !important;
+  z-index: 99999 !important;
+  pointer-events: none !important;
+  margin: 0 !important;
+  transform: scale(1.05) !important;
+  opacity: 0.95 !important;
+  box-shadow: 0 12px 28px rgba(23, 47, 85, 0.32), 0 0 0 2px #f5b51b !important;
+  cursor: grabbing !important;
+  transition: none !important;
+}
+</style>
+
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -11572,6 +11611,246 @@ fit();window.addEventListener('resize',fit);
         }
 
     </script>
+
+<script id="tab-reorder-script">
+(function () {
+    const TAB_ORDER_STORAGE_KEY = 'daeho_tab_order_v1';
+
+    function getTabContainer() {
+        return document.getElementById('tabContainer');
+    }
+
+    function getVisibleTabs(container) {
+        return Array.from(container.querySelectorAll('.tab-btn')).filter(btn => {
+            const st = window.getComputedStyle(btn);
+            return st.display !== 'none' && btn.getAttribute('aria-hidden') !== 'true';
+        });
+    }
+
+    function saveTabOrder() {
+        const container = getTabContainer();
+        if (!container) return;
+        const order = Array.from(container.querySelectorAll('.tab-btn'))
+            .map(btn => btn.id)
+            .filter(Boolean);
+        try {
+            localStorage.setItem(TAB_ORDER_STORAGE_KEY, JSON.stringify(order));
+        } catch (e) {}
+    }
+
+    function restoreTabOrder() {
+        const container = getTabContainer();
+        if (!container) return;
+        let saved = null;
+        try {
+            const raw = localStorage.getItem(TAB_ORDER_STORAGE_KEY);
+            if (raw) saved = JSON.parse(raw);
+        } catch (e) {
+            saved = null;
+        }
+        if (!Array.isArray(saved) || !saved.length) return;
+
+        const byId = {};
+        Array.from(container.querySelectorAll('.tab-btn')).forEach(btn => {
+            if (btn.id) byId[btn.id] = btn;
+        });
+
+        saved.forEach(id => {
+            if (byId[id]) {
+                container.appendChild(byId[id]);
+                delete byId[id];
+            }
+        });
+        Object.values(byId).forEach(btn => container.appendChild(btn));
+    }
+
+    function initTabReorder() {
+        const container = getTabContainer();
+        if (!container || container.dataset.reorderInit === '1') return;
+        container.dataset.reorderInit = '1';
+
+        restoreTabOrder();
+
+        container.querySelectorAll('.tab-btn').forEach(btn => {
+            if (!btn.title) {
+                btn.title = '드래그(모바일: 길게 누르기)로 탭 순서 이동';
+            }
+        });
+
+        let activeBtn = null;
+        let ghost = null;
+        let isDragging = false;
+        let suppressClick = false;
+        let startX = 0;
+        let startY = 0;
+        let offsetX = 0;
+        let ghostTop = 0;
+        let longPressTimer = null;
+        let pointerId = null;
+
+        function clearLongPress() {
+            if (longPressTimer) {
+                clearTimeout(longPressTimer);
+                longPressTimer = null;
+            }
+        }
+
+        function startDrag(clientX) {
+            if (!activeBtn || isDragging) return;
+            isDragging = true;
+            suppressClick = true;
+
+            const rect = activeBtn.getBoundingClientRect();
+            offsetX = clientX - rect.left;
+            ghostTop = rect.top;
+
+            ghost = activeBtn.cloneNode(true);
+            ghost.removeAttribute('id');
+            ghost.removeAttribute('onclick');
+            ghost.classList.add('tab-drag-ghost');
+            ghost.style.width = rect.width + 'px';
+            ghost.style.height = rect.height + 'px';
+            ghost.style.left = rect.left + 'px';
+            ghost.style.top = ghostTop + 'px';
+            document.body.appendChild(ghost);
+
+            activeBtn.classList.add('tab-drag-placeholder');
+            container.classList.add('tab-reordering');
+
+            if (navigator.vibrate) {
+                try { navigator.vibrate(15); } catch (e) {}
+            }
+        }
+
+        function moveDrag(clientX) {
+            if (!isDragging || !activeBtn || !ghost) return;
+
+            ghost.style.left = (clientX - offsetX) + 'px';
+
+            const cRect = container.getBoundingClientRect();
+            if (clientX < cRect.left + 36) {
+                container.scrollLeft -= 10;
+            } else if (clientX > cRect.right - 36) {
+                container.scrollLeft += 10;
+            }
+
+            const siblings = getVisibleTabs(container).filter(btn => btn !== activeBtn);
+            for (let i = 0; i < siblings.length; i++) {
+                const sib = siblings[i];
+                const sRect = sib.getBoundingClientRect();
+                const mid = sRect.left + sRect.width / 2;
+                const activeIndex = Array.prototype.indexOf.call(container.children, activeBtn);
+                const sibIndex = Array.prototype.indexOf.call(container.children, sib);
+
+                if (clientX < mid && activeIndex > sibIndex) {
+                    container.insertBefore(activeBtn, sib);
+                    break;
+                } else if (clientX > mid && activeIndex < sibIndex) {
+                    container.insertBefore(activeBtn, sib.nextSibling);
+                    break;
+                }
+            }
+        }
+
+        function endDrag() {
+            clearLongPress();
+            if (isDragging) {
+                if (ghost && ghost.parentNode) {
+                    ghost.parentNode.removeChild(ghost);
+                }
+                if (activeBtn) {
+                    activeBtn.classList.remove('tab-drag-placeholder');
+                }
+                container.classList.remove('tab-reordering');
+                saveTabOrder();
+                setTimeout(() => { suppressClick = false; }, 80);
+            }
+            ghost = null;
+            activeBtn = null;
+            isDragging = false;
+            pointerId = null;
+        }
+
+        container.addEventListener('pointerdown', function (e) {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            const btn = e.target.closest('.tab-btn');
+            if (!btn || !container.contains(btn)) return;
+
+            activeBtn = btn;
+            pointerId = e.pointerId;
+            startX = e.clientX;
+            startY = e.clientY;
+            isDragging = false;
+
+            clearLongPress();
+            if (e.pointerType !== 'mouse') {
+                longPressTimer = setTimeout(() => {
+                    startDrag(startX);
+                }, 260);
+            }
+        });
+
+        document.addEventListener('pointermove', function (e) {
+            if (!activeBtn || (pointerId !== null && e.pointerId !== pointerId)) return;
+
+            const dx = e.clientX - startX;
+            const dy = e.clientY - startY;
+
+            if (!isDragging) {
+                if (e.pointerType === 'mouse') {
+                    if (Math.abs(dx) > 6 && Math.abs(dx) >= Math.abs(dy)) {
+                        startDrag(e.clientX);
+                    }
+                } else {
+                    if (Math.hypot(dx, dy) > 8) {
+                        clearLongPress();
+                        activeBtn = null;
+                        pointerId = null;
+                        return;
+                    }
+                }
+            }
+
+            if (isDragging) {
+                moveDrag(e.clientX);
+            }
+        });
+
+        document.addEventListener('touchmove', function (e) {
+            if (isDragging) {
+                e.preventDefault();
+            }
+        }, { passive: false });
+
+        document.addEventListener('pointerup', function (e) {
+            if (!activeBtn && !isDragging) return;
+            if (pointerId !== null && e.pointerId !== pointerId) return;
+            endDrag();
+        });
+
+        document.addEventListener('pointercancel', function (e) {
+            if (!activeBtn && !isDragging) return;
+            if (pointerId !== null && e.pointerId !== pointerId) return;
+            endDrag();
+        });
+
+        container.addEventListener('click', function (e) {
+            if (suppressClick) {
+                e.preventDefault();
+                e.stopPropagation();
+                suppressClick = false;
+            }
+        }, true);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initTabReorder);
+    } else {
+        initTabReorder();
+    }
+})();
+</script>
+
 </body>
 </html>
 <style id="driver-work-under22-final">
