@@ -2387,6 +2387,43 @@ main{padding-top:18px !important;}
 }
 </style>
 
+<style id="weekly-restore-previous-info-style">
+#weeklyDbSaveBtn{bottom:78px!important}
+#weeklyRestorePreviousInfoBtn{bottom:24px!important}
+@media(max-width:640px){
+  #weeklyDbSaveBtn{right:14px!important;bottom:62px!important;padding:10px 16px!important;font-size:13px!important}
+  #weeklyRestorePreviousInfoBtn{right:14px!important;bottom:14px!important;padding:10px 16px!important;font-size:13px!important}
+}
+</style>
+
+<style id="monthly-shift-premium-style">
+#view-monthlyShift .ms-hero {
+  background: linear-gradient(135deg, #172f55 0%, #1e3c6d 55%, #2758a0 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 26px rgba(23, 47, 85, 0.22);
+}
+#view-monthlyShift .ms-card {
+  border-color: #dbe3ee !important;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06) !important;
+}
+#view-monthlyShift .ms-card-head {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+}
+#view-monthlyShift .ms-table th {
+  font-size: 14px !important;
+  letter-spacing: -0.01em;
+}
+#view-monthlyShift .ms-table td {
+  font-size: 15px !important;
+}
+#view-monthlyShift .ms-date-chip {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  transition: transform 0.12s ease;
+}
+#view-monthlyShift .ms-date-chip:hover {
+  transform: translateY(-1px);
+}
+</style>
 </head>
 <script>
 /* v2_32: 일요일 교차근무 제거 + DB 교차 오버라이드 자동 복구 */
@@ -2415,7 +2452,7 @@ main{padding-top:18px !important;}
       // 브라우저 저장값(localStorage) 삭제: 페이지를 시작(로드)할 때마다 항상 실행
       // (접속토큰·운행환경 설정은 유지)
       {
-        const keep = ["taejin_access_token_v1", "taejin_dispatch_env_times", "taejin_dispatch_env_vehicle_counts"];
+        const keep = ["taejin_access_token_v1", "taejin_dispatch_env_times", "taejin_dispatch_env_vehicle_counts", "taejin_tab_order_v1"];
         const purge = [];
         for (let i = 0; i < localStorage.length; i++) {
           const k = localStorage.key(i) || "";
@@ -3430,6 +3467,53 @@ main{padding-top:18px !important;}
           : (Array.isArray(window.SHIFT_WORK_SEQS) ? window.SHIFT_WORK_SEQS : [1, 5, 18]),
         savedAt: serverTimestamp()
       };
+      // ★ 주별통합 DB저장에서도 배차시작설정 체크 시 선택한 실제 날짜를 같은 월 문서에 저장합니다.
+      // 이전 수정은 다른 저장 경로에만 들어가 있어 weeklyDbSaveBtn의 저장 함수에는 반영되지 않았습니다.
+      try {
+        const __startCheckEl = document.getElementById('monthlyOffDispatchStartCheck');
+        const __startChecked = (typeof isMonthlyOffDispatchStartChecked === 'function')
+          ? !!isMonthlyOffDispatchStartChecked()
+          : !!(__startCheckEl && __startCheckEl.checked);
+        if (__startChecked) {
+          const __syEl = document.getElementById('monthlyOffDispatchStartYear');
+          const __smEl = document.getElementById('monthlyOffDispatchStartMonth');
+          const __sdEl = document.getElementById('monthlyOffDispatchStartDay');
+          let __startY = Number(__syEl && __syEl.value);
+          let __startM = Number(__smEl && __smEl.value);
+          let __startD = Number(__sdEl && __sdEl.value);
+          // DOM 값이 비어 있을 때만 전역 getter를 보조 경로로 사용합니다.
+          if ((!__startY || !__startM || !__startD) && typeof getMonthlyOffDispatchStart === 'function') {
+            const __picked = getMonthlyOffDispatchStart();
+            if (__picked) {
+              __startY = Number(__picked.y || __picked.year);
+              __startM = Number(__picked.m || __picked.month);
+              __startD = Number(__picked.d || __picked.day);
+            }
+          }
+          const __maxStartDay = (__startY && __startM >= 1 && __startM <= 12)
+            ? new Date(__startY, __startM, 0).getDate() : 0;
+          if (!__startY || !__startM || !__startD || __startM < 1 || __startM > 12 || __startD < 1 || __startD > __maxStartDay) {
+            throw new Error('배차시작설정이 체크되어 있지만 선택된 배차시작일자가 올바르지 않습니다. 년·월·일을 확인하세요.');
+          }
+          if (__startY !== y || __startM !== m) {
+            throw new Error('선택한 배차시작일(' + __startY + '년 ' + __startM + '월)이 현재 저장 월(' + y + '년 ' + m + '월)과 다릅니다.');
+          }
+          const __startIso = __startY + '-' + String(__startM).padStart(2, '0') + '-' + String(__startD).padStart(2, '0');
+          payload.dispatchPatternStart = __startIso;
+          payload.dispatchPatternStartYmd = { y: __startY, m: __startM, d: __startD };
+          payload.dispatchPatternEffectiveFrom = __startIso;
+          payload.dispatchPatternEffectiveFromYmd = { y: __startY, m: __startM, d: __startD };
+          payload.dispatchPatternStartEnabled = true;
+          // 다음 로직/화면도 동일한 저장 날짜를 사용하도록 전역 기준을 동기화합니다.
+          window.__dispatchPatternStart = { y: __startY, m: __startM, d: __startD, iso: __startIso };
+          window.__dispatchPatternEffectiveFrom = { y: __startY, m: __startM, d: __startD, iso: __startIso };
+          try { localStorage.setItem('taejin_dispatch_pattern_start', JSON.stringify(window.__dispatchPatternStart)); } catch (e) {}
+          try { localStorage.setItem('taejin_dispatch_pattern_effective_from', JSON.stringify(window.__dispatchPatternEffectiveFrom)); } catch (e) {}
+        }
+      } catch (__startSaveError) {
+        // 체크된 날짜가 유효하지 않으면 날짜 누락 상태로 저장하지 않도록 전체 저장을 중단합니다.
+        if (__startSaveError && __startSaveError.message) throw __startSaveError;
+      }
       // ★ 정규/스페어 버전 타임라인 저장
       //   적용일 이전 = baseline(기존 테이블), 적용일 이후 = 변경된 정규/스페어
       //   주별통합 「데이타저장」에서도 반드시 함께 저장해야 화면·재로드가 일치함
@@ -3746,6 +3830,19 @@ main{padding-top:18px !important;}
             }
           }
         } catch (e) {}
+        // DB 저장 시에는 체크박스 옆에 실제 표시된 배차시작 년·월·일 선택값을 최우선으로 사용합니다.
+        // localStorage 값이 오래되었거나 휴무일자 기본값과 달라도 화면에서 선택한 날짜가 DB에 저장되도록 합니다.
+        try {
+          const startYearEl = document.getElementById('monthlyOffDispatchStartYear');
+          const startMonthEl = document.getElementById('monthlyOffDispatchStartMonth');
+          const startDayEl = document.getElementById('monthlyOffDispatchStartDay');
+          const selectedY = Number(startYearEl && startYearEl.value);
+          const selectedM = Number(startMonthEl && startMonthEl.value);
+          const selectedD = Number(startDayEl && startDayEl.value);
+          if (selectedY && selectedM >= 1 && selectedM <= 12 && selectedD >= 1 && selectedD <= daysInMonthForSelect(selectedY, selectedM)) {
+            sy = selectedY; sm = selectedM; sd = selectedD;
+          }
+        } catch (e) { console.warn('[배차시작] 선택 날짜 확인 실패', e); }
         appliedStart = {
           y: Number(sy), m: Number(sm), d: Number(sd),
           iso: Number(sy) + '-' + String(sm).padStart(2, '0') + '-' + String(sd).padStart(2, '0'),
@@ -4050,10 +4147,12 @@ main{padding-top:18px !important;}
       } catch (e) { console.warn('[배차시작] 저장 분할 준비 실패', e); }
       // 체크 시 / 미체크+신규 문서 시에만 배차시작 기록. 기존 문서는 덮지 않음.
       if (appliedStart) {
+        // 체크된 상태에서 저장한 실제 배차시작일을 문자열/년월일 객체 두 형식으로 함께 보존합니다.
         payload.dispatchPatternStart = appliedStart.iso;
         payload.dispatchPatternStartYmd = {
           y: appliedStart.y, m: appliedStart.m, d: appliedStart.d
         };
+        payload.dispatchPatternStartEnabled = true;
         // 체크 분할 적용 시: 시작일 이전 유지용 전달 기준일 함께 저장
         try {
           if (appliedStart.source === 'checkbox' && window.__dispatchPatternPriorStart) {
@@ -5065,6 +5164,16 @@ main{padding-top:18px !important;}
           const dps = (data && data.dispatchPatternStartYmd) ? data.dispatchPatternStartYmd
             : (data && data.dispatchPatternStart) ? data.dispatchPatternStart : null;
           if (dps) {
+            // 인쇄 카드의 날짜 표시 전용 값이며 실제 배차 패턴 상태에는 영향을 주지 않습니다.
+            try {
+              if (typeof dps === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dps)) {
+                const __pDisplay = dps.split('-').map(Number);
+                window.__weeklyDisplayDispatchStart = { y: __pDisplay[0], m: __pDisplay[1], d: __pDisplay[2] };
+              } else if (dps && typeof dps === 'object') {
+                window.__weeklyDisplayDispatchStart = { y: Number(dps.y || dps.year), m: Number(dps.m || dps.month), d: Number(dps.d || dps.day) };
+              }
+              if (typeof window.updateWeeklyDispatchStartDateDisplay === 'function') window.updateWeeklyDispatchStartDateDisplay();
+            } catch (__displayDateError) {}
             let yy, mm, dd;
             if (typeof dps === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dps)) {
               const p = dps.split('-').map(Number); yy = p[0]; mm = p[1]; dd = p[2];
@@ -5312,11 +5421,314 @@ main{padding-top:18px !important;}
   } else {
     initAccessControl();
   }
+
+
+  // 주별통합: 배차시작일 전날까지 기존 정규·스페어 기준정보를 복원하고,
+  // 배차시작일 이후의 변경 이력은 그대로 보존합니다.
+  window.restorePreviousDispatchInfo = async function () {
+    const btn = document.getElementById('weeklyRestorePreviousInfoBtn');
+    if (!btn || btn.disabled || btn.style.display === 'none') return;
+
+    const clone = function (value) {
+      return JSON.parse(JSON.stringify(value == null ? {} : value));
+    };
+    const oldLabel = btn.textContent;
+    try {
+      btn.disabled = true;
+      btn.textContent = '정리 중...';
+
+      const y = Number(window.currentYear);
+      const m = Number(window.currentMonth);
+      if (!y || !m || m < 1 || m > 12) {
+        throw new Error('현재 주별통합 화면의 년·월을 확인할 수 없습니다.');
+      }
+
+      const monthlyKey = (typeof window.primaryMonthKey === 'function')
+        ? window.primaryMonthKey(y, m)
+        : y + '_' + String(m).padStart(2, '0');
+      const ref = doc(db, 'taejinSchedules', monthlyKey);
+      const snap = await withTimeout(getDoc(ref), 8000);
+      if (!snap || !snap.exists()) {
+        throw new Error(y + '년 ' + m + '월 DB 문서를 찾을 수 없습니다.');
+      }
+      const data = snap.data() || {};
+
+      // 현재 문서에 저장된 실제 배차시작일을 읽습니다.
+      // Ymd 필드가 빈 객체여도 Start 문자열 필드에 유효한 날짜가 있으면
+      // 반드시 다음 후보를 검사하도록 각 필드를 독립적으로 파싱합니다.
+      const __parseDispatchStartDate = function (raw) {
+        if (!raw) return null;
+        if (typeof raw === 'string') {
+          const match = raw.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+          if (!match) return null;
+          const yy = Number(match[1]), mm = Number(match[2]), dd = Number(match[3]);
+          if (yy && mm >= 1 && mm <= 12 && dd >= 1 && dd <= daysInMonthForSelect(yy, mm)) return { y: yy, m: mm, d: dd };
+          return null;
+        }
+        if (typeof raw === 'object') {
+          const yy = Number(raw.y != null ? raw.y : raw.year);
+          const mm = Number(raw.m != null ? raw.m : raw.month);
+          const dd = Number(raw.d != null ? raw.d : raw.day);
+          if (yy && mm >= 1 && mm <= 12 && dd >= 1 && dd <= daysInMonthForSelect(yy, mm)) return { y: yy, m: mm, d: dd };
+        }
+        return null;
+      };
+      const start = __parseDispatchStartDate(data.dispatchPatternStartYmd)
+        || __parseDispatchStartDate(data.dispatchPatternStart)
+        || __parseDispatchStartDate(data.dispatchPatternEffectiveFromYmd)
+        || __parseDispatchStartDate(data.dispatchPatternEffectiveFrom);
+      const sy = Number(start && start.y);
+      const sm = Number(start && start.m);
+      const sd = Number(start && start.d);
+      if (!sy || !sm || !sd) {
+        throw new Error('DB 문서에 저장된 배차시작일자가 없습니다.');
+      }
+      if (sy !== y || sm !== m) {
+        throw new Error('DB에 저장된 배차시작일(' + sy + '년 ' + sm + '월)이 현재 선택 월과 다릅니다.');
+      }
+      if (sd <= 1) {
+        throw new Error('배차시작일이 1일이므로 변경전 정보를 적용할 날짜가 없습니다.');
+      }
+
+      const rawVersions = Array.isArray(data.offListSelVersions)
+        ? clone(data.offListSelVersions) : [];
+      let baseline = (data.offListSelBaseline && typeof data.offListSelBaseline === 'object'
+        && Object.keys(data.offListSelBaseline).length)
+        ? clone(data.offListSelBaseline) : null;
+      if (!baseline) {
+        const baseRow = rawVersions.find(function (v) {
+          return Number(v && v.y) === 0 && Number(v && v.m) === 0
+            && v.sel && typeof v.sel === 'object' && Object.keys(v.sel).length;
+        });
+        if (baseRow) baseline = clone(baseRow.sel);
+      }
+      if (!baseline || !Object.keys(baseline).length) {
+        throw new Error('DB에 변경전 정규·스페어 기준정보가 없습니다. 원본 기준정보를 확인한 뒤 다시 실행하세요.');
+      }
+
+      // 기존 baseline(0/0)과 이번 달 시작일 이전 이력은 먼저 모두 제거합니다.
+      // baseline은 아래에서 변경전 차량1 기준으로 단 한 건만 다시 추가합니다.
+      // 기존 코드처럼 baseline을 남겨 둔 채 새 baseline을 뒤에 추가하면,
+      // DB 불러오기 로직의 find()가 오래된 첫 번째 baseline을 선택해
+      // 변경전정보 정리 결과가 화면에 반영되지 않는 문제가 발생합니다.
+      // 다른 달의 이력과 시작일 당일 및 그 이후 이력은 그대로 보존합니다.
+      const nextVersions = rawVersions.filter(function (v) {
+        const vy = Number(v && v.y) || 0;
+        const vm = Number(v && v.m) || 0;
+        const vd = Number(v && v.d) || 1;
+        if (vy === 0 && vm === 0) return false;
+        if (vy === y && vm === m && vd < sd) return false;
+        return true;
+      });
+
+      // ===== 변경전 정규정보 탭 스냅샷: 차량1(변경전) / 차량2(변경후) =====
+      // 조코드→차량번호 맵을 선택키(line|busNo|조)에 반영해
+      // 1일~시작일 전 = 차량1, 시작일~ = 차량2 로 주별통합에 표시합니다.
+      const __buildJoSelFromJoBusMap = function (joBusMap, baseSel) {
+        const out = clone(baseSel || {});
+        // 기존 |조 키 제거 후 스냅샷 기준으로 재기록
+        Object.keys(out).forEach(function (k) {
+          if (/\|조$/.test(k)) delete out[k];
+        });
+        if (!joBusMap || typeof joBusMap !== 'object') return out;
+        let busList = [];
+        try {
+          const routes = (window.appData && window.appData.routes) || {};
+          if (typeof getOrderedBusList === 'function') {
+            busList = getOrderedBusList(routes) || [];
+          } else {
+            Object.keys(routes).forEach(function (rn) {
+              (routes[rn] || []).forEach(function (b) {
+                busList.push({ line: rn, busNo: String(b.busNo || '') });
+              });
+            });
+          }
+        } catch (e) { busList = []; }
+        const norm = function (s) {
+          return String(s || '').replace(/\s+/g, '').replace(/호$/g, '');
+        };
+        Object.keys(joBusMap).forEach(function (jo) {
+          const jc = String(jo || '').replace(/\s+/g, '');
+          const cell = String(joBusMap[jo] || '').trim();
+          if (!jc || !cell) return;
+          const cellN = norm(cell);
+          const cellTail = cellN.replace(/^.*?([0-9]{3,})$/, '$1');
+          let matched = null;
+          for (let i = 0; i < busList.length; i++) {
+            const bn = String(busList[i].busNo || '');
+            const bnN = norm(bn);
+            if (bnN === cellN || bnN.endsWith(cellN) || cellN.endsWith(bnN)) {
+              matched = busList[i]; break;
+            }
+            const bnTail = bnN.replace(/^.*?([0-9]{3,})$/, '$1');
+            if (cellTail && bnTail && cellTail === bnTail) { matched = busList[i]; break; }
+          }
+          if (matched && matched.line && matched.busNo) {
+            out[String(matched.line) + '|' + String(matched.busNo) + '|조'] = jc;
+          }
+        });
+        return out;
+      };
+
+      // 차량1: 변경전 정규정보 탭 before / 없으면 baseline의 |조 에서 복원
+      let vehicle1Map = null;
+      try {
+        if (window.__prevJoSnapshot && window.__prevJoSnapshot.before
+            && typeof window.__prevJoSnapshot.before === 'object'
+            && Object.keys(window.__prevJoSnapshot.before).length) {
+          vehicle1Map = clone(window.__prevJoSnapshot.before);
+        }
+      } catch (e) {}
+      if (!vehicle1Map) {
+        // baseline 선택값에서 조→차량 역맵 구성
+        vehicle1Map = {};
+        try {
+          Object.keys(baseline).forEach(function (k) {
+            const m = String(k).match(/^(.+)\|(.+)\|조$/);
+            if (!m) return;
+            const jo = String(baseline[k] || '').replace(/\s+/g, '');
+            if (/^\d+-\d+$/.test(jo)) vehicle1Map[jo] = String(m[2]);
+          });
+        } catch (e) {}
+      }
+
+      // 차량2: 변경전 정규정보 탭 final → 현재 표 → live 선택
+      let vehicle2Map = null;
+      try {
+        if (window.__prevJoSnapshot && window.__prevJoSnapshot.final
+            && typeof window.__prevJoSnapshot.final === 'object'
+            && Object.keys(window.__prevJoSnapshot.final).length) {
+          vehicle2Map = clone(window.__prevJoSnapshot.final);
+        }
+      } catch (e) {}
+      if (!vehicle2Map) {
+        try {
+          if (typeof window.readJoMap === 'function') vehicle2Map = window.readJoMap();
+          else if (typeof readJoMap === 'function') vehicle2Map = readJoMap();
+        } catch (e) {}
+      }
+      if (!vehicle2Map || !Object.keys(vehicle2Map).length) {
+        vehicle2Map = {};
+        try {
+          const live = (window.monthlyOffListSelections && typeof window.monthlyOffListSelections === 'object')
+            ? window.monthlyOffListSelections : {};
+          Object.keys(live).forEach(function (k) {
+            const m = String(k).match(/^(.+)\|(.+)\|조$/);
+            if (!m) return;
+            const jo = String(live[k] || '').replace(/\s+/g, '');
+            if (/^\d+-\d+$/.test(jo)) vehicle2Map[jo] = String(m[2]);
+          });
+        } catch (e) {}
+      }
+
+      // baseline(시작일 이전용)에 차량1 조코드 반영
+      const baselineWithV1 = __buildJoSelFromJoBusMap(vehicle1Map, baseline);
+      // 시작일 이후용: 현재 live 선택 + 차량2 조코드
+      let liveSel = {};
+      try {
+        liveSel = (window.monthlyOffListSelections && Object.keys(window.monthlyOffListSelections).length)
+          ? clone(window.monthlyOffListSelections)
+          : clone(data.monthlyOffListSelections || baseline);
+      } catch (e) { liveSel = clone(baseline); }
+      const liveWithV2 = __buildJoSelFromJoBusMap(vehicle2Map, liveSel);
+
+      // 기존 baseline과 월 1일 = 차량1 조코드·번호 기준
+      nextVersions.push({ y: 0, m: 0, d: 0, sel: clone(baselineWithV1), note: 'baseline-restored-vehicle1' });
+      nextVersions.push({ y: y, m: m, d: 1, sel: clone(baselineWithV1), note: 'previous-info-restored-vehicle1' });
+      // 시작일 당일 버전: 차량2 조코드·번호 (없으면 추가, 있으면 |조 만 차량2로 갱신)
+      let startRow = nextVersions.find(function (v) {
+        return Number(v && v.y) === y && Number(v && v.m) === m && Number(v && v.d) === sd;
+      });
+      if (startRow) {
+        startRow.sel = __buildJoSelFromJoBusMap(vehicle2Map, startRow.sel || liveWithV2);
+        startRow.note = String(startRow.note || '') + '+vehicle2';
+      } else {
+        nextVersions.push({ y: y, m: m, d: sd, sel: clone(liveWithV2), note: 'start-vehicle2' });
+      }
+      nextVersions.sort(function (a, b) {
+        function stamp(v) {
+          const vy = Number(v && v.y) || 0;
+          const vm = Number(v && v.m) || 0;
+          if (!vy || !vm) return -8640000000000000;
+          return Date.UTC(vy, vm - 1, Number(v.d) || 1);
+        }
+        return stamp(a) - stamp(b);
+      });
+
+      // 저장 전 구조 검증: baseline은 1건, 월 1일은 변경전 차량1,
+      // 배차시작일은 변경후 차량2 기준으로 정확히 1건이어야 합니다.
+      const baselineRows = nextVersions.filter(function (v) {
+        return Number(v && v.y) === 0 && Number(v && v.m) === 0;
+      });
+      const dayOneRows = nextVersions.filter(function (v) {
+        return Number(v && v.y) === y && Number(v && v.m) === m && Number(v && v.d) === 1;
+      });
+      const startRows = nextVersions.filter(function (v) {
+        return Number(v && v.y) === y && Number(v && v.m) === m && Number(v && v.d) === sd;
+      });
+      if (baselineRows.length !== 1 || dayOneRows.length !== 1 || startRows.length !== 1) {
+        throw new Error('변경전정보 정리 검증 실패: 기준정보 날짜 이력이 중복되었거나 누락되었습니다.');
+      }
+
+      // 변경전 정규정보 스냅샷을 차량1/차량2로 확정 (주별통합 표시용)
+      try {
+        window.__prevJoSnapshot = {
+          before: clone(vehicle1Map || {}),
+          final: clone(vehicle2Map || {}),
+          stamp: (window.__prevJoSnapshot && window.__prevJoSnapshot.stamp) || '',
+          frozen: true
+        };
+      } catch (eSnap) {}
+      // 배차시작 분할 기준일 동기화 (getJoCodeForBus 날짜 분기용)
+      try {
+        window.__dispatchPatternEffectiveFrom = { y: sy, m: sm, d: sd, iso: sy + '-' + String(sm).padStart(2,'0') + '-' + String(sd).padStart(2,'0') };
+        window.__dispatchPatternEffectiveFromUtc = Date.UTC(sy, sm - 1, sd);
+        window.__monthlyOffDispatchStartEnabled = true;
+        const chk = document.getElementById('monthlyOffDispatchStartCheck');
+        if (chk) chk.checked = true;
+      } catch (eEff) {}
+
+      // 변경된 필드만 병합 저장합니다. routes, 휴무, 배차표 등 다른 DB 데이터는 건드리지 않습니다.
+      await withTimeout(setDoc(ref, {
+        offListSelVersions: nextVersions,
+        offListSelBaseline: baselineWithV1
+      }, { merge: true }), 8000);
+
+      // 화면의 운영 타임라인도 같은 내용으로 갱신합니다.
+      window.__offListSelVersions = clone(nextVersions);
+      window.__offListSelVersionsDbRaw = clone(nextVersions);
+      window.__monthlyOffListSelectionsDocSnapshot = clone(baselineWithV1);
+      window.__infoApplyHold = null;
+      try { if (typeof invalidateOperationalJoCodeMap === 'function') invalidateOperationalJoCodeMap(); } catch (e) {}
+      try { window.monthlySimulationCache = null; window.monthlySimulationCacheKey = ''; window.__simSigLast = ''; } catch (e) {}
+      try { if (typeof window.invalidatetaejinDocCache === 'function') window.invalidatetaejinDocCache(y, m); } catch (e) {}
+      try {
+        if (typeof window.renderAllViews === 'function') window.renderAllViews();
+        else if (typeof window.renderAllWeeklyView === 'function') window.renderAllWeeklyView();
+      } catch (renderError) {
+        console.error('[변경전정보 정리] 화면 갱신 오류:', renderError);
+      }
+
+      // 완료/오류 팝업 이벤트는 표시하지 않습니다.
+      const displayBox = document.getElementById('weeklyDispatchStartDateBox');
+      if (displayBox) displayBox.classList.add('weekly-start-date-cleanup-done');
+    } catch (error) {
+      console.error('[변경전정보 정리] 실패:', error);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = oldLabel;
+      try {
+        if (typeof window.updateWeeklyDbSaveButton === 'function') window.updateWeeklyDbSaveButton();
+      } catch (e) {}
+    }
+  };
 </script>
 
 <!-- 주별통합 전용 DB저장 버튼 -->
 <button id="weeklyDbSaveBtn" type="button" onclick="saveCurrentDataToDB()"
  style="display:none;position:fixed;bottom:24px;right:24px;z-index:9998;background:#dc2626;color:white;border:1px solid rgba(255,255,255,.25);border-radius:50px;padding:12px 22px;font-size:15px;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.18);cursor:pointer;font-family:'Noto Sans KR',sans-serif;">변경데이타저장</button>
+<button id="weeklyRestorePreviousInfoBtn" type="button" onclick="restorePreviousDispatchInfo()"
+ style="display:none;position:fixed;bottom:24px;right:24px;z-index:9997;background:#334155;color:white;border:1px solid rgba(255,255,255,.25);border-radius:50px;padding:12px 22px;font-size:15px;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.18);cursor:pointer;font-family:'Noto Sans KR',sans-serif;white-space:nowrap;">변경전정보 정리</button>
 
 
 <!-- 배차기본환경설정 모달 -->
@@ -5587,6 +5999,9 @@ main{padding-top:18px !important;}
                 <button onclick="switchTab('info')" id="tab-info" class="tab-btn premium-tab">
                     <i data-lucide="bus-front"></i><span>정규/스페어 정보</span>
                 </button>
+                <button onclick="switchTab('monthlyShift')" id="tab-monthlyShift" class="tab-btn premium-tab">
+                    <i data-lucide="clock"></i><span>월시프트현황</span>
+                </button>
             </div>
         </div>
     </nav>
@@ -5719,6 +6134,10 @@ main{padding-top:18px !important;}
                         <div class="weekly-export-desc">순번·오전/오후근무·배차시간 · A4 1장 이미지 (개별 / ZIP)</div>
                     </div>
                     <i data-lucide="chevron-right" class="weekly-export-arrow"></i>
+                </div>
+                <div id="weeklyDispatchStartDateBox" class="weekly-dispatch-start-box no-print">
+                    <label for="weeklyDispatchStartDateInput">배차시작일자</label>
+                    <input type="text" id="weeklyDispatchStartDateInput" value="" placeholder="배차시작일자" readonly aria-readonly="true">
                 </div>
                 <div class="weekly-export-card daily-export-card daily-print-card no-print" onclick="openDailyPrintModal()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ') openDailyPrintModal();">
                     <div class="weekly-export-icon daily-export-icon"><i data-lucide="printer"></i></div>
@@ -5968,6 +6387,76 @@ main{padding-top:18px !important;}
                 </div>
             </section>
 
+            <!-- 탭: 월시프트현황 -->
+            <section id="view-monthlyShift" class="tab-content hidden">
+                <div class="ms-hero mb-4 rounded-2xl p-4 sm:p-5 text-white shadow-md">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div>
+                            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 border border-amber-300/40 text-amber-200 text-[12px] font-extrabold tracking-wider mb-1.5">
+                                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> MONTHLY SHIFT
+                            </div>
+                            <h2 class="text-[18px] sm:text-[20px] font-black tracking-tight flex items-center gap-2 text-white">
+                                <i data-lucide="clock" class="w-5 h-5 text-amber-300"></i> 월시프트현황
+                            </h2>
+                            <div id="monthlyShiftMonthTitle" class="text-[14px] font-bold text-blue-100 mt-1">2026년 9월</div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span id="monthlyShiftSummaryBadge" class="px-3.5 py-1.5 rounded-xl bg-white/15 border border-white/20 text-white text-[13px] font-extrabold backdrop-blur-xs">총 0명 · 0회</span>
+                            <span id="monthlyShiftZeroSummaryBadge" class="px-3.5 py-1.5 rounded-xl bg-amber-400/20 border border-amber-300/40 text-amber-100 text-[13px] font-extrabold">미해당 0명</span>
+                        </div>
+                    </div>
+                    <p class="mt-2.5 text-[13px] text-blue-100/90 font-medium leading-relaxed">
+                        주별통합 배차표의 <span class="font-black text-amber-200 underline underline-offset-2">S(시프트 근무)</span>에 해당하는 오후 근무 기사별 일자와 미해당 기사 현황입니다.
+                    </p>
+                </div>
+
+                <!-- 상단 테이블: S 해당 기사 -->
+                <div class="ms-card mb-5 rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                    <div class="ms-card-head px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+                            <span class="text-[15px] font-black text-slate-800">시프트(S) 배정 기사</span>
+                        </div>
+                        <span id="monthlyShiftAssignedCount" class="text-[13px] font-extrabold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">0명</span>
+                    </div>
+                    <div class="w-full overflow-x-auto">
+                        <table class="w-full text-center border-collapse ms-table">
+                            <thead>
+                                <tr class="border-b border-slate-200">
+                                    <th class="px-3 py-3 text-center font-black w-16 whitespace-nowrap">순번</th>
+                                    <th class="px-3 py-3 text-center font-black w-28 sm:w-36 whitespace-nowrap">기사명</th>
+                                    <th class="px-3 py-3 text-center font-black">시프트일자</th>
+                                </tr>
+                            </thead>
+                            <tbody id="monthlyShiftTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 하단 테이블: S 0회 (미해당) 기사 -->
+                <div class="ms-card rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                    <div class="ms-card-head px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                            <span class="text-[15px] font-black text-slate-800">시프트(S) 미해당 기사</span>
+                        </div>
+                        <span id="monthlyShiftUnassignedCount" class="text-[13px] font-extrabold text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">0명</span>
+                    </div>
+                    <div class="w-full overflow-x-auto">
+                        <table class="w-full text-center border-collapse ms-table">
+                            <thead>
+                                <tr class="border-b border-slate-200">
+                                    <th class="px-3 py-3 text-center font-black w-16 whitespace-nowrap">순번</th>
+                                    <th class="px-3 py-3 text-center font-black w-28 sm:w-36 whitespace-nowrap">기사명</th>
+                                    <th class="px-3 py-3 text-center font-black">시프트일자</th>
+                                </tr>
+                            </thead>
+                            <tbody id="monthlyShiftZeroTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
             <!-- 탭: 휴무자명단작성 -->
             <section id="view-monthlyOffList" class="tab-content hidden">
                 <div class="mb-5 pb-3 border-b border-slate-100">
@@ -6105,7 +6594,7 @@ main{padding-top:18px !important;}
     </div>
 
     <!-- 년·월 선택 → 서버 데이터 불러오기 (환영 / 데이타불러오기 공용) · 문서 목록 선택 -->
-    <div id="welcomeModal" class="fixed inset-0 z-[60] flex items-center justify-center hidden p-3" style="background:rgba(10,18,35,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);">
+    <div id="welcomeModal" class="fixed inset-0 z-[60] flex items-center justify-center hidden p-3" style="z-index:100000!important;padding-top:max(12px, env(safe-area-inset-top));padding-bottom:max(12px, env(safe-area-inset-bottom));background:rgba(10,18,35,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);">
         <div class="w-full overflow-hidden rounded-[20px] border border-white/15 bg-white shadow-2xl flex flex-col" style="max-width:440px;max-height:min(88vh,720px);">
             <div class="relative flex-none px-5 pt-4 pb-3.5 overflow-hidden" style="background:linear-gradient(145deg,#122039 0%,#1b3762 45%,#2758a0 100%);">
                 <div class="flex items-start justify-between gap-3">
@@ -6319,6 +6808,13 @@ main{padding-top:18px !important;}
     </div>
 
 <!-- ===== 일일배차표 인쇄 (미리보기 · 용지선택 · 인쇄) ===== -->
+<style id="weekly-dispatch-start-date-box-style">
+#weeklyDispatchStartDateBox{display:flex;align-items:center;gap:10px;margin:0 0 9px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:12px;background:linear-gradient(135deg,#f8fafc,#eef2ff);}
+#weeklyDispatchStartDateBox label{flex:0 0 auto;font-size:12px;font-weight:900;color:#334155;white-space:nowrap;}
+#weeklyDispatchStartDateInput{flex:1;min-width:0;height:38px;padding:0 12px;border:1.5px solid #cbd5e1;border-radius:9px;background:#fff;color:#1e293b;font-family:inherit;font-size:14px;font-weight:900;letter-spacing:.02em;}
+#weeklyDispatchStartDateInput::placeholder{color:#94a3b8;font-weight:700;}
+@media(max-width:640px){#weeklyDispatchStartDateBox{padding:8px 10px;}#weeklyDispatchStartDateInput{height:36px;font-size:13px;}}
+</style>
 <style id="daily-print-style">
 .daily-print-card{background:linear-gradient(135deg,#f8fafc 0%,#eef2f7 100%)!important;border-color:#cbd5e1!important}
 .daily-print-card:hover{border-color:#475569!important}
@@ -7718,19 +8214,78 @@ main{padding-top:18px !important;}
             }
             const sel = __joSelections(live ? { live: true } : undefined);
             const valid = new Set(JO_CODE_LIST);
-            const sig = (live ? 'L:' : 'O:') + list.map(function (b) {
+            // 배차시작설정 체크 + 변경전정규정보 스냅샷: 날짜별 차량1/차량2 반영 (캐시 키에 일자 포함)
+            let __joBusOverride = null;
+            let __ctxSig = '';
+            try {
+                if (!live && typeof isMonthlyOffDispatchStartChecked === 'function' && isMonthlyOffDispatchStartChecked()) {
+                    const snap = window.__prevJoSnapshot;
+                    if (snap && snap.before && typeof snap.before === 'object' && Object.keys(snap.before).length) {
+                        const ctx = window.__opsSelContextYM;
+                        let sy = 0, sm = 0, sd = 0;
+                        if (window.__dispatchPatternEffectiveFrom && window.__dispatchPatternEffectiveFrom.y) {
+                            sy = Number(window.__dispatchPatternEffectiveFrom.y);
+                            sm = Number(window.__dispatchPatternEffectiveFrom.m);
+                            sd = Number(window.__dispatchPatternEffectiveFrom.d) || 1;
+                        } else if (typeof getMonthlyOffDispatchStart === 'function') {
+                            const st = getMonthlyOffDispatchStart();
+                            if (st && st.y) {
+                                sy = Number(st.y || st.year);
+                                sm = Number(st.m || st.month);
+                                sd = Number(st.d || st.day) || 1;
+                            }
+                        }
+                        if (ctx && ctx.y && sy && sm >= 1 && sm <= 12) {
+                            const curUtc = Date.UTC(Number(ctx.y), Number(ctx.m) - 1, Number(ctx.d) || 1);
+                            const startUtc = Date.UTC(sy, sm - 1, sd || 1);
+                            const useVehicle1 = isFinite(curUtc) && isFinite(startUtc) && curUtc < startUtc;
+                            if (useVehicle1) {
+                                __joBusOverride = snap.before;
+                            } else if (snap.final && typeof snap.final === 'object' && Object.keys(snap.final).length) {
+                                __joBusOverride = snap.final;
+                            } else {
+                                try {
+                                    if (typeof readJoMap === 'function') __joBusOverride = readJoMap();
+                                    else if (typeof window.readJoMap === 'function') __joBusOverride = window.readJoMap();
+                                    else __joBusOverride = null;
+                                } catch (eR2) { __joBusOverride = null; }
+                            }
+                            __ctxSig = ':D' + ctx.y + '_' + ctx.m + '_' + (ctx.d || 1) + (useVehicle1 ? ':V1' : ':V2');
+                        }
+                    }
+                }
+            } catch (eOv) { __joBusOverride = null; }
+            const sig = (live ? 'L:' : 'O:') + __ctxSig + list.map(function (b) {
                 return b.line + '|' + b.busNo + '=' + String(sel[b.line + '|' + b.busNo + '|조'] || '');
             }).join(',');
             const curSig = live ? __joCodeMapSigLive : __joCodeMapSig;
             if (sig !== curSig) {
                 const map = {};
                 const used = new Set();
+                // 0) 배차시작 분할: 변경전정규정보 차량1/차량2 (조코드→차량번호)로 bus→조 우선 반영
+                if (__joBusOverride) {
+                    const inv = {};
+                    Object.keys(__joBusOverride).forEach(function (jo) {
+                        const bn = String(__joBusOverride[jo] || '').trim();
+                        const jc = String(jo || '').replace(/\s+/g, '');
+                        if (bn && valid.has(jc)) inv[bn] = jc;
+                    });
+                    list.forEach(function (b) {
+                        const id = b.line + '|' + b.busNo;
+                        const jc = inv[String(b.busNo || '').trim()];
+                        if (jc && !used.has(jc)) { map[id] = jc; used.add(jc); }
+                    });
+                }
                 // 1) 콤보로 선택된 조코드 우선
-                list.forEach(function (b) {
-                    const id = b.line + '|' + b.busNo;
-                    const v = String(sel[id + '|조'] || '').trim();
-                    if (valid.has(v) && !used.has(v)) { map[id] = v; used.add(v); }
-                });
+                //    단, 배차시작 분할(차량1/차량2 스냅샷) 적용 중이면 스냅샷만 사용 — 현재 선택 병합 금지
+                if (!__joBusOverride) {
+                    list.forEach(function (b) {
+                        const id = b.line + '|' + b.busNo;
+                        if (map[id]) return;
+                        const v = String(sel[id + '|조'] || '').trim();
+                        if (valid.has(v) && !used.has(v)) { map[id] = v; used.add(v); }
+                    });
+                }
                 // 2) 미선택 차량 → JO_CODE_LIST 순서: 1-1, 2-1, …, 6-1, 1-2, 2-2, …
                 const free = JO_CODE_LIST.filter(function (c) { return !used.has(c); });
                 let fi = 0;
@@ -7752,6 +8307,80 @@ main{padding-top:18px !important;}
             // 배차 계산은 항상 현재 일자의 operational version만 사용합니다.
             // live 화면값으로 폴백하면 변경적용일 이전/이후 조코드가 섞일 수 있습니다.
             try {
+                // 배차시작설정 체크 시: 변경전 정규정보 탭 스냅샷 차량1/차량2 강제 적용
+                // 차량1=snap.before, 차량2=snap.final(없으면 현재 표 readJoMap)
+                // 시작일 전 = 차량1만, 시작일~ = 차량2만. 다른 선택값으로 폴백하지 않음.
+                if (typeof isMonthlyOffDispatchStartChecked === 'function' && isMonthlyOffDispatchStartChecked()) {
+                    const snap = window.__prevJoSnapshot;
+                    if (snap && snap.before && typeof snap.before === 'object' && Object.keys(snap.before).length) {
+                        let useVehicle1 = false;
+                        let haveDateSplit = false;
+                        try {
+                            const ctx = window.__opsSelContextYM;
+                            let sy = 0, sm = 0, sd = 0;
+                            if (window.__dispatchPatternEffectiveFrom && window.__dispatchPatternEffectiveFrom.y) {
+                                sy = Number(window.__dispatchPatternEffectiveFrom.y);
+                                sm = Number(window.__dispatchPatternEffectiveFrom.m);
+                                sd = Number(window.__dispatchPatternEffectiveFrom.d) || 1;
+                            } else if (typeof getMonthlyOffDispatchStart === 'function') {
+                                const st = getMonthlyOffDispatchStart();
+                                if (st && st.y) {
+                                    sy = Number(st.y || st.year);
+                                    sm = Number(st.m || st.month);
+                                    sd = Number(st.d || st.day) || 1;
+                                }
+                            } else {
+                                const yEl = document.getElementById('monthlyOffDispatchStartYear');
+                                const mEl = document.getElementById('monthlyOffDispatchStartMonth');
+                                const dEl = document.getElementById('monthlyOffDispatchStartDay');
+                                sy = Number(yEl && yEl.value);
+                                sm = Number(mEl && mEl.value);
+                                sd = Number(dEl && dEl.value) || 1;
+                            }
+                            if (ctx && ctx.y && sy && sm >= 1 && sm <= 12 && sd >= 1) {
+                                const curUtc = Date.UTC(Number(ctx.y), Number(ctx.m) - 1, Number(ctx.d) || 1);
+                                const startUtc = Date.UTC(sy, sm - 1, sd);
+                                if (isFinite(curUtc) && isFinite(startUtc)) {
+                                    haveDateSplit = true;
+                                    useVehicle1 = curUtc < startUtc;
+                                }
+                            }
+                        } catch (eSplit) {}
+                        if (haveDateSplit) {
+                            let joBusMap = null;
+                            if (useVehicle1) {
+                                joBusMap = snap.before;
+                            } else if (snap.final && typeof snap.final === 'object' && Object.keys(snap.final).length) {
+                                joBusMap = snap.final;
+                            } else {
+                                // 저장 전 편집 중: 현재 표 = 차량2
+                                try {
+                                    if (typeof readJoMap === 'function') joBusMap = readJoMap();
+                                    else if (typeof window.readJoMap === 'function') joBusMap = window.readJoMap();
+                                } catch (eR) { joBusMap = null; }
+                            }
+                            if (joBusMap && typeof joBusMap === 'object') {
+                                const bn = String(busNo || '').trim();
+                                const bnTail = bn.replace(/^.*[^0-9]/, ''); // 1707 / 4719 끝자리 보조
+                                const keys = Object.keys(joBusMap);
+                                for (let i = 0; i < keys.length; i++) {
+                                    const jo = String(keys[i] || '').replace(/\s+/g, '');
+                                    const cell = String(joBusMap[keys[i]] || '').trim();
+                                    if (!jo || !cell) continue;
+                                    if (cell === bn) return jo;
+                                    // 셀이 전체번호, 인자가 끝자리(또는 반대)인 경우
+                                    const cellTail = cell.replace(/^.*[^0-9]/, '');
+                                    if (bnTail && cellTail && bnTail === cellTail) return jo;
+                                    if (cell.endsWith(bn) || bn.endsWith(cell)) return jo;
+                                }
+                                // 스냅샷 구간에선 다른 소스 폴백 금지 (조코드 중복 방지)
+                                return '';
+                            }
+                        }
+                    }
+                }
+            } catch (ePrevJo) {}
+            try {
                 const id = String(line || '') + '|' + String(busNo || '') + '|조';
                 let opSel = {};
                 if (typeof getOperationalMonthlyOffListSelections === 'function') {
@@ -7761,8 +8390,6 @@ main{padding-top:18px !important;}
                 }
                 const v = String(opSel[id] || '').trim();
                 if (/^\d+\s*-\s*\d+$/.test(v)) return v.replace(/\s+/g, '');
-                // 선택값이 없을 때도 getJoCodeMap은 동일한 operational version을 기반으로
-                // 남은 코드를 자동 부여하므로 live 편집값이 끼어들지 않습니다.
                 const mapped = getJoCodeMap();
                 return String((mapped && mapped[String(line || '') + '|' + String(busNo || '')]) || '').replace(/\s+/g, '');
             } catch (e) {}
@@ -11216,6 +11843,8 @@ main{padding-top:18px !important;}
                 }
             } catch (eOrig) {}
             window.__infoEditMode = m;
+            // 조별코드변경 클릭 즉시: 변경 전 정규정보를 스냅샷 탭으로 표시
+            if (m === 'jo') { try { if (typeof window.__showPrevRegularInfoSnapshot === 'function') window.__showPrevRegularInfoSnapshot(); } catch (eSnap) { console.warn('[변경전 정규정보 스냅샷 표시 실패]', eSnap); } }
             if (m === 'spare') window.__regularSpareDispatchApplied = false;
             try { applyInfoEditModeControls(); } catch (e) {}
             try { updateWeeklyDbSaveButton(); } catch (e) {}
@@ -11445,6 +12074,8 @@ main{padding-top:18px !important;}
                 try { if (typeof invalidateOperationalJoCodeMap === 'function') invalidateOperationalJoCodeMap(); } catch (e) {}
                 try { __joCodeMapSig = ''; __joCodeMap = {}; } catch (e) {}
                 renderMonthlyOffListView();
+                // 변경전 정규정보 탭의 차량2(변경후 차량번호)를 즉시 갱신
+                try { if (typeof window.__refreshPrevRegularInfoLive === 'function') window.__refreshPrevRegularInfoLive(); } catch (eLive) {}
                 return;
             }
             const el = document.querySelector(`select[data-monthly-off-key="${CSS.escape(key)}"]`);
@@ -11740,6 +12371,9 @@ main{padding-top:18px !important;}
 
         async function commitRegularSpareInfoChanges(){
             const btn = document.getElementById('offListDbSaveBtn');
+            // 저장 전(편집 시작 시점) 정규정보 캡처 → 저장 성공 시 「변경전 정규정보」 탭에 표시
+            let __prevInfoRows = null;
+            try { if (typeof window.__capturePrevRegularInfoRows === 'function') __prevInfoRows = window.__capturePrevRegularInfoRows(); } catch (ePrev) { console.warn('[변경전 정규정보 캡처 실패]', ePrev); }
             const oldVersions = (window.__offListSelVersions || []).map(function(v){
                 return {y:v.y,m:v.m,d:v.d,note:v.note,sel:JSON.parse(JSON.stringify(v.sel || {}))};
             });
@@ -11801,6 +12435,7 @@ main{padding-top:18px !important;}
                         if (typeof renderMonthlyOffListView === 'function') renderMonthlyOffListView();
                         // 주별통합 등 배차 화면은 의도적으로 renderAllViews 호출하지 않음
                     } catch(e) { console.warn('[미체크 정보변경 후 화면 갱신]',e); }
+                    try { if (typeof window.__showPrevRegularInfoTab === 'function') window.__showPrevRegularInfoTab(__prevInfoRows); } catch (eTab) { console.warn('[변경전 정규정보 탭 표시 실패]', eTab); }
                     showModal('정보저장 완료', (liveResult.y + '년 ' + liveResult.m + '월') + ' 문서에 변경된 정규·스페어 정보를 저장했습니다.' + (liveResult.verifiedKeys ? ' (DB 재조회 확인: ' + liveResult.verifiedKeys + '개 키 일치)' : '') + '\n배차시작 미체크이므로 DB에만 저장되었습니다.\n현재 배차 화면에는 적용하지 않으며, 데이터불러오기 후에도 현재 배차 화면에는 적용되지 않습니다.');
                     return;
                 }
@@ -11847,6 +12482,7 @@ main{padding-top:18px !important;}
                 const archiveText = result.originalSnapshotSaved
                   ? '적용일의 기존 배차 원본을 별도 보관했습니다.'
                   : '기존 배차 스냅샷 필드는 변경하지 않았습니다.';
+                try { if (typeof window.__showPrevRegularInfoTab === 'function') window.__showPrevRegularInfoTab(__prevInfoRows); } catch (eTab) { console.warn('[변경전 정규정보 탭 표시 실패]', eTab); }
                 showModal('정보변경이력 저장 완료', effective.iso + '부터 이후 날짜에만 변경된 조코드·정규·스페어 정보가 적용됩니다.\n' + '적용일 이전 날짜의 기존 기사·조·차량 정보는 변경하지 않았습니다.\n' + archiveText);
             } catch(e) {
                 console.error('[정보변경이력저장]',e);
@@ -14044,6 +14680,13 @@ function getMonthlyOffAllDriverNames(){
                 btn.disabled = !show;
                 btn.style.pointerEvents = show ? 'auto' : 'none';
                 btn.style.opacity = show ? '1' : '0.45';
+                const restoreBtn = document.getElementById('weeklyRestorePreviousInfoBtn');
+                if (restoreBtn) {
+                    restoreBtn.style.display = show ? 'block' : 'none';
+                    restoreBtn.disabled = !show;
+                    restoreBtn.style.pointerEvents = show ? 'auto' : 'none';
+                    restoreBtn.style.opacity = show ? '1' : '0.45';
+                }
             }
             const offBtn = document.getElementById('offListDbSaveBtn');
             if (offBtn) {
@@ -14271,7 +14914,8 @@ function getMonthlyOffAllDriverNames(){
                 'driverStatsMonthTitle',
                 'driverGraphMonthTitle',
                 'monthlyOffListMonthTitle',
-                'regularSpareMonthTitle'
+                'regularSpareMonthTitle',
+                'monthlyShiftMonthTitle'
             ];
             ids.forEach(id => {
                 const el = document.getElementById(id);
@@ -14347,7 +14991,8 @@ function getMonthlyOffAllDriverNames(){
                 drivers: [renderDriverStatsView],
                 monthlyOff: [renderMonthlyOffView],
                 offdays: [renderOffDaysView],
-                info: [renderInfoView]
+                info: [renderInfoView],
+                monthlyShift: [renderMonthlyShiftView]
             };
             if (onlyTab && __tabViews[onlyTab]) {
                 __tabViews[onlyTab].forEach(fn => { try { fn(); } catch (e) { console.warn(e); } });
@@ -14362,6 +15007,7 @@ function getMonthlyOffAllDriverNames(){
                 renderDriverWorkGraph();
                 renderMonthlyOffListView();
                 renderInfoView();
+                renderMonthlyShiftView();
             }
             lucide.createIcons();
             applySpareDriverGlobalStyle();
@@ -18259,6 +18905,236 @@ function getMonthlyOffAllDriverNames(){
             });
         }
 
+        function renderMonthlyShiftView() {
+            const tbody = document.getElementById('monthlyShiftTableBody');
+            const zeroTbody = document.getElementById('monthlyShiftZeroTableBody');
+            const summaryEl = document.getElementById('monthlyShiftSummaryBadge');
+            const zeroSummaryEl = document.getElementById('monthlyShiftZeroSummaryBadge');
+            const assignedCountEl = document.getElementById('monthlyShiftAssignedCount');
+            const unassignedCountEl = document.getElementById('monthlyShiftZeroSummaryBadge') ? document.getElementById('monthlyShiftUnassignedCount') : null;
+            if (!tbody) return;
+
+            const totalDays = (typeof getDaysInMonth === 'function')
+                ? getDaysInMonth(currentYear, currentMonth)
+                : new Date(currentYear, currentMonth, 0).getDate();
+
+            const _routes = (appData && appData.routes) ? appData.routes
+                : ((typeof window !== 'undefined' && window.appData && window.appData.routes) ? window.appData.routes : {});
+
+            let allBuses = [];
+            try {
+                (typeof getOrderedBusList === 'function' ? getOrderedBusList(_routes) : []).forEach(b => {
+                    if (!b) return;
+                    if (String(b.line || '').includes('169')) return;
+                    allBuses.push({ line: b.line, busNo: b.busNo });
+                });
+                if (!allBuses.length) {
+                    (typeof getOrderedBusList === 'function' ? getOrderedBusList(_routes) : []).forEach(b => {
+                        if (b) allBuses.push({ line: b.line, busNo: b.busNo });
+                    });
+                }
+                const joList = (typeof getInfoTableJoBusOrder === 'function')
+                    ? getInfoTableJoBusOrder(_routes) : [];
+                if (joList && joList.length) allBuses = joList.slice();
+                else if (typeof compareWeeklyJoOrder === 'function' && allBuses.length > 1) allBuses.sort(compareWeeklyJoOrder);
+            } catch (e) {}
+
+            allBuses.forEach((b, i) => { b.seq = i + 1; });
+            const baseUnits = allBuses.map((b, i) => ({
+                line: b.line, busNo: b.busNo, seq: b.seq, slotIndex: i
+            }));
+
+            const matchShiftBus = (assignments, line, busNo) => {
+                const list = assignments || [];
+                const ln = String(line || '');
+                const bn = String(busNo || '');
+                const bnCore = bn.replace(/^부산\s*70\s*자/, '').replace(/\s/g, '');
+                let hit = list.find(b => String(b.line) === ln && String(b.busNo) === bn);
+                if (hit) return hit;
+                hit = list.find(b => {
+                    const bl = String(b.line || '');
+                    const bb = String(b.busNo || '');
+                    const bbCore = bb.replace(/^부산\s*70\s*자/, '').replace(/\s/g, '');
+                    const lineOk = bl === ln || bl.replace(/번$/, '') === ln.replace(/번$/, '');
+                    const busOk = bb === bn || bbCore === bnCore || bb.endsWith(bnCore) || bn.endsWith(bbCore);
+                    return lineOk && busOk;
+                });
+                return hit || null;
+            };
+
+            const isValidShiftDriver = (n) => {
+                const s = String(n || '').replace('(S)', '').trim();
+                if (!s || s === '-' || s === '미정' || s === '운행종료') return false;
+                if (s.includes('조휴무') || s.includes('운행종료')) return false;
+                if (typeof isDriverGroupValue === 'function' && isDriverGroupValue(s)) return false;
+                return true;
+            };
+
+            const driverShiftMap = {}; // name -> [{ day, dow, seq }]
+            const yyStr = String(currentYear).substring(2);
+            const mStr = currentMonth < 10 ? '0' + currentMonth : '' + currentMonth;
+
+            for (let d = 1; d <= totalDays; d++) {
+                const dStr = d < 10 ? '0' + d : '' + d;
+                const dateKey = `${yyStr}-${mStr}-${dStr}`;
+                const dow = getDayOfWeekStr(currentYear, currentMonth, d);
+                const dayAssign = getDailyAssignment(dateKey);
+                const opLimit = (typeof getOperatingVehicleLimitForDate === 'function')
+                    ? getOperatingVehicleLimitForDate(currentYear, currentMonth, d) : 29;
+                const dayIdx = (typeof getVehicleFlowDayIndex === 'function')
+                    ? getVehicleFlowDayIndex(currentYear, currentMonth, d) : 0;
+                const shift = (typeof getVehicleFlowShift === 'function')
+                    ? getVehicleFlowShift(dayIdx) : 0;
+                const rotated = (typeof rotateRight === 'function' && shift)
+                    ? rotateRight(baseUnits, shift) : baseUnits.slice();
+
+                allBuses.forEach((busItem, idx) => {
+                    const rowSeq = Number(busItem.seq) || (idx + 1);
+                    if (rowSeq > opLimit) return;
+                    const isShiftAft = (typeof isAfternoonShiftWork === 'function')
+                        ? isAfternoonShiftWork(currentYear, currentMonth, d, rowSeq)
+                        : false;
+                    if (!isShiftAft) return;
+
+                    const unit = rotated[idx] || busItem;
+                    let bMatch = matchShiftBus((dayAssign && dayAssign.busAssignments) || [], unit.line, unit.busNo);
+                    if (!bMatch) {
+                        bMatch = matchShiftBus((dayAssign && dayAssign.busAssignments) || [], busItem.line, busItem.busNo);
+                    }
+                    if (!bMatch) return;
+
+                    let aShow = String(bMatch.afternoonAssigned || '').replace('(S)', '').trim();
+                    const cm = String(bMatch.morningAssigned || '').replace('(S)', '').trim();
+                    const n1 = String(bMatch.morningRegular || '').replace('(S)', '').trim();
+                    const n2 = String(bMatch.afternoonRegular || '').replace('(S)', '').trim();
+                    const isSpShow = (n) => {
+                        if (!n) return false;
+                        if ((appData.spares || []).some(s => String(s).replace('(S)', '').trim() === n)) return true;
+                        if (typeof getAuthoritativeSpareDriverNames === 'function') {
+                            return getAuthoritativeSpareDriverNames().some(s => String(s).replace('(S)', '').trim() === n);
+                        }
+                        return false;
+                    };
+                    if (cm && aShow && cm === aShow && !isSpShow(cm) && n1 && n2 && n1 !== n2 && cm !== '운행종료') {
+                        aShow = n2;
+                    }
+                    if (!isValidShiftDriver(aShow)) return;
+
+                    if (!driverShiftMap[aShow]) driverShiftMap[aShow] = [];
+                    if (!driverShiftMap[aShow].some(item => item.day === d && item.seq === rowSeq)) {
+                        driverShiftMap[aShow].push({ day: d, dow, seq: rowSeq });
+                    }
+                });
+            }
+
+            const spareOrder = {};
+            if (typeof getAuthoritativeSpareDriverNames === 'function') {
+                getAuthoritativeSpareDriverNames().forEach((name, idx) => { spareOrder[name] = idx; });
+            } else {
+                (appData.spares || []).forEach((name, idx) => {
+                    spareOrder[String(name || '').replace('(S)', '').trim()] = idx;
+                });
+            }
+
+            // 전체 등록 기사 목록 (정규 + 스페어)
+            const allDriverNames = [];
+            const addDriverName = (v) => {
+                const n = String(v || '').replace('(S)', '').trim();
+                if (isValidShiftDriver(n) && !allDriverNames.includes(n)) allDriverNames.push(n);
+            };
+            if (typeof getAuthoritativeDriverNames === 'function') {
+                getAuthoritativeDriverNames().forEach(addDriverName);
+            }
+            Object.values(_routes || {}).forEach(buses => (buses || []).forEach(b => (b.drivers || []).forEach(addDriverName)));
+            (appData.spares || []).forEach(addDriverName);
+            Object.keys(driverShiftMap).forEach(addDriverName);
+
+            const sortEntries = (a, b) => {
+                if (a.isSpare !== b.isSpare) return Number(a.isSpare) - Number(b.isSpare);
+                if (a.isSpare) return (spareOrder[a.name] ?? 999999) - (spareOrder[b.name] ?? 999999);
+                return a.name.localeCompare(b.name, 'ko');
+            };
+
+            const entries = [];
+            const zeroEntries = [];
+            allDriverNames.forEach(name => {
+                const isSpare = Object.prototype.hasOwnProperty.call(spareOrder, name) ||
+                    (appData.spares || []).some(s => String(s).replace('(S)', '').trim() === name);
+                const list = driverShiftMap[name];
+                if (list && list.length) {
+                    entries.push({
+                        name,
+                        dates: list.slice().sort((a, b) => a.day - b.day || a.seq - b.seq),
+                        isSpare
+                    });
+                } else {
+                    zeroEntries.push({ name, isSpare });
+                }
+            });
+
+            entries.sort(sortEntries);
+            zeroEntries.sort(sortEntries);
+
+            const totalShiftCount = entries.reduce((sum, e) => sum + e.dates.length, 0);
+            if (summaryEl) summaryEl.textContent = `배정 ${entries.length}명 · ${totalShiftCount}회`;
+            if (zeroSummaryEl) zeroSummaryEl.textContent = `미해당 ${zeroEntries.length}명`;
+            if (assignedCountEl) assignedCountEl.textContent = `${entries.length}명`;
+            if (unassignedCountEl) unassignedCountEl.textContent = `${zeroEntries.length}명`;
+
+            const esc = v => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+            if (!entries.length) {
+                tbody.innerHTML = `<tr><td colspan="3" class="px-4 py-10 text-center text-slate-400 font-bold text-[14px]">해당 월의 시프트(S) 오후 배차 데이터가 없습니다.</td></tr>`;
+            } else {
+                tbody.innerHTML = entries.map((entry, idx) => {
+                    const rowBg = idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/60';
+                    const nameHtml = entry.isSpare
+                        ? `<span class="text-blue-600 font-extrabold blue-underline text-[15px]">${esc(entry.name)}</span>`
+                        : `<span class="text-slate-900 font-extrabold text-[15px]">${esc(entry.name)}</span>`;
+                    const datesHtml = entry.dates.map(item => {
+                        const isSat = item.dow === '토';
+                        const badgeCls = isSat
+                            ? 'bg-blue-50 text-blue-700 border-blue-200'
+                            : 'bg-slate-100 text-slate-800 border-slate-200';
+                        return `<span class="ms-date-chip inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[13px] font-bold ${badgeCls}">${currentMonth}.${item.day}(${esc(item.dow)})</span>`;
+                    }).join(' ');
+                    return `<tr class="${rowBg} hover:bg-brand-50/40 transition-colors">
+                        <td class="px-3 py-3 text-center font-black text-slate-700 align-middle text-[15px]">${idx + 1}</td>
+                        <td class="px-3 py-3 text-center whitespace-nowrap align-middle">${nameHtml}</td>
+                        <td class="px-3 py-3 text-left align-middle">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                ${datesHtml}
+                                <span class="ml-auto px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[12px] font-black whitespace-nowrap">${entry.dates.length}회</span>
+                            </div>
+                        </td>
+                    </tr>`;
+                }).join('');
+            }
+
+            if (zeroTbody) {
+                if (!allDriverNames.length) {
+                    zeroTbody.innerHTML = `<tr><td colspan="3" class="px-4 py-8 text-center text-slate-400 font-bold text-[14px]">등록된 기사 데이터가 없습니다.</td></tr>`;
+                } else if (!zeroEntries.length) {
+                    zeroTbody.innerHTML = `<tr><td colspan="3" class="px-4 py-8 text-center text-emerald-600 font-bold text-[14px]">모든 기사가 시프트(S) 근무에 1회 이상 배정되었습니다.</td></tr>`;
+                } else {
+                    zeroTbody.innerHTML = zeroEntries.map((entry, idx) => {
+                        const rowBg = idx % 2 === 0 ? 'bg-white' : 'bg-amber-50/25';
+                        const nameHtml = entry.isSpare
+                            ? `<span class="text-blue-600 font-extrabold blue-underline text-[15px]">${esc(entry.name)}</span>`
+                            : `<span class="text-slate-900 font-extrabold text-[15px]">${esc(entry.name)}</span>`;
+                        return `<tr class="${rowBg} hover:bg-amber-50/50 transition-colors">
+                            <td class="px-3 py-3 text-center font-black text-slate-600 align-middle text-[15px]">${idx + 1}</td>
+                            <td class="px-3 py-3 text-center whitespace-nowrap align-middle">${nameHtml}</td>
+                            <td class="px-3 py-3 text-center align-middle">
+                                <span class="inline-flex items-center px-3 py-1 rounded-full bg-slate-100 text-slate-500 border border-slate-200 text-[13px] font-bold">해당 없음 (0회)</span>
+                            </td>
+                        </tr>`;
+                    }).join('');
+                }
+            }
+        }
+        window.renderMonthlyShiftView = renderMonthlyShiftView;
+
         function renderInfoView() {
             // TXT 업로드 시 appData.routes는 비우고 txtBaselineData에만 넣음
             // → 정규/스페어 정보 탭은 baseline 우선, 없으면 appData 사용
@@ -21616,7 +22492,8 @@ function getWeeklyScheduleCards() {
                     'view-drivers': '기사별근무통계',
                     'view-driverGraph': '기사별근무일수그래프',
                     'view-info': '정규/스페어정보',
-                    'view-monthlyOffList': '휴무자명단작성'
+                    'view-monthlyOffList': '휴무자명단작성',
+                    'view-monthlyShift': '월시프트현황'
                 };
                 const tabName = tabNameMap[active.id] || '배차현황';
                 const filePrefix = `이미지_${tabName}`;
@@ -21766,8 +22643,216 @@ function getWeeklyScheduleCards() {
 })();
 </script>
 
-</body>
-</html>
+<script id="weekly-dispatch-start-date-local-sync">
+(function(){
+  'use strict';
+  function updateWeeklyStartDateText(){
+    var box=document.getElementById('weeklyDispatchStartDateBox');
+    var input=document.getElementById('weeklyDispatchStartDateInput');
+    var check=document.getElementById('monthlyOffDispatchStartCheck');
+    var yEl=document.getElementById('monthlyOffDispatchStartYear');
+    var mEl=document.getElementById('monthlyOffDispatchStartMonth');
+    var dEl=document.getElementById('monthlyOffDispatchStartDay');
+    if(!input || !check) return;
+    // DB, 캐시, 저장된 전역값은 참조하지 않고 휴무자명단작성 탭의 체크/선택값만 사용합니다.
+    if(!check.checked){ input.value=''; if(box) box.classList.remove('weekly-start-date-cleanup-done'); return; }
+    var y=Number(yEl&&yEl.value), m=Number(mEl&&mEl.value), d=Number(dEl&&dEl.value);
+    if(y>0 && m>=1 && m<=12 && d>=1 && d<=31){
+      input.value=y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+    } else {
+      input.value='';
+    }
+  }
+  window.updateWeeklyDispatchStartDateText=updateWeeklyStartDateText;
+  function bind(){
+    ['monthlyOffDispatchStartCheck','monthlyOffDispatchStartYear','monthlyOffDispatchStartMonth','monthlyOffDispatchStartDay'].forEach(function(id){
+      var el=document.getElementById(id);
+      if(el && !el.__weeklyLocalStartDateSyncBound){
+        el.__weeklyLocalStartDateSyncBound=true;
+        el.addEventListener('change',updateWeeklyStartDateText);
+        el.addEventListener('input',updateWeeklyStartDateText);
+      }
+    });
+    updateWeeklyStartDateText();
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bind);
+  else bind();
+  window.addEventListener('load',bind);
+})();
+</script>
+<style id="prev-regular-info-style">
+#view-prevInfo .prev-info-changed{background:#fef3c7;}
+#view-prevInfo .prev-info-changed .prev-old{color:#dc2626;font-weight:900;}
+#view-prevInfo .prev-info-changed .prev-new{color:#16a34a;font-weight:900;}
+#view-prevInfo .prev-info-changed .prev-now{display:block;margin-top:2px;font-size:11px;color:#16a34a;font-weight:800;}
+#view-prevInfo td,#view-prevInfo th{text-align:center;}
+#tab-prevInfo .prev-info-close{margin-left:8px;padding:0 6px;border-radius:6px;font-weight:900;line-height:18px;opacity:.7;}
+#tab-prevInfo .prev-info-close:hover{opacity:1;background:rgba(0,0,0,.08);}
+</style>
+<script id="prev-regular-info-tab">
+(function(){
+  'use strict';
+  function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+  function pad(n){return String(n).padStart(2,'0');}
+  function stampNow(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes());}
+
+  // 정보 탭 표(DOM)에서 {조코드: 차량번호} 읽기
+  function readJoMap(){
+    var map={}, body=document.getElementById('monthlyOffListBody');
+    if(!body) return map;
+    body.querySelectorAll('tr').forEach(function(tr){
+      var jo=tr.querySelector('select.monthly-off-jo-select');
+      var bus=tr.querySelector('.bus-cell');
+      if(!jo||!bus) return;
+      var code=String(jo.value||'').trim();
+      if(code) map[code]=(bus.textContent||'').trim();
+    });
+    return map;
+  }
+
+  // 표/탭 그리기. final=true: 저장 완료 결과, false: 변경 중(실시간)
+  function render(final){
+    var snap=window.__prevJoSnapshot;
+    if(!snap) return;
+    var container=document.getElementById('tabContainer');
+    var infoView=document.getElementById('view-info');
+    if(!container||!infoView) return;
+
+    var btn=document.getElementById('tab-prevInfo');
+    if(!btn){
+      btn=document.createElement('button');
+      btn.id='tab-prevInfo'; btn.type='button';
+      btn.className='tab-btn premium-tab';
+      btn.setAttribute('onclick',"switchTab('prevInfo')");
+      btn.innerHTML='<i data-lucide="history"></i><span>변경전 정규정보</span>'
+        +'<span class="prev-info-close" role="button" title="탭 닫기" onclick="event.stopPropagation();window.__closePrevRegularInfoTab()">×</span>';
+      container.appendChild(btn);
+    }
+    var view=document.getElementById('view-prevInfo');
+    if(!view){
+      view=document.createElement('section');
+      view.id='view-prevInfo'; view.className='tab-content hidden';
+      infoView.parentNode.insertBefore(view,infoView.nextSibling);
+    }
+
+    var now=final?(snap.final=readJoMap()):readJoMap();
+    var codes=Object.keys(snap.before);
+    Object.keys(now).forEach(function(c){ if(codes.indexOf(c)<0) codes.push(c); });
+    var joRank={};
+    if(typeof JO_CODE_LIST!=='undefined'&&Array.isArray(JO_CODE_LIST)){JO_CODE_LIST.forEach(function(c,i){joRank[String(c).replace(/\s+/g,'')]=i;});}
+    codes.sort(function(x,y){
+      var sx=String(x||'').replace(/\s+/g,''),sy=String(y||'').replace(/\s+/g,'');
+      var rx=Object.prototype.hasOwnProperty.call(joRank,sx)?joRank[sx]:-1;
+      var ry=Object.prototype.hasOwnProperty.call(joRank,sy)?joRank[sy]:-1;
+      if(rx>=0&&ry>=0) return rx-ry;
+      if(rx>=0) return -1;
+      if(ry>=0) return 1;
+      var mx=sx.match(/^(\d+)-(\d+)$/),my=sy.match(/^(\d+)-(\d+)$/);
+      if(mx&&my){var d=Number(mx[2])-Number(my[2]);return d!==0?d:Number(mx[1])-Number(my[1]);}
+      return sx.localeCompare(sy,'ko',{numeric:true});
+    });
+
+    var moved=0;
+    var trs=codes.map(function(c){
+      var b=snap.before[c]||'', n=now[c]||'';
+      var ch=b!==n; if(ch) moved++;
+      var c1=b===''?'-':esc(b), c2=n===''?'-':esc(n);
+      return '<tr><td>'+esc(c)+'</td>'
+        +(ch?('<td class="prev-info-changed"><span class="prev-old">'+c1+'</span></td><td class="prev-info-changed"><span class="prev-new">'+c2+'</span></td>')
+            :('<td>'+c1+'</td><td>'+c2+'</td>'))
+        +'</tr>';
+    }).join('');
+
+    var monthTitle=(document.getElementById('regularSpareMonthTitle')||{}).textContent||'';
+    var note=final
+      ? ('저장 시각 '+esc(stampNow())+' · 차량이 바뀐 조 '+moved+'개. 차량1은 변경전 차량번호, 차량2는 변경후 차량번호이며 노란 칸이 변경된 조입니다.')
+      : ('스냅샷 시각 '+esc(snap.stamp)+' · 차량이 바뀐 조 '+moved+'개. 차량1은 변경전 차량번호, 차량2는 현재(변경한) 차량번호이며 조코드를 바꾸면 바로 갱신됩니다.');
+    view.innerHTML=
+      '<div class="mb-5 pb-3 border-b border-slate-100">'
+      +'<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"><div>'
+      +'<h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2"><i data-lucide="history" class="w-5 h-5 text-brand-600"></i> 변경전 정규정보</h2>'
+      +'<div class="text-xs sm:text-sm font-bold text-brand-700 mt-1">'+esc(monthTitle)+'</div></div>'
+      +'<button type="button" onclick="window.__closePrevRegularInfoTab()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-slate-600 hover:bg-slate-50">탭 닫기</button>'
+      +'</div></div>'
+      +'<div class="rounded-2xl border border-slate-200 bg-white shadow-sm p-3 sm:p-5">'
+      +'<div class="mb-3"><div class="text-sm font-bold text-slate-700">'+(final?'정보변경저장 결과 (조별 차량번호)':'조별코드변경 시작 시점 스냅샷 (조별 차량번호)')+'</div>'
+      +'<div class="monthly-off-note mt-1">'+note+'</div></div>'
+      +'<div class="monthly-off-list-wrap"><table class="monthly-off-list-table"><thead><tr>'
+      +'<th>조코드</th><th>차량1<br><span class="th-sub">변경전</span></th><th>차량2<br><span class="th-sub">변경후</span></th>'
+      +'</tr></thead><tbody>'+trs+'</tbody></table></div></div>';
+    try{ if(window.lucide) window.lucide.createIcons(); }catch(e){}
+  }
+
+  // 조별코드변경 클릭 즉시: 편집 시작 시점 스냅샷 보관 + 탭 표시
+  window.__showPrevRegularInfoSnapshot=function(){
+    var dirty=!!window.__regularSpareInfoDirty;
+    if(!window.__prevJoSnapshot||!dirty||window.__prevJoSnapshot.frozen){
+      var m=readJoMap();
+      if(!Object.keys(m).length) return;
+      var before={};
+      Object.keys(m).forEach(function(c){before[c]=m[c];});
+      window.__prevJoSnapshot={before:before,stamp:stampNow(),frozen:false};
+    }
+    window.__prevJoSnapshot.frozen=false;
+    render(false);
+  };
+
+  // 조코드를 바꿔 표가 다시 그려질 때마다 차량2(변경후)를 즉시 갱신
+  window.__refreshPrevRegularInfoLive=function(){
+    var snap=window.__prevJoSnapshot;
+    if(!snap||snap.frozen||!document.getElementById('tab-prevInfo')) return;
+    render(false);
+  };
+
+  // 저장 흐름용 (기존 호출부와 호환): 저장 성공 시 결과를 확정 표시
+  window.__capturePrevRegularInfoRows=function(){ return window.__prevJoSnapshot||null; };
+  window.__showPrevRegularInfoTab=function(){
+    var snap=window.__prevJoSnapshot;
+    if(!snap) return;
+    render(true);
+    snap.frozen=true; // 저장 완료 결과는 고정 (다시 조별코드변경을 누르면 새 스냅샷)
+    try{
+      if(window.__infoEditOrig){
+        window.__infoEditOrig={
+          sel:JSON.parse(JSON.stringify(window.monthlyOffListSelections||{})),
+          spares:JSON.parse(JSON.stringify((window.appData&&window.appData.spares)||[])),
+          pool:JSON.parse(JSON.stringify(window.__taejinSpareNamePool||[]))
+        };
+      }
+    }catch(e){}
+  };
+
+  window.__closePrevRegularInfoTab=function(){
+    var btn=document.getElementById('tab-prevInfo');
+    var view=document.getElementById('view-prevInfo');
+    var wasActive=view&&!view.classList.contains('hidden');
+    if(btn) btn.remove();
+    if(view) view.remove();
+    if(wasActive&&typeof window.switchTab==='function') window.switchTab('info');
+  };
+})();
+</script>
+<script id="weekly-start-date-cleanup-click-color">
+(function(){
+  'use strict';
+  // 「변경전정보 정리」 클릭 즉시 배차시작일자 라벨·날짜를 빨간색으로 표시합니다.
+  // DB 조회/검증/저장 성공 여부와 관계없이 클릭 시점에 바로 적용합니다.
+  document.addEventListener('click', function(ev){
+    var t = ev.target;
+    var btn = t && t.closest ? t.closest('#weeklyRestorePreviousInfoBtn') : null;
+    if(!btn || btn.disabled) return;
+    try { if(typeof window.updateWeeklyDispatchStartDateText === 'function') window.updateWeeklyDispatchStartDateText(); } catch(e){}
+    var box = document.getElementById('weeklyDispatchStartDateBox');
+    if(box) box.classList.add('weekly-start-date-cleanup-done');
+  }, true);
+})();
+</script>
+<style id="weekly-start-date-cleanup-done-style">
+/* 변경전정보 정리 클릭 후: 배차시작일자 라벨·날짜 글자색만 빨간색으로 표시 */
+#weeklyDispatchStartDateBox.weekly-start-date-cleanup-done label{color:#dc2626!important;}
+#weeklyDispatchStartDateBox.weekly-start-date-cleanup-done input,
+#weeklyDispatchStartDateBox.weekly-start-date-cleanup-done input:read-only{color:#dc2626!important;-webkit-text-fill-color:#dc2626!important;}
+</style>
 <style id="driver-work-under22-final">
 .driver-work-bar.under22{
   background:#ef4444 !important;
@@ -22047,3 +23132,292 @@ tr:has(.weekly-offday-name) td {
   overflow:visible !important;
 }
 </style>
+
+<style id="requested-ui-hidden-controls">
+/* 요청사항: 주별통합의 배차시작일자/변경전정보정리 및 변경전정규정보 탭 UI 숨김 */
+#weeklyDispatchStartDateBox,
+#weeklyRestorePreviousInfoBtn,
+#tab-prevInfo,
+#view-prevInfo {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+</style>
+
+<style id="tab-drag-reorder-style">
+#tabContainer .tab-btn {
+  position: relative;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+}
+#tabContainer .tab-btn.tab-dragging {
+  opacity: 0.35;
+  transform: scale(0.96);
+}
+#tabContainer .tab-btn.tab-drag-ready {
+  box-shadow: 0 0 0 2px #f5b51b, 0 8px 20px rgba(23, 47, 85, 0.25) !important;
+  transform: scale(1.04);
+  z-index: 60;
+}
+.tab-drag-ghost {
+  position: fixed;
+  z-index: 100020;
+  pointer-events: none;
+  margin: 0 !important;
+  opacity: 0.94;
+  transform: scale(1.05);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28) !important;
+  transition: none !important;
+}
+#tabContainer.is-tab-reordering {
+  touch-action: none !important;
+  overflow-x: hidden !important;
+}
+</style>
+<script id="tab-drag-reorder-script">
+(function () {
+  'use strict';
+  var TAB_ORDER_KEY = 'taejin_tab_order_v1';
+  var LONG_PRESS_MS = 260;
+  var MOUSE_DRAG_THRESHOLD = 6;
+
+  function getContainer() {
+    return document.getElementById('tabContainer');
+  }
+
+  function saveTabOrder() {
+    var box = getContainer();
+    if (!box) return;
+    var order = [];
+    box.querySelectorAll(':scope > .tab-btn').forEach(function (btn) {
+      if (btn.id) order.push(btn.id);
+    });
+    try {
+      localStorage.setItem(TAB_ORDER_KEY, JSON.stringify(order));
+    } catch (e) {}
+  }
+
+  function applySavedTabOrder() {
+    var box = getContainer();
+    if (!box) return;
+    var raw = null;
+    try { raw = localStorage.getItem(TAB_ORDER_KEY); } catch (e) {}
+    if (!raw) return;
+    var order = null;
+    try { order = JSON.parse(raw); } catch (e) {}
+    if (!Array.isArray(order) || !order.length) return;
+
+    var byId = {};
+    var currentBtns = Array.from(box.querySelectorAll(':scope > .tab-btn'));
+    currentBtns.forEach(function (btn) {
+      if (btn.id) byId[btn.id] = btn;
+    });
+
+    var frag = document.createDocumentFragment();
+    var placed = {};
+    order.forEach(function (id) {
+      if (byId[id]) {
+        frag.appendChild(byId[id]);
+        placed[id] = true;
+      }
+    });
+    currentBtns.forEach(function (btn) {
+      if (!btn.id || !placed[btn.id]) {
+        frag.appendChild(btn);
+      }
+    });
+    box.appendChild(frag);
+  }
+
+  function initTabDragReorder() {
+    var box = getContainer();
+    if (!box || box.__tabDragBound) return;
+    box.__tabDragBound = true;
+
+    applySavedTabOrder();
+
+    var state = {
+      active: false,
+      ready: false,
+      btn: null,
+      ghost: null,
+      timer: null,
+      pointerId: null,
+      pointerType: 'mouse',
+      startX: 0,
+      startY: 0,
+      offsetX: 0,
+      offsetY: 0,
+      moved: false,
+      justDraggedAt: 0
+    };
+
+    function clearTimer() {
+      if (state.timer) {
+        clearTimeout(state.timer);
+        state.timer = null;
+      }
+    }
+
+    function cleanup() {
+      clearTimer();
+      if (state.btn) {
+        state.btn.classList.remove('tab-dragging', 'tab-drag-ready');
+      }
+      if (state.ghost && state.ghost.parentNode) {
+        state.ghost.parentNode.removeChild(state.ghost);
+      }
+      box.classList.remove('is-tab-reordering');
+      if (state.active && state.moved) {
+        saveTabOrder();
+        state.justDraggedAt = Date.now();
+      }
+      state.active = false;
+      state.ready = false;
+      state.btn = null;
+      state.ghost = null;
+      state.pointerId = null;
+      state.moved = false;
+    }
+
+    function startDragging(clientX, clientY) {
+      if (!state.btn || state.active) return;
+      state.active = true;
+      state.ready = true;
+      state.moved = false;
+
+      var rect = state.btn.getBoundingClientRect();
+      state.offsetX = clientX - rect.left;
+      state.offsetY = clientY - rect.top;
+
+      var ghost = state.btn.cloneNode(true);
+      ghost.classList.add('tab-drag-ghost');
+      ghost.style.width = rect.width + 'px';
+      ghost.style.height = rect.height + 'px';
+      ghost.style.left = rect.left + 'px';
+      ghost.style.top = rect.top + 'px';
+      document.body.appendChild(ghost);
+      state.ghost = ghost;
+
+      state.btn.classList.remove('tab-drag-ready');
+      state.btn.classList.add('tab-dragging');
+      box.classList.add('is-tab-reordering');
+
+      if (navigator.vibrate) {
+        try { navigator.vibrate(18); } catch (e) {}
+      }
+    }
+
+    function moveGhostAndReorder(clientX, clientY) {
+      if (!state.active || !state.ghost || !state.btn) return;
+      state.moved = true;
+      state.ghost.style.left = (clientX - state.offsetX) + 'px';
+      state.ghost.style.top = (clientY - state.offsetY) + 'px';
+
+      var boxRect = box.getBoundingClientRect();
+      if (clientX < boxRect.left + 36) {
+        box.scrollLeft -= 12;
+      } else if (clientX > boxRect.right - 36) {
+        box.scrollLeft += 12;
+      }
+
+      var siblings = Array.from(box.querySelectorAll(':scope > .tab-btn'));
+      for (var i = 0; i < siblings.length; i++) {
+        var target = siblings[i];
+        if (target === state.btn) continue;
+        var style = window.getComputedStyle(target);
+        if (style.display === 'none') continue;
+        var r = target.getBoundingClientRect();
+        var midX = r.left + r.width / 2;
+        if (clientX >= r.left && clientX <= r.right) {
+          var btnIdx = siblings.indexOf(state.btn);
+          var tgtIdx = i;
+          if (btnIdx < tgtIdx && clientX > midX) {
+            box.insertBefore(state.btn, target.nextSibling);
+          } else if (btnIdx > tgtIdx && clientX < midX) {
+            box.insertBefore(state.btn, target);
+          }
+          break;
+        }
+      }
+    }
+
+    box.addEventListener('pointerdown', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('.tab-btn') : null;
+      if (!btn || !box.contains(btn)) return;
+      if (e.button && e.button !== 0) return;
+
+      cleanup();
+      state.btn = btn;
+      state.pointerId = e.pointerId;
+      state.pointerType = e.pointerType || 'mouse';
+      state.startX = e.clientX;
+      state.startY = e.clientY;
+
+      if (state.pointerType === 'touch' || state.pointerType === 'pen') {
+        clearTimer();
+        state.timer = setTimeout(function () {
+          if (state.btn === btn && !state.active) {
+            startDragging(state.startX, state.startY);
+            try { btn.setPointerCapture(state.pointerId); } catch (err) {}
+          }
+        }, LONG_PRESS_MS);
+      }
+    });
+
+    window.addEventListener('pointermove', function (e) {
+      if (!state.btn || e.pointerId !== state.pointerId) return;
+      var dx = e.clientX - state.startX;
+      var dy = e.clientY - state.startY;
+      var dist = Math.hypot(dx, dy);
+
+      if (!state.active) {
+        if (state.pointerType === 'touch' || state.pointerType === 'pen') {
+          if (dist > 10) {
+            clearTimer();
+            state.btn = null;
+          }
+        } else {
+          if (dist >= MOUSE_DRAG_THRESHOLD) {
+            startDragging(e.clientX, e.clientY);
+          }
+        }
+      }
+
+      if (state.active) {
+        if (e.cancelable) e.preventDefault();
+        moveGhostAndReorder(e.clientX, e.clientY);
+      }
+    }, { passive: false });
+
+    window.addEventListener('pointerup', function (e) {
+      if (!state.btn && !state.active) return;
+      if (state.pointerId !== null && e.pointerId !== state.pointerId) return;
+      cleanup();
+    });
+
+    window.addEventListener('pointercancel', function () {
+      cleanup();
+    });
+
+    box.addEventListener('click', function (e) {
+      if (Date.now() - state.justDraggedAt < 350) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
+  }
+
+  window.applySavedTabOrder = applySavedTabOrder;
+  window.saveTabOrder = saveTabOrder;
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initTabDragReorder);
+  } else {
+    initTabDragReorder();
+  }
+})();
+</script>
+
+</body>
+</html>
