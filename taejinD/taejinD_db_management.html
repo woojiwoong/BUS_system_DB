@@ -5378,9 +5378,10 @@ main{padding-top:18px !important;}
         if (value === correctCode) {
           localStorage.setItem(TOKEN_KEY, "granted");
           hideGate();
-          // 접속 성공 후 현재 월 DB 데이터가 있으면 자동 불러오기
-          // 년·월 선택은 환영 모달에서 진행 (자동 로드 생략)
-          if (typeof populateWelcomeYearMonthSelects === "function") {
+          // 비밀코드 인증 성공 후 데이타 불러오기 모달 표시
+          if (typeof window.showStartupModal === "function") {
+            try { window.showStartupModal(); } catch (e) {}
+          } else if (typeof populateWelcomeYearMonthSelects === "function") {
             try { populateWelcomeYearMonthSelects(); } catch (e) {}
           }
         } else {
@@ -5865,7 +5866,7 @@ main{padding-top:18px !important;}
 <div id="infoProgramCredit" class="no-print" aria-hidden="true">Program by w. j. w</div>
 
 <!-- 접근 제한 화면 -->
-<div id="access-gate" style="display: none; position: fixed; inset: 0; background: linear-gradient(135deg, #f0f5fa 0%, #e1ebf5 100%); z-index: 99999; display: flex; align-items: center; justify-content: center; font-family: 'Noto Sans KR', sans-serif;">
+<div id="access-gate" style="display: none; position: fixed; inset: 0; background: linear-gradient(135deg, #f0f5fa 0%, #e1ebf5 100%); z-index: 200000; display: flex; align-items: center; justify-content: center; font-family: 'Noto Sans KR', sans-serif;">
   <div style="background: white; width: 90%; max-width: 380px; border-radius: 16px; box-shadow: 0 20px 40px rgba(30, 60, 109, 0.12); overflow: hidden;">
     
     <div style="background: linear-gradient(135deg, #2758a0 0%, #1e3c6d 100%); padding: 28px 24px; text-align: center;">
@@ -8716,6 +8717,8 @@ main{padding-top:18px !important;}
             // 앱 실행 시: 현재 월 DB 문서가 있으면 서버 데이터 모달,
             // 없으면 텍스트 파일 불러오기 모달을 표시합니다.
             const showStartupModal = async () => {
+                // 비밀코드 인증 전에는 데이타불러오기 모달을 열지 않음
+                if (localStorage.getItem('taejin_access_token_v1') !== 'granted') return;
                 let dbExists = null;
                 if (typeof window.checkCurrentMonthDBExists === 'function') {
                     dbExists = await window.checkCurrentMonthDBExists();
@@ -8739,7 +8742,10 @@ main{padding-top:18px !important;}
                 if (typeof updateWeeklyDbSaveButton === 'function') updateWeeklyDbSaveButton();
                 if (window.lucide) lucide.createIcons();
             };
-            showStartupModal();
+            window.showStartupModal = showStartupModal;
+            if (localStorage.getItem('taejin_access_token_v1') === 'granted') {
+                showStartupModal();
+            }
         });
 
         function shutdownSystem() {
