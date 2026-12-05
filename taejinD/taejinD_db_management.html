@@ -2437,6 +2437,19 @@ main{padding-top:18px !important;}
     header > .max-w-7xl {
         max-width: 100% !important;
     }
+    header > .max-w-7xl > div:first-child {
+        justify-content: center !important;
+    }
+    #allWeeklyTablesContainer {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+    }
+    #allWeeklyTablesContainer > div {
+        margin-left: auto !important;
+        margin-right: auto !important;
+        max-width: 100% !important;
+    }
     #tabContainer {
         flex-wrap: wrap !important;
         overflow-x: visible !important;
@@ -17727,6 +17740,10 @@ function getMonthlyOffAllDriverNames(){
             function formatDriverCell(name, line, busNo, dateKey, strike) {
                 const strikeStyle = strike ? ' style="text-decoration:line-through !important;text-decoration-thickness:2px !important;"' : '';
                 let raw = (name == null) ? '' : String(name);
+                if (raw.startsWith('__OFF_GREEN__:')) {
+                    const lbl = raw.slice('__OFF_GREEN__:'.length);
+                    return '<span class="font-extrabold text-xs whitespace-nowrap" style="color:#15803d !important;">' + esc(lbl) + '</span>';
+                }
                 if (!raw || raw === '-' || raw === '미정') {
                     return '<span class="text-slate-300 font-bold">-</span>';
                 }
@@ -17905,6 +17922,45 @@ function getMonthlyOffAllDriverNames(){
                     } catch (e) {}
                     return defaultPmTime(seq);
                 };
+                const __dlOffSet = new Set();
+                const __dlPatternOffSet = new Set();
+                (dayAssign.offList || []).forEach(n => {
+                    const c = String(n || '').replace('(S)', '').trim();
+                    if (c) __dlOffSet.add(c);
+                });
+                (dayAssign.patternOffNames || []).forEach(n => {
+                    const c = String(n || '').replace('(S)', '').trim();
+                    if (c) { __dlOffSet.add(c); __dlPatternOffSet.add(c); }
+                });
+                let __dlTypeMap = {};
+                try {
+                    if (typeof getOffTypeByDriverMap === 'function') {
+                        __dlTypeMap = getOffTypeByDriverMap(currentYear, currentMonth, d) || {};
+                        Object.keys(__dlTypeMap).forEach(n => {
+                            const c = String(n || '').replace('(S)', '').trim();
+                            if (c) __dlOffSet.add(c);
+                        });
+                    }
+                } catch (e) {}
+                const __dlShort = (t) => (typeof formatOffTypeShort === 'function') ? formatOffTypeShort(t) : String(t || '');
+                const __buildDlOffLabel = (assignedVal, regVal, isSlotOff, isJoOffSlot) => {
+                    const av = String(assignedVal || '').replace('(S)', '').trim();
+                    if (!av || !av.includes('운행종료')) return '';
+                    const rn = String(regVal || '').replace('(S)', '').trim();
+                    if (!rn || rn === '미정' || rn === '운행종료') return '';
+                    const isJo = !!isJoOffSlot || __dlPatternOffSet.has(rn);
+                    if (isJo) {
+                        const explicitTyp = __dlTypeMap[rn] ? String(__dlTypeMap[rn]).trim() : '';
+                        if (explicitTyp && explicitTyp !== '휴무') return `${rn}(${__dlShort(explicitTyp)})`;
+                        return `${rn}(조)`;
+                    }
+                    if (isSlotOff || __dlOffSet.has(rn)) {
+                        const typ = (__dlTypeMap[rn] ? String(__dlTypeMap[rn]).trim() : '') || '휴무';
+                        return `${rn}(${__dlShort(typ)})`;
+                    }
+                    return '';
+                };
+
                 rowSource.forEach((unit, idx) => {
                         const seq = idx + 1; // 일일배차: 당일 회전 후 표시 순서 그대로 순번(1..N) 부여
                         const overLimit = seq > opLimit;
@@ -17912,16 +17968,29 @@ function getMonthlyOffAllDriverNames(){
                         const bMatch = matchBus(assignList, unit.line, unit.busNo);
                         let m = bMatch ? String(bMatch.morningAssigned || '-').replace('(S)','').trim() : '-';
                         let a = bMatch ? String(bMatch.afternoonAssigned || '-').replace('(S)','').trim() : '-';
-                        // 배정 목록 자체가 행 소스인 경우 필드 직접 사용
                         if (!bMatch && unit.morningAssigned != null) {
                             m = String(unit.morningAssigned || '-').replace('(S)','').trim();
                             a = String(unit.afternoonAssigned || '-').replace('(S)','').trim();
                         }
+                        let mOffLbl = '';
+                        let aOffLbl = '';
+                        if (!overLimit) {
+                            if (m && __dlOffSet.has(m)) m = '운행종료';
+                            if (a && __dlOffSet.has(a)) a = '운행종료';
+                            if (bMatch) {
+                                const mReg = bMatch.morningRegular || (typeof getAuthoritativeDriverForVehicle === 'function' ? getAuthoritativeDriverForVehicle(unit.line, unit.busNo, 'morning') : '');
+                                const aReg = bMatch.afternoonRegular || (typeof getAuthoritativeDriverForVehicle === 'function' ? getAuthoritativeDriverForVehicle(unit.line, unit.busNo, 'afternoon') : '');
+                                mOffLbl = __buildDlOffLabel(m, mReg, bMatch.morningIsOff, bMatch.joOff);
+                                aOffLbl = __buildDlOffLabel(a, aReg, bMatch.afternoonIsOff, bMatch.joOff);
+                            }
+                        }
+                        if (mOffLbl) m = '__OFF_GREEN__:' + mOffLbl;
+                        if (aOffLbl) a = '__OFF_GREEN__:' + aOffLbl;
                         try {
-                            if ((m === '운행종료' || String(m).includes('운행종료')) && typeof formatJoOffLabel === 'function') {
+                            if (!mOffLbl && (m === '운행종료' || String(m).includes('운행종료')) && typeof formatJoOffLabel === 'function') {
                                 m = formatJoOffLabel(unit.line, unit.busNo, dateKey) || m;
                             }
-                            if ((a === '운행종료' || String(a).includes('운행종료')) && typeof formatJoOffLabel === 'function') {
+                            if (!aOffLbl && (a === '운행종료' || String(a).includes('운행종료')) && typeof formatJoOffLabel === 'function') {
                                 a = formatJoOffLabel(unit.line, unit.busNo, dateKey) || a;
                             }
                         } catch (e) {}
@@ -18862,6 +18931,7 @@ function getMonthlyOffAllDriverNames(){
             container.innerHTML = allHtml;
         
             try { if (!window.__syncingWeeklyAllOff && typeof renderMonthlyAllOffView === "function") renderMonthlyAllOffView(); } catch (e) {}
+            try { if (!window.__syncingWeeklyAllOff && typeof renderDailyListView === "function") renderDailyListView(); } catch (e) {}
         }
 
         function renderMonthlyView() {
@@ -19460,7 +19530,13 @@ function getMonthlyOffAllDriverNames(){
                     rowCells += `<td style="border:1px solid #cbd5e1;padding:1px 2px;background:${bg};color:${col};font-weight:700;font-size:10px;text-align:center;vertical-align:middle;height:19px;">${cnt > 0 ? cnt : ''}</td>`;
                 });
                 if (sIdx === 0) {
-                    rowCells += `<td rowspan="${summaryKeys.length + 1}" colspan="${totalRightCols}" style="border:1px solid #cbd5e1;border-left:2px solid #475569;border-bottom:2px solid #475569;background:#f8fafc;vertical-align:bottom;text-align:center;padding:4px 6px;font-size:10px;font-weight:700;color:#475569;">개인별 월간 근무·휴무 합계</td>`;
+                    rowCells += `<td rowspan="${summaryKeys.length + 1}" colspan="${totalRightCols}" style="border:1px solid #cbd5e1;border-left:2px solid #475569;border-bottom:2px solid #475569;background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 60%,#172554 100%);vertical-align:middle;text-align:center;padding:10px 12px;">
+                        <div style="display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px 18px;border-radius:10px;border:1px solid rgba(251,191,36,0.45);background:rgba(15,23,42,0.42);box-shadow:0 4px 14px rgba(0,0,0,0.22);">
+                            <span style="font-size:9px;letter-spacing:0.22em;color:#fbbf24;font-weight:800;">TAEJIN PASSENGER</span>
+                            <span style="font-size:17px;letter-spacing:0.12em;font-weight:900;color:#ffffff;line-height:1.2;">태진여객 <span style="color:#fbbf24;">당감영업소</span></span>
+                            <span style="font-size:10px;color:#cbd5e1;font-weight:600;letter-spacing:0.04em;">${year}년 ${month}월 월간 전체 휴무 · 근무 현황</span>
+                        </div>
+                    </td>`;
                 }
                 summaryHtml += `<tr>${rowCells}</tr>`;
             });
