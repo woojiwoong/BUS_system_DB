@@ -2430,6 +2430,61 @@ main{padding-top:18px !important;}
   transform: translateY(-1px);
 }
 </style>
+
+<style id="pc-responsive-layout">
+/* PC 반응형 레이아웃: 화면 폭(노트북/FHD/QHD/창 크기)에 맞춰 자동 확장·배치 */
+@media (min-width: 1024px) {
+    #tabContainer {
+        flex-wrap: wrap !important;
+        overflow-x: visible !important;
+        gap: 6px !important;
+    }
+    #view-weekly,
+    #view-monthlyOff,
+    #view-monthlyAllOff,
+    #view-offdays,
+    #view-drivers,
+    #view-info,
+    #view-monthlyShift,
+    #view-monthlyOffList {
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+    #dailyListContainer {
+        max-width: 1200px !important;
+    }
+    /* 월간 전체 휴무 현황표 / 월간 휴무 현황표: 세로·가로 반응형 스크롤 + 상단 헤더 고정 */
+    #view-monthlyAllOff > div.overflow-x-auto,
+    #view-monthlyOff > div.overflow-x-auto {
+        max-height: calc(100vh - 185px);
+        overflow: auto !important;
+    }
+    #monthlyAllOffTable,
+    #view-monthlyOff table {
+        width: 100% !important;
+    }
+    #monthlyAllOffTable thead th {
+        position: sticky;
+        top: 0;
+        z-index: 25;
+    }
+    #monthlyAllOffTable thead tr:nth-child(2) th {
+        top: 21px;
+        z-index: 25;
+    }
+    #monthlyAllOffTable th,
+    #monthlyAllOffTable td {
+        font-size: clamp(9px, 0.56vw, 11px) !important;
+        padding: 1px clamp(1px, 0.18vw, 3px) !important;
+    }
+}
+@media (min-width: 1600px) {
+    #monthlyAllOffTable th,
+    #monthlyAllOffTable td {
+        font-size: 10.5px !important;
+    }
+}
+</style>
 </head>
 <script>
 /* v2_32: 일요일 교차근무 제거 + DB 교차 오버라이드 자동 복구 */
@@ -5921,7 +5976,7 @@ main{padding-top:18px !important;}
 
     <!-- 상단 네비게이션 헤더 -->
     <header class="bg-brand-900 text-white shadow-lg sticky top-0 z-50 no-print py-3 border-b border-brand-800">
-        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex flex-col gap-2.5">
+        <div class="w-full max-w-full mx-auto px-3 sm:px-5 lg:px-6 flex flex-col gap-2.5">
             <div class="flex items-center justify-between flex-wrap gap-2">
                 <div class="flex items-center space-x-3">
                     <div class="flex flex-col items-center flex-shrink-0 gap-1">
@@ -5986,7 +6041,7 @@ main{padding-top:18px !important;}
 
     <!-- 메인 탭 네비게이션 -->
     <nav id="mainTabNav" class="bg-white border-b border-slate-200 shadow-sm no-print sticky z-40" style="top: var(--header-height, 0px);">
-        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+        <div class="w-full max-w-full mx-auto px-3 sm:px-5 lg:px-6">
             <div class="premium-tab-container" id="tabContainer">
                 <button onclick="switchTab('weekly')" id="tab-weekly" class="tab-btn premium-tab active-tab">
                     <i data-lucide="calendar-range"></i><span>월간 배차 현황 (주별 통합)</span>
@@ -5999,6 +6054,9 @@ main{padding-top:18px !important;}
                 </button>
                 <button onclick="switchTab('monthlyOff')" id="tab-monthlyOff" class="tab-btn premium-tab">
                     <i data-lucide="calendar-off"></i><span>월간 휴무 현황표</span>
+                </button>
+                <button onclick="switchTab('monthlyAllOff')" id="tab-monthlyAllOff" class="tab-btn premium-tab">
+                    <i data-lucide="table-2"></i><span>월간 전체 휴무 현황표</span>
                 </button>
                 <button onclick="switchTab('offdays')" id="tab-offdays" class="tab-btn premium-tab">
                     <i data-lucide="clipboard-list"></i><span>월간 휴무 대장</span>
@@ -6017,7 +6075,7 @@ main{padding-top:18px !important;}
     </nav>
 
     <!-- 메인 컨텐츠 영역 -->
-    <main class="flex-grow max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5">
+    <main class="flex-grow w-full max-w-full mx-auto px-2 sm:px-4 lg:px-6 py-4">
 
         <div id="statusBanner" class="mb-4 p-2.5 sm:p-3 bg-brand-50 border border-brand-200 rounded-xl flex items-center justify-between text-xs sm:text-sm text-brand-900 no-print">
             <div class="flex items-center gap-2">
@@ -6240,6 +6298,31 @@ main{padding-top:18px !important;}
                     <table class="w-full text-[10px] sm:text-[11px] text-center text-slate-700 border-collapse table-auto">
                         <thead class="text-[10px] text-slate-700 uppercase bg-slate-100 border-b border-slate-200" id="monthlyOffTableHeader"></thead>
                         <tbody id="monthlyOffTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 탭 5-2: 월간 전체 휴무 현황표 -->
+            <section id="view-monthlyAllOff" class="tab-content hidden">
+                <div class="mb-3 pb-2 border-b border-slate-100 flex flex-col sm:flex-row justify-between sm:items-center gap-2">
+                    <div class="flex items-center gap-3">
+                        <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
+                            <i data-lucide="table-2" class="w-5 h-5 text-brand-600"></i>
+                            월간 전체 휴무 현황표
+                        </h2>
+                        <div id="monthlyAllOffMonthTitle" class="text-xs sm:text-sm font-bold text-brand-700">2026년 12월</div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="copyMonthlyAllOffToClipboard()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span>엑셀 표 복사</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="w-full overflow-x-auto rounded-xl border border-slate-300 shadow-xs bg-white">
+                    <table id="monthlyAllOffTable" class="w-full text-[10px] text-center text-slate-800 border-collapse" style="border-collapse:collapse;">
+                        <thead id="monthlyAllOffTableHeader"></thead>
+                        <tbody id="monthlyAllOffTableBody"></tbody>
                     </table>
                 </div>
             </section>
@@ -14935,6 +15018,7 @@ function getMonthlyOffAllDriverNames(){
                 'dailyListMonthTitle',
                 'matrixMonthTitle',
                 'offMatrixMonthTitle',
+                'monthlyAllOffMonthTitle',
                 'offDaysMonthTitle',
                 'driverStatsMonthTitle',
                 'driverGraphMonthTitle',
@@ -15015,6 +15099,7 @@ function getMonthlyOffAllDriverNames(){
                 dailyList: [renderDailyListView],
                 drivers: [renderDriverStatsView],
                 monthlyOff: [renderMonthlyOffView],
+                monthlyAllOff: [renderMonthlyAllOffView],
                 offdays: [renderOffDaysView],
                 info: [renderInfoView],
                 monthlyShift: [renderMonthlyShiftView]
@@ -15027,6 +15112,7 @@ function getMonthlyOffAllDriverNames(){
                 renderAllWeeklyView();
                 renderMonthlyView();
                 renderMonthlyOffView();
+                renderMonthlyAllOffView();
                 renderOffDaysView();
                 renderDriverStatsView();
                 renderDriverWorkGraph();
@@ -18264,6 +18350,8 @@ function getMonthlyOffAllDriverNames(){
                 ranges.push({ title: `${weekCount}주차`, start, end: totalDays });
             }
 
+            window.__weeklyComputedKey = `${currentYear}-${String(currentMonth).padStart(2, '0')}`;
+            window.__weeklyComputedWorkByDay = {};
             let allHtml = '';
             ranges.forEach(weekInfo => {
                 const dayCount = weekInfo.end - weekInfo.start + 1;
@@ -18618,6 +18706,15 @@ function getMonthlyOffAllDriverNames(){
                             }
                             const __sHtml = __sParts.join('<br>');
                             const __sTitle = __isMakcha ? '막차' : (__isShiftAft ? ('시프트 근무 (순번 ' + __rowSeq + ')') : '');
+                            if (!window.__weeklyComputedWorkByDay[d]) window.__weeklyComputedWorkByDay[d] = {};
+                            const __cmSync = String(__mShow || '').replace('(S)', '').trim();
+                            const __caSync = String(__aShow || '').replace('(S)', '').trim();
+                            if (__cmSync && __cmSync !== '-' && __cmSync !== '미정' && !__cmSync.includes('운행종료')) {
+                                window.__weeklyComputedWorkByDay[d][__cmSync] = __overLimit ? '-' : '오전';
+                            }
+                            if (__caSync && __caSync !== '-' && __caSync !== '미정' && !__caSync.includes('운행종료')) {
+                                window.__weeklyComputedWorkByDay[d][__caSync] = __overLimit ? '-' : (__isShiftAft ? 'S[오후]' : '[오후]');
+                            }
                             const __sCellCls = (__isMakcha || __isShiftAft) ? (__isMakcha ? 'weekly-makcha-cell' : 'weekly-shift-s-cell') : shiftBg;
                             tbodyHtml += `<td class="weekly-s-cell border-r border-slate-300 ${__sCellCls}" data-shift-work="${__isShiftAft ? '1' : '0'}" data-makcha="${__isMakcha ? '1' : '0'}" title="${__sTitle}">${__sHtml}</td>`;
                         } else {
@@ -18760,6 +18857,8 @@ function getMonthlyOffAllDriverNames(){
                 `;
             });
             container.innerHTML = allHtml;
+        
+            try { if (!window.__syncingWeeklyAllOff && typeof renderMonthlyAllOffView === "function") renderMonthlyAllOffView(); } catch (e) {}
         }
 
         function renderMonthlyView() {
@@ -18911,10 +19010,30 @@ function getMonthlyOffAllDriverNames(){
                 let offCount = 0, cells = '';
                 for (let d = 1; d <= totalDays; d++) {
                     const dateKey = `${String(currentYear).substring(2)}-${currentMonth < 10 ? '0'+currentMonth : currentMonth}-${d < 10 ? '0'+d : d}`;
-                    const isOff = getDailyAssignment(dateKey).offList.includes(cleanName);
-                    if (isOff) {
+                    const assign = getDailyAssignment(dateKey) || {};
+                    let tMap = {};
+                    try {
+                        if (typeof getOffTypeByDriverMap === 'function') tMap = getOffTypeByDriverMap(currentYear, currentMonth, d) || {};
+                    } catch (e) {}
+                    const rawExplicit = tMap[cleanName] ? String(tMap[cleanName]).trim() : '';
+                    const explicitShort = rawExplicit ? ((typeof formatOffTypeShort === 'function') ? formatOffTypeShort(rawExplicit) : rawExplicit) : '';
+                    const isPattern = (assign.patternOffNames || []).some(n => String(n || '').replace('(S)', '').trim() === cleanName);
+                    const isInOffList = (assign.offList || []).some(n => String(n || '').replace('(S)', '').trim() === cleanName);
+                    if (isInOffList || isPattern || explicitShort) {
                         offCount++;
-                        cells += `<td class="p-0 text-center bg-rose-100 text-rose-700 font-bold text-[9px] h-3.5 align-middle">휴</td>`;
+                        let label = '휴무';
+                        if (explicitShort && (explicitShort !== '휴무' || !isPattern)) {
+                            label = explicitShort;
+                        } else if (isPattern) {
+                            label = '조휴무';
+                        }
+                        let cls = 'bg-rose-100 text-rose-700';
+                        if (label === '조휴무') cls = 'bg-slate-200 text-slate-700';
+                        else if (label === '지휴') cls = 'bg-lime-200 text-slate-900';
+                        else if (label === '휴직') cls = 'bg-blue-900 text-white';
+                        else if (label === '결근') cls = 'bg-amber-200 text-slate-900';
+                        else if (label === '연차' || label === '유급') cls = 'bg-sky-200 text-slate-900';
+                        cells += `<td class="px-0.5 py-0 text-center ${cls} font-bold text-[8.5px] h-3.5 align-middle whitespace-nowrap">${label}</td>`;
                     } else {
                         cells += `<td class="p-0 text-center text-slate-300 h-3.5 align-middle">·</td>`;
                     }
@@ -18933,6 +19052,516 @@ function getMonthlyOffAllDriverNames(){
 
         // ===== 월간 휴무대장: 휴무기사 변경 (체크한 기사가 해당 일자 휴무자로 저장) =====
         // 화면 표시와 저장에 쓰는 일자별 휴무 오버라이드를 읽습니다. 없으면 null을 반환합니다.
+
+        function renderMonthlyAllOffView() {
+            const headEl = document.getElementById('monthlyAllOffTableHeader');
+            const bodyEl = document.getElementById('monthlyAllOffTableBody');
+            if (!headEl || !bodyEl) return;
+
+            const year = Number(currentYear);
+            const month = Number(currentMonth);
+            const totalDays = getDaysInMonth(year, month);
+            const yy = String(year).substring(2);
+            const mm = String(month).padStart(2, '0');
+            const ymKey = `${year}-${mm}`;
+            if (!window.__syncingWeeklyAllOff && (window.__weeklyComputedKey !== ymKey || !window.__weeklyComputedWorkByDay) && typeof renderAllWeeklyView === 'function') {
+                window.__syncingWeeklyAllOff = true;
+                try { renderAllWeeklyView(); } catch (e) {} finally { window.__syncingWeeklyAllOff = false; }
+            }
+            const esc = (v) => String(v == null ? '' : v)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const shortType = (t) => (typeof formatOffTypeShort === 'function') ? formatOffTypeShort(t) : String(t || '');
+
+            // 요일/공휴일 메타
+            const dayMeta = [];
+            for (let d = 1; d <= totalDays; d++) {
+                const dow = getDayOfWeekStr(year, month, d);
+                const isHoliday = (typeof isKoreanPublicHoliday === 'function') && isKoreanPublicHoliday(year, month, d);
+                const isSun = (dow === '일') || isHoliday;
+                const isSat = (dow === '토') && !isSun;
+                dayMeta.push({ d, dow, isSun, isSat });
+            }
+
+            // 헤더 2행: 차량번호 | 성명 | 구분 | 노선 | 조 | 1..30 (일..토)
+            const thBase = 'border:1px solid #94a3b8;padding:2px 4px;font-weight:800;font-size:10px;text-align:center;vertical-align:middle;white-space:nowrap;';
+            let h1 = `<tr>
+                <th rowspan="2" style="${thBase}background:#f1f5f9;min-width:46px;position:sticky;left:0;z-index:22;">차량번호</th>
+                <th rowspan="2" style="${thBase}background:#f1f5f9;min-width:52px;position:sticky;left:46px;z-index:22;">성명</th>
+                <th rowspan="2" style="${thBase}background:#f1f5f9;min-width:28px;position:sticky;left:98px;z-index:22;">구분</th>
+                <th rowspan="2" style="${thBase}background:#f1f5f9;min-width:34px;position:sticky;left:126px;z-index:22;">노선</th>
+                <th rowspan="2" style="${thBase}background:#f1f5f9;min-width:30px;position:sticky;left:160px;z-index:22;border-right:2px solid #64748b;">조</th>`;
+            let h2 = `<tr>`;
+            dayMeta.forEach(m => {
+                const bg = m.isSun ? '#ef4444' : (m.isSat ? '#00b0f0' : '#f8fafc');
+                const col = m.isSun ? '#111827' : (m.isSat ? '#111827' : '#0f172a');
+                h1 += `<th style="${thBase}background:${bg};color:${col};min-width:34px;">${m.d}</th>`;
+                h2 += `<th style="${thBase}background:${bg};color:${col};min-width:34px;">${m.dow}</th>`;
+            });
+            // 우측 개인별 합계 헤더는 activeExtraKeys 계산 후 추가
+
+            // 차량 목록 구성 (정규정보 조코드 순서 우선, 폴백 routes 전체)
+            const _routes = (appData && appData.routes) ? appData.routes : ((window.appData && window.appData.routes) ? window.appData.routes : {});
+            let orderedBuses = [];
+            try {
+                if (typeof getInfoTableJoBusOrder === 'function') {
+                    orderedBuses = getInfoTableJoBusOrder(_routes) || [];
+                }
+            } catch (e) {}
+            if (!orderedBuses.length && typeof getOrderedBusList === 'function') {
+                orderedBuses = getOrderedBusList(_routes) || [];
+            }
+            if (!orderedBuses.length && _routes && typeof _routes === 'object') {
+                Object.keys(_routes).forEach(rn => {
+                    (_routes[rn] || []).forEach(b => {
+                        if (b && b.busNo) orderedBuses.push({ line: rn, busNo: b.busNo });
+                    });
+                });
+            }
+
+            // 주별통합 회전 기준(baseUnits = 정규정보 순번)을 별도 보관해야 S(시프트)와 휴차 순번이 일치함
+            const baseUnits = orderedBuses.slice();
+
+            // 주별통합과 동일한 차량 매칭 함수
+            const matchBusSync = (assignments, line, busNo) => {
+                const list = assignments || [];
+                const ln = String(line || '');
+                const bn = String(busNo || '');
+                const bnCore = bn.replace(/^부산\s*70\s*자/, '').replace(/\s/g, '');
+                let hit = list.find(b => String(b.line) === ln && String(b.busNo) === bn);
+                if (hit) return hit;
+                hit = list.find(b => {
+                    const bl = String(b.line || '');
+                    const bb = String(b.busNo || '');
+                    const bbCore = bb.replace(/^부산\s*70\s*자/, '').replace(/\s/g, '');
+                    const lineOk = bl === ln || bl.replace(/번$/, '') === ln.replace(/번$/, '');
+                    const busOk = bb === bn || bbCore === bnCore || bb.endsWith(bnCore) || bn.endsWith(bbCore);
+                    return lineOk && busOk;
+                });
+                return hit || null;
+            };
+
+            // 표시용 차량 목록은 조코드가 동일한 것끼리 1-1, 1-2, 1-3 ... 2-1, 2-2 ... 순으로 정렬
+            const parseJoTuple = (joStr) => {
+                const s = String(joStr || '').replace(/\s+/g, '').trim();
+                let m = s.match(/^(\d+)-(\d+)$/);
+                if (m) return [parseInt(m[1], 10), parseInt(m[2], 10), 0];
+                m = s.match(/^(\d+)조?$/);
+                if (m) return [parseInt(m[1], 10), 0, 0];
+                return [999999, 999999, 1];
+            };
+            orderedBuses = orderedBuses.map((b, origIdx) => {
+                let jc = '';
+                try {
+                    jc = (typeof getJoCodeForBus === 'function') ? String(getJoCodeForBus(b.line, b.busNo) || '').trim() : '';
+                } catch (e) {}
+                return { b, origIdx, tuple: parseJoTuple(jc) };
+            }).sort((x, y) => {
+                if (x.tuple[0] !== y.tuple[0]) return x.tuple[0] - y.tuple[0];
+                if (x.tuple[1] !== y.tuple[1]) return x.tuple[1] - y.tuple[1];
+                if (x.tuple[2] !== y.tuple[2]) return x.tuple[2] - y.tuple[2];
+                return x.origIdx - y.origIdx;
+            }).map(item => item.b);
+
+            // 일자별 배차/휴무 데이터를 주별통합과 완전히 동일한 로직으로 계산
+            const dailyCache = {};
+            const offTypeCache = {};
+            const driverWorkMap = {};
+            for (let d = 1; d <= totalDays; d++) {
+                const dd = String(d).padStart(2, '0');
+                const dateKey = `${yy}-${mm}-${dd}`;
+                try {
+                    if (typeof setOpsSelContextYM === 'function') setOpsSelContextYM(year, month, d);
+                } catch (e) {}
+                const assign = (typeof getDailyAssignment === 'function') ? (getDailyAssignment(dateKey) || {}) : {};
+                dailyCache[d] = assign;
+                let tMap = {};
+                try {
+                    if (typeof getOffTypeByDriverMap === 'function') tMap = getOffTypeByDriverMap(year, month, d) || {};
+                } catch (e) {}
+                offTypeCache[d] = tMap;
+
+                const workMap = {};
+                const offSetDay = new Set((assign.offList || []).map(n => String(n || '').replace('(S)', '').trim()).filter(Boolean));
+                (assign.patternOffNames || []).forEach(n => {
+                    const c = String(n || '').replace('(S)', '').trim();
+                    if (c) offSetDay.add(c);
+                });
+                Object.keys(tMap || {}).forEach(n => {
+                    const c = String(n || '').replace('(S)', '').trim();
+                    if (c) offSetDay.add(c);
+                });
+
+                try {
+                    const dayIdx = (typeof getVehicleFlowDayIndex === 'function') ? getVehicleFlowDayIndex(year, month, d) : 0;
+                    const flowShift = (typeof getVehicleFlowShift === 'function') ? getVehicleFlowShift(dayIdx) : 0;
+                    const rotated = (typeof rotateRight === 'function' && flowShift) ? rotateRight(baseUnits, flowShift) : baseUnits.slice();
+                    const opLimit = (typeof getOperatingVehicleLimitForDate === 'function')
+                        ? getOperatingVehicleLimitForDate(year, month, d)
+                        : 29;
+
+                    rotated.forEach((unit, idx) => {
+                        if (!unit) return;
+                        const rowSeq = idx + 1;
+                        const overLimit = rowSeq > opLimit;
+                        const isShiftAft = !overLimit && (
+                            (typeof isAfternoonShiftWork === 'function')
+                                ? isAfternoonShiftWork(year, month, d, rowSeq)
+                                : (typeof isShiftWorkSeq === 'function' && isShiftWorkSeq(rowSeq) && (typeof isShiftWorkDay !== 'function' || isShiftWorkDay(year, month, d)))
+                        );
+
+                        const bMatch = matchBusSync(assign.busAssignments || [], unit.line, unit.busNo);
+                        if (!bMatch) return;
+
+                        let mShow = String(bMatch.morningAssigned || '').replace('(S)', '').trim();
+                        let aShow = String(bMatch.afternoonAssigned || '').replace('(S)', '').trim();
+                        if (!overLimit) {
+                            if (mShow && offSetDay.has(mShow)) mShow = '운행종료';
+                            if (aShow && offSetDay.has(aShow)) aShow = '운행종료';
+                        }
+
+                        if (mShow && mShow !== '-' && mShow !== '미정' && !mShow.includes('운행종료')) {
+                            workMap[mShow] = overLimit ? '-' : '오전';
+                        }
+                        if (aShow && aShow !== '-' && aShow !== '미정' && !aShow.includes('운행종료')) {
+                            workMap[aShow] = overLimit ? '-' : (isShiftAft ? 'S[오후]' : '[오후]');
+                        }
+                    });
+                } catch (e) {}
+                driverWorkMap[d] = workMap;
+            }
+
+            // 각 기사 행 데이터 생성
+            const driverRows = [];
+            const seenDrivers = new Set();
+
+            orderedBuses.forEach((b, busIdx) => {
+                const line = String(b.line || '');
+                const busNo = String(b.busNo || '');
+                const plateShort = busNo.replace(/^부산\s*70\s*자/, '').replace(/호\s*$/, '').replace(/\s+/g, '').trim();
+                const lineShort = line.replace(/번\s*$/, '').trim();
+                let joCode = '';
+                try {
+                    joCode = (typeof getJoCodeForBus === 'function') ? String(getJoCodeForBus(line, busNo) || '').trim() : '';
+                } catch (e) {}
+
+                const mReg = (typeof getAuthoritativeDriverForVehicle === 'function')
+                    ? String(getAuthoritativeDriverForVehicle(line, busNo, 'morning') || '').replace('(S)', '').trim()
+                    : '';
+                const aReg = (typeof getAuthoritativeDriverForVehicle === 'function')
+                    ? String(getAuthoritativeDriverForVehicle(line, busNo, 'afternoon') || '').replace('(S)', '').trim()
+                    : '';
+
+                [
+                    { name: mReg, role: 'A', defaultShift: '오전', rowSpan: 2, isFirstInPair: true },
+                    { name: aReg, role: 'B', defaultShift: '오후', rowSpan: 0, isFirstInPair: false }
+                ].forEach(slot => {
+                    if (slot.name) seenDrivers.add(slot.name);
+                    driverRows.push({
+                        plateShort,
+                        line,
+                        busNo,
+                        lineShort,
+                        joCode,
+                        name: slot.name || '-',
+                        role: slot.role,
+                        defaultShift: slot.defaultShift,
+                        rowSpan: slot.rowSpan,
+                        isFirstInPair: slot.isFirstInPair,
+                        isSpare: false
+                    });
+                });
+            });
+
+            // 스페어 기사 추가
+            let spareNames = [];
+            try {
+                if (typeof getAuthoritativeSpareDriverNames === 'function') {
+                    spareNames = getAuthoritativeSpareDriverNames() || [];
+                } else if (appData && Array.isArray(appData.spares)) {
+                    spareNames = appData.spares;
+                }
+            } catch (e) {}
+            let spareSeq = 0;
+            spareNames.forEach(sn => {
+                const clean = String(sn || '').replace('(S)', '').trim();
+                if (!clean || seenDrivers.has(clean)) return;
+                seenDrivers.add(clean);
+                spareSeq++;
+                driverRows.push({
+                    plateShort: String(spareSeq),
+                    line: '',
+                    busNo: '',
+                    lineShort: '-',
+                    joCode: '스페어',
+                    name: clean,
+                    role: 'S',
+                    defaultShift: '',
+                    rowSpan: 1,
+                    isFirstInPair: true,
+                    isSpare: true
+                });
+            });
+
+            // 일자별 요약 카운트 초기화
+            const coreSummaryKeys = ['조휴무', '지휴', '휴무', '협조', '연차', '결근', '유급', '제외', '휴직'];
+            const extraSummaryKeys = ['위로', '병가', '기타'];
+            const countsByDay = {};
+            for (let d = 1; d <= totalDays; d++) {
+                countsByDay[d] = {};
+                coreSummaryKeys.concat(extraSummaryKeys).forEach(k => { countsByDay[d][k] = 0; });
+            }
+
+            // 셀 스타일 매핑 (사진 기준)
+            const getOffCellStyle = (cat) => {
+                switch (cat) {
+                    case '조휴무': return { bg: '#d9d9d9', color: '#334155', fw: '700' };
+                    case '지휴': return { bg: '#84cc16', color: '#111827', fw: '800' };
+                    case '휴직': return { bg: '#1e3a8a', color: '#ffffff', fw: '800' };
+                    case '결근': return { bg: '#facc15', color: '#111827', fw: '800' };
+                    case '연차':
+                    case '유급': return { bg: '#00b0f0', color: '#111827', fw: '800' };
+                    case '휴무': return { bg: '#bae6fd', color: '#0f172a', fw: '800' };
+                    case '협조':
+                    case '제외':
+                    case '위로':
+                    case '병가':
+                    case '기타': return { bg: '#fed7aa', color: '#0f172a', fw: '800' };
+                    default: return { bg: '#e2e8f0', color: '#0f172a', fw: '700' };
+                }
+            };
+
+            // 각 기사별 일일 셀 계산 + 개인별 합계 + 요약 집계
+            const computedRowsData = [];
+            driverRows.forEach(row => {
+                const drv = row.name;
+                const baseBg = row.isSpare ? '#f8fafc' : (row.isFirstInPair ? '#f6cfa6' : '#ffffff');
+                let cellsHtml = '';
+                const pCounts = {
+                    work: 0, sShift: 0, altWork: 0, unassigned: 0,
+                    '조휴무': 0, '휴무': 0, '휴직': 0, '결근': 0, '지휴': 0,
+                    '유급': 0, '제외': 0, '협조': 0, '연차': 0, '위로': 0, '병가': 0, '기타': 0
+                };
+
+                for (let d = 1; d <= totalDays; d++) {
+                    const assign = dailyCache[d] || {};
+                    const tMap = offTypeCache[d] || {};
+                    const offSet = new Set((assign.offList || []).map(n => String(n || '').replace('(S)', '').trim()).filter(Boolean));
+                    const patSet = new Set((assign.patternOffNames || []).map(n => String(n || '').replace('(S)', '').trim()).filter(Boolean));
+
+                    let cellText = '';
+                    let cellBg = baseBg;
+                    let cellColor = '#1e293b';
+                    let cellFw = '600';
+
+                    if (drv && drv !== '-') {
+                        const rawExplicit = tMap[drv] ? String(tMap[drv]).trim() : '';
+                        const explicitShort = rawExplicit ? shortType(rawExplicit) : '';
+                        const isPattern = patSet.has(drv);
+                        const isOff = offSet.has(drv) || !!explicitShort;
+
+                        if (explicitShort && (explicitShort !== '휴무' || !isPattern)) {
+                            cellText = explicitShort;
+                            const st = getOffCellStyle(explicitShort);
+                            cellBg = st.bg; cellColor = st.color; cellFw = st.fw;
+                            if (countsByDay[d][explicitShort] !== undefined) countsByDay[d][explicitShort]++;
+                            if (pCounts[explicitShort] !== undefined) pCounts[explicitShort]++;
+                        } else if (isPattern) {
+                            cellText = '조휴무';
+                            const st = getOffCellStyle('조휴무');
+                            cellBg = st.bg; cellColor = st.color; cellFw = st.fw;
+                            countsByDay[d]['조휴무']++;
+                            pCounts['조휴무']++;
+                        } else if (isOff) {
+                            cellText = '휴무';
+                            const st = getOffCellStyle('휴무');
+                            cellBg = st.bg; cellColor = st.color; cellFw = st.fw;
+                            countsByDay[d]['휴무']++;
+                            pCounts['휴무']++;
+                        } else {
+                            // 근무일: 주별통합과 동기화된 driverWorkMap에서 오전/오후/S[오후] 확인
+                            const __wkDayMap = (window.__weeklyComputedKey === ymKey && window.__weeklyComputedWorkByDay && window.__weeklyComputedWorkByDay[d]) ? window.__weeklyComputedWorkByDay[d] : driverWorkMap[d];
+                            let workedLabel = (__wkDayMap && __wkDayMap[drv]) ? __wkDayMap[drv] : '';
+                            if (!workedLabel && !row.isSpare) {
+                                workedLabel = row.defaultShift === 'afternoon' || row.role === 'B' ? '[오후]' : '오전';
+                            }
+                            cellText = workedLabel;
+                            if (workedLabel === 'S[오후]' || workedLabel === 'S') {
+                                pCounts.sShift++;
+                            } else if (workedLabel === '오전' || workedLabel === '[오후]') {
+                                pCounts.work++;
+                                if (row.isSpare) pCounts.altWork++;
+                            } else {
+                                pCounts.unassigned++;
+                            }
+                            if (row.isSpare && workedLabel) {
+                                cellColor = '#1d4ed8';
+                                cellFw = '800';
+                            }
+                        }
+                    }
+
+                    const cellHtml = (cellText && cellText.startsWith('S['))
+                        ? `<span style="color:#dc2626;font-weight:900;">S</span>${esc(cellText.slice(1))}`
+                        : (cellText === 'S'
+                            ? `<span style="color:#dc2626;font-weight:900;">S</span>`
+                            : esc(cellText));
+                    cellsHtml += `<td style="border:1px solid #cbd5e1;padding:1px 2px;background:${cellBg};color:${cellColor};font-weight:${cellFw};font-size:10px;text-align:center;vertical-align:middle;white-space:nowrap;height:20px;">${cellHtml}</td>`;
+                }
+
+                const stickyTd = 'border:1px solid #94a3b8;padding:1px 4px;vertical-align:middle;text-align:center;white-space:nowrap;font-size:10px;position:sticky;z-index:10;';
+                let rowHtml = `<tr>`;
+                if (row.rowSpan > 0) {
+                    rowHtml += `<td rowspan="${row.rowSpan}" style="${stickyTd}left:0;background:#ffffff;font-weight:800;color:#0f172a;">${esc(row.plateShort)}</td>`;
+                }
+                rowHtml += `<td style="${stickyTd}left:46px;background:${baseBg};font-weight:800;color:${row.isSpare ? '#1d4ed8' : '#0f172a'};">${esc(row.name)}</td>`;
+                rowHtml += `<td style="${stickyTd}left:98px;background:${baseBg};font-weight:700;color:#334155;">${esc(row.role)}</td>`;
+                rowHtml += `<td style="${stickyTd}left:126px;background:${baseBg};font-weight:600;color:#334155;">${esc(row.lineShort)}</td>`;
+                rowHtml += `<td style="${stickyTd}left:160px;background:${baseBg};font-weight:700;color:#0f172a;border-right:2px solid #64748b;">${esc(row.joCode)}</td>`;
+                computedRowsData.push({ rowHtmlPrefix: rowHtml + cellsHtml, pCounts, row });
+            });
+
+            // 사용된 추가 구분만 표시
+            const activeExtraKeys = extraSummaryKeys.filter(k => {
+                for (let d = 1; d <= totalDays; d++) {
+                    if ((countsByDay[d][k] || 0) > 0) return true;
+                }
+                return false;
+            });
+            const summaryKeys = coreSummaryKeys.concat(activeExtraKeys);
+
+            // 우측 개인별 합계 열 정의 (사진 순서: 실근무 | 조휴무* | 휴무* | 휴직* | 결근* | 지휴* | 유급* | 제외* | 협조* | 연차* | [추가*] | S* | 대체근무 | 급여일수 | 확인)
+            const personalOffCols = ['조휴무', '휴무', '휴직', '결근', '지휴', '유급', '제외', '협조', '연차'].concat(activeExtraKeys);
+            const totalRightCols = 1 + personalOffCols.length + 4; // 실근무 + personalOffCols + S* + 대체근무 + 급여일수 + 확인
+
+            // 헤더 완성 (우측 개인별 합계 열 포함)
+            h1 += `<th rowspan="2" style="${thBase}background:#f1f5f9;border-left:2px solid #475569;min-width:36px;">실근무</th>`;
+            personalOffCols.forEach(k => {
+                h1 += `<th rowspan="2" style="${thBase}background:#f1f5f9;min-width:34px;">${esc(k)}*</th>`;
+            });
+            h1 += `<th rowspan="2" style="${thBase}background:#f1f5f9;min-width:28px;">S*</th>`;
+            h1 += `<th rowspan="2" style="${thBase}background:#f1f5f9;border-left:2px solid #475569;min-width:44px;">대체근무</th>`;
+            h1 += `<th rowspan="2" style="${thBase}background:#f1f5f9;min-width:48px;">급여일수</th>`;
+            h1 += `<th rowspan="2" style="${thBase}background:#f1f5f9;min-width:36px;">확인</th>`;
+            h1 += `</tr>`;
+            h2 += `</tr>`;
+            headEl.innerHTML = h1 + h2;
+
+            // 상단 요약 행 생성
+            let summaryHtml = '';
+            summaryKeys.forEach((k, sIdx) => {
+                let rowCells = `<td colspan="5" style="border:1px solid #94a3b8;border-right:2px solid #64748b;padding:1px 6px;background:#f8fafc;font-weight:800;color:#1e293b;text-align:center;font-size:10px;position:sticky;left:0;z-index:11;height:19px;">${esc(k)}•</td>`;
+                dayMeta.forEach(m => {
+                    const cnt = countsByDay[m.d][k] || 0;
+                    const bg = m.isSun ? '#ef4444' : (m.isSat ? '#00b0f0' : '#ffffff');
+                    const col = m.isSun ? '#111827' : (m.isSat ? '#111827' : '#0f172a');
+                    rowCells += `<td style="border:1px solid #cbd5e1;padding:1px 2px;background:${bg};color:${col};font-weight:700;font-size:10px;text-align:center;vertical-align:middle;height:19px;">${cnt > 0 ? cnt : ''}</td>`;
+                });
+                if (sIdx === 0) {
+                    rowCells += `<td rowspan="${summaryKeys.length + 1}" colspan="${totalRightCols}" style="border:1px solid #cbd5e1;border-left:2px solid #475569;border-bottom:2px solid #475569;background:#f8fafc;vertical-align:bottom;text-align:center;padding:4px 6px;font-size:10px;font-weight:700;color:#475569;">개인별 월간 근무·휴무 합계</td>`;
+                }
+                summaryHtml += `<tr>${rowCells}</tr>`;
+            });
+
+            // 계 행
+            let totalCells = `<td colspan="5" style="border:1px solid #64748b;border-right:2px solid #64748b;border-bottom:2px solid #475569;padding:2px 6px;background:#e2e8f0;font-weight:900;color:#0f172a;text-align:center;font-size:10px;position:sticky;left:0;z-index:11;height:20px;">계</td>`;
+            dayMeta.forEach(m => {
+                let daySum = 0;
+                summaryKeys.forEach(k => { daySum += (countsByDay[m.d][k] || 0); });
+                const bg = m.isSun ? '#ef4444' : (m.isSat ? '#00b0f0' : '#e2e8f0');
+                totalCells += `<td style="border:1px solid #64748b;border-bottom:2px solid #475569;padding:1px 2px;background:${bg};color:#111827;font-weight:900;font-size:10px;text-align:center;vertical-align:middle;height:20px;">${daySum > 0 ? daySum : ''}</td>`;
+            });
+            summaryHtml += `<tr>${totalCells}</tr>`;
+
+            // 각 기사 행에 우측 개인별 합계 열 추가
+            const pTd = 'border:1px solid #cbd5e1;padding:1px 3px;font-size:10px;text-align:center;vertical-align:middle;white-space:nowrap;height:20px;';
+            const computedRowsHtml = computedRowsData.map(item => {
+                const pc = item.pCounts;
+                const drv = item.row.name;
+                const hasDrv = drv && drv !== '-';
+                const actualWork = pc.work;
+                const sCnt = pc.sShift;
+                const altCnt = pc.altWork;
+                const payDays = actualWork + sCnt + (pc['유급'] || 0) + (pc['연차'] || 0);
+                let offTotal = 0;
+                personalOffCols.forEach(k => { offTotal += (pc[k] || 0); });
+                const checkSum = actualWork + sCnt + offTotal + pc.unassigned;
+                const checkText = !hasDrv ? '' : (checkSum === totalDays ? '맞음' : `${checkSum}/${totalDays}`);
+                const checkColor = (checkSum === totalDays) ? '#0f172a' : '#dc2626';
+                const payBg = !hasDrv ? '#f8fafc' : (payDays <= 22 ? '#ef4444' : '#f1f5f9');
+
+                let rightHtml = `<td style="${pTd}border-left:2px solid #475569;background:#ef4444;color:#111827;font-weight:800;">${actualWork > 0 ? actualWork : ''}</td>`;
+                personalOffCols.forEach(k => {
+                    const v = pc[k] || 0;
+                    rightHtml += `<td style="${pTd}background:#f8fafc;color:#1e293b;font-weight:700;">${v > 0 ? v : ''}</td>`;
+                });
+                rightHtml += `<td style="${pTd}background:#f8fafc;color:#dc2626;font-weight:800;">${sCnt > 0 ? sCnt : ''}</td>`;
+                rightHtml += `<td style="${pTd}border-left:2px solid #475569;background:#f8fafc;color:#1e293b;font-weight:700;">${altCnt > 0 ? altCnt : ''}</td>`;
+                rightHtml += `<td style="${pTd}background:${payBg};color:#111827;font-weight:800;">${hasDrv && payDays > 0 ? payDays : ''}</td>`;
+                rightHtml += `<td style="${pTd}background:#f8fafc;color:${checkColor};font-weight:700;">${esc(checkText)}</td>`;
+                return item.rowHtmlPrefix + rightHtml + `</tr>`;
+            });
+
+            bodyEl.innerHTML = summaryHtml + h1 + h2 + computedRowsHtml.join('');
+        }
+        window.renderMonthlyAllOffView = renderMonthlyAllOffView;
+
+        function copyMonthlyAllOffToClipboard() {
+            const tbl = document.getElementById('monthlyAllOffTable');
+            if (!tbl) return;
+            const html = `<html><head><meta charset="utf-8"></head><body>${tbl.outerHTML}</body></html>`;
+            const rows = [];
+            tbl.querySelectorAll('tr').forEach(tr => {
+                const cols = [];
+                tr.querySelectorAll('th,td').forEach(cell => {
+                    const txt = String(cell.innerText || '').replace(/\r?\n/g, ' ').trim();
+                    cols.push(txt);
+                });
+                rows.push(cols.join('\t'));
+            });
+            const tsv = rows.join('\n');
+
+            const onDone = () => {
+                if (typeof showToast === 'function') {
+                    showToast(`${currentYear}년 ${currentMonth}월 전체 휴무 현황표가 엑셀 표 형식으로 복사되었습니다.`, 'success');
+                }
+            };
+
+            const fallbackCopy = () => {
+                window.__allowProgrammaticCopy = true;
+                try {
+                    const ta = document.createElement('textarea');
+                    ta.value = tsv;
+                    ta.style.position = 'fixed';
+                    ta.style.left = '-9999px';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                    onDone();
+                } catch (e) {
+                    console.warn('복사 실패', e);
+                } finally {
+                    setTimeout(() => { window.__allowProgrammaticCopy = false; }, 100);
+                }
+            };
+
+            if (navigator.clipboard && window.ClipboardItem) {
+                window.__allowProgrammaticCopy = true;
+                navigator.clipboard.write([
+                    new ClipboardItem({
+                        'text/html': new Blob([html], { type: 'text/html' }),
+                        'text/plain': new Blob([tsv], { type: 'text/plain' })
+                    })
+                ]).then(onDone).catch(() => {
+                    navigator.clipboard.writeText(tsv).then(onDone).catch(fallbackCopy);
+                }).finally(() => {
+                    setTimeout(() => { window.__allowProgrammaticCopy = false; }, 100);
+                });
+            } else {
+                fallbackCopy();
+            }
+        }
+        window.copyMonthlyAllOffToClipboard = copyMonthlyAllOffToClipboard;
         function getOffDayOverride(dateKey) {
             const src = (typeof manualOffDisplayOverrides === 'object' && manualOffDisplayOverrides)
                 ? manualOffDisplayOverrides : (window.manualOffDisplayOverrides || {});
