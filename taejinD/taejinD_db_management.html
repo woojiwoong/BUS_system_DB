@@ -2434,6 +2434,9 @@ main{padding-top:18px !important;}
 <style id="pc-responsive-layout">
 /* PC 반응형 레이아웃: 화면 폭(노트북/FHD/QHD/창 크기)에 맞춰 자동 확장·배치 */
 @media (min-width: 1024px) {
+    header > .max-w-7xl {
+        max-width: 100% !important;
+    }
     #tabContainer {
         flex-wrap: wrap !important;
         overflow-x: visible !important;
@@ -5976,7 +5979,7 @@ main{padding-top:18px !important;}
 
     <!-- 상단 네비게이션 헤더 -->
     <header class="bg-brand-900 text-white shadow-lg sticky top-0 z-50 no-print py-3 border-b border-brand-800">
-        <div class="w-full max-w-full mx-auto px-3 sm:px-5 lg:px-6 flex flex-col gap-2.5">
+        <div class="max-w-7xl w-full mx-auto px-3 sm:px-5 lg:px-6 flex flex-col gap-2.5">
             <div class="flex items-center justify-between flex-wrap gap-2">
                 <div class="flex items-center space-x-3">
                     <div class="flex flex-col items-center flex-shrink-0 gap-1">
