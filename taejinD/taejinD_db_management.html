@@ -2535,12 +2535,70 @@ main{padding-top:18px !important;}
     #monthlyAllOffTable td[rowspan][colspan] {
         white-space: normal !important;
     }
+    #monthlyAllOffTable th[style*="left:"],
+    #monthlyAllOffTable td[style*="left:"] {
+        left: auto !important;
+    }
+    #monthlyAllOffTable tbody td[style*="position:sticky"] {
+        position: static !important;
+    }
+    #monthlyAllOffTable thead th[style*="position:sticky"] {
+        position: sticky !important;
+        top: 0 !important;
+        z-index: 25 !important;
+    }
+    #monthlyAllOffTable td.all-off-plate-td {
+        font-size: calc(clamp(7.5px, 0.52vw, 10px) + 2px) !important;
+        font-weight: 900 !important;
+    }
+    #view-dailyList .daily-export-card {
+        max-width: 1200px !important;
+        width: 100% !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+    }
 }
 @media (min-width: 1600px) {
     #monthlyAllOffTable th,
     #monthlyAllOffTable td {
         font-size: clamp(8.5px, 0.54vw, 10.5px) !important;
     }
+    #monthlyAllOffTable td.all-off-plate-td {
+        font-size: calc(clamp(8.5px, 0.54vw, 10.5px) + 2px) !important;
+    }
+}
+/* 일일배차표 인쇄 버튼 고급화 + 테이블(dailyListContainer)과 동일 너비 */
+#view-dailyList .daily-export-card {
+    max-width: 48rem;
+    width: 100%;
+    margin: 0 auto 14px auto;
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 58%, #1d4ed8 100%) !important;
+    border: 1px solid rgba(251, 191, 36, 0.45) !important;
+    border-radius: 14px !important;
+    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.22) !important;
+    color: #ffffff !important;
+    padding: 12px 18px !important;
+    transition: transform 0.15s ease, box-shadow 0.15s ease !important;
+}
+#view-dailyList .daily-export-card:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 12px 26px rgba(15, 23, 42, 0.3) !important;
+}
+#view-dailyList .daily-export-card .daily-export-icon {
+    background: rgba(251, 191, 36, 0.18) !important;
+    color: #fbbf24 !important;
+    border: 1px solid rgba(251, 191, 36, 0.4) !important;
+}
+#view-dailyList .daily-export-card .weekly-export-title {
+    color: #ffffff !important;
+    font-weight: 900 !important;
+    letter-spacing: 0.02em;
+}
+#view-dailyList .daily-export-card .weekly-export-desc {
+    color: #cbd5e1 !important;
+}
+#view-dailyList .daily-export-card .weekly-export-arrow {
+    color: #fbbf24 !important;
 }
 </style>
 </head>
@@ -19450,7 +19508,7 @@ function getMonthlyOffAllDriverNames(){
                 const drv = row.name;
                 const baseBg = row.isSpare ? '#f8fafc' : (row.isFirstInPair ? '#f6cfa6' : '#ffffff');
                 let cellsHtml = '';
-                let shownFirstShift = false;
+                let needShiftLabel = true;
                 const pCounts = {
                     work: 0, sShift: 0, altWork: 0, unassigned: 0,
                     '조휴무': 0, '휴무': 0, '휴직': 0, '결근': 0, '지휴': 0,
@@ -19486,6 +19544,7 @@ function getMonthlyOffAllDriverNames(){
                             cellBg = st.bg; cellColor = st.color; cellFw = st.fw;
                             countsByDay[d]['조휴무']++;
                             pCounts['조휴무']++;
+                            needShiftLabel = true;
                         } else if (isOff) {
                             cellText = '휴무';
                             const st = getOffCellStyle('휴무');
@@ -19501,18 +19560,18 @@ function getMonthlyOffAllDriverNames(){
                             }
                             if (workedLabel === 'S[오후]' || workedLabel === 'S') {
                                 pCounts.sShift++;
-                                if (!shownFirstShift) {
+                                if (needShiftLabel) {
                                     cellText = workedLabel;
-                                    shownFirstShift = true;
+                                    needShiftLabel = false;
                                 } else {
                                     cellText = 'S';
                                 }
                             } else if (workedLabel === '오전' || workedLabel === '[오후]') {
                                 pCounts.work++;
                                 if (row.isSpare) pCounts.altWork++;
-                                if (!shownFirstShift) {
+                                if (needShiftLabel) {
                                     cellText = workedLabel;
-                                    shownFirstShift = true;
+                                    needShiftLabel = false;
                                 } else {
                                     cellText = '';
                                 }
@@ -19528,9 +19587,9 @@ function getMonthlyOffAllDriverNames(){
                     }
 
                     const cellHtml = (cellText && cellText.startsWith('S['))
-                        ? `<span style="color:#dc2626;font-weight:900;">S</span>${esc(cellText.slice(1))}`
+                        ? `<span style="color:#dc2626;font-weight:900;font-size:calc(1em + 1px);">S</span>${esc(cellText.slice(1))}`
                         : (cellText === 'S'
-                            ? `<span style="color:#dc2626;font-weight:900;">S</span>`
+                            ? `<span style="color:#dc2626;font-weight:900;font-size:calc(1em + 1px);">S</span>`
                             : esc(cellText));
                     cellsHtml += `<td style="border:1px solid #cbd5e1;padding:1px 2px;background:${cellBg};color:${cellColor};font-weight:${cellFw};font-size:10px;text-align:center;vertical-align:middle;white-space:nowrap;height:20px;">${cellHtml}</td>`;
                 }
@@ -19538,7 +19597,7 @@ function getMonthlyOffAllDriverNames(){
                 const stickyTd = 'border:1px solid #94a3b8;padding:1px 4px;vertical-align:middle;text-align:center;white-space:nowrap;font-size:10px;position:sticky;z-index:10;';
                 let rowHtml = `<tr>`;
                 if (row.rowSpan > 0) {
-                    rowHtml += `<td rowspan="${row.rowSpan}" style="${stickyTd}left:0;background:#ffffff;font-weight:800;color:#0f172a;">${esc(row.plateShort)}</td>`;
+                    rowHtml += `<td rowspan="${row.rowSpan}" class="all-off-plate-td" style="${stickyTd}left:0;background:#ffffff;font-weight:900;color:#0f172a;font-size:12px;">${esc(row.plateShort)}</td>`;
                 }
                 rowHtml += `<td style="${stickyTd}left:46px;background:${baseBg};font-weight:800;color:${row.isSpare ? '#1d4ed8' : '#0f172a'};">${esc(row.name)}</td>`;
                 rowHtml += `<td style="${stickyTd}left:98px;background:${baseBg};font-weight:700;color:#334155;">${esc(row.role)}</td>`;
