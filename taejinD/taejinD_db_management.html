@@ -6306,11 +6306,6 @@ main{padding-top:18px !important;}
                     </div>
                 </div>
                 <div class="mb-3 text-center"></div>
-                <div class="mb-4 text-center flex flex-col items-center gap-1">
-                    <span class="text-xs sm:text-sm font-bold text-red-600 tracking-tight bg-red-50 px-3 py-1 rounded-full border border-red-200 inline-block">
-                        ※ [기사명 선택 시 자유롭게 변경 가능합니다] ※
-                    </span>
-                </div>
                 <div id="dailyListContainer" class="max-w-3xl mx-auto space-y-4"></div>
             </section>
 
@@ -19211,8 +19206,8 @@ function getMonthlyOffAllDriverNames(){
                 <th rowspan="2" style="${thBase}background:#f1f5f9;min-width:30px;position:sticky;left:160px;z-index:22;border-right:2px solid #64748b;">조</th>`;
             let h2 = `<tr>`;
             dayMeta.forEach(m => {
-                const bg = m.isSun ? '#ef4444' : (m.isSat ? '#00b0f0' : '#f8fafc');
-                const col = m.isSun ? '#111827' : (m.isSat ? '#111827' : '#0f172a');
+                const bg = '#f8fafc';
+                const col = m.isSun ? '#dc2626' : (m.isSat ? '#2563eb' : '#0f172a');
                 h1 += `<th style="${thBase}background:${bg};color:${col};min-width:34px;">${m.d}</th>`;
                 h2 += `<th style="${thBase}background:${bg};color:${col};min-width:34px;">${m.dow}</th>`;
             });
@@ -19455,6 +19450,7 @@ function getMonthlyOffAllDriverNames(){
                 const drv = row.name;
                 const baseBg = row.isSpare ? '#f8fafc' : (row.isFirstInPair ? '#f6cfa6' : '#ffffff');
                 let cellsHtml = '';
+                let shownFirstShift = false;
                 const pCounts = {
                     work: 0, sShift: 0, altWork: 0, unassigned: 0,
                     '조휴무': 0, '휴무': 0, '휴직': 0, '결근': 0, '지휴': 0,
@@ -19503,16 +19499,28 @@ function getMonthlyOffAllDriverNames(){
                             if (!workedLabel && !row.isSpare) {
                                 workedLabel = row.defaultShift === 'afternoon' || row.role === 'B' ? '[오후]' : '오전';
                             }
-                            cellText = workedLabel;
                             if (workedLabel === 'S[오후]' || workedLabel === 'S') {
                                 pCounts.sShift++;
+                                if (!shownFirstShift) {
+                                    cellText = workedLabel;
+                                    shownFirstShift = true;
+                                } else {
+                                    cellText = 'S';
+                                }
                             } else if (workedLabel === '오전' || workedLabel === '[오후]') {
                                 pCounts.work++;
                                 if (row.isSpare) pCounts.altWork++;
+                                if (!shownFirstShift) {
+                                    cellText = workedLabel;
+                                    shownFirstShift = true;
+                                } else {
+                                    cellText = '';
+                                }
                             } else {
                                 pCounts.unassigned++;
+                                cellText = workedLabel;
                             }
-                            if (row.isSpare && workedLabel) {
+                            if (row.isSpare && cellText) {
                                 cellColor = '#1d4ed8';
                                 cellFw = '800';
                             }
@@ -19550,17 +19558,16 @@ function getMonthlyOffAllDriverNames(){
 
             // 우측 개인별 합계 열 정의 (사진 순서: 실근무 | 조휴무* | 휴무* | 휴직* | 결근* | 지휴* | 유급* | 제외* | 협조* | 연차* | [추가*] | S* | 대체근무 | 급여일수 | 확인)
             const personalOffCols = ['조휴무', '휴무', '휴직', '결근', '지휴', '유급', '제외', '협조', '연차'].concat(activeExtraKeys);
-            const totalRightCols = 1 + personalOffCols.length + 4; // 실근무 + personalOffCols + S* + 대체근무 + 급여일수 + 확인
+            const totalRightCols = 1 + personalOffCols.length + 3; // 실근무 + personalOffCols + S + 대체근무 + 급여일수 (확인 열 숨김)
 
             // 헤더 완성 (우측 개인별 합계 열 포함)
             h1 += `<th rowspan="2" style="${thBase}background:#f1f5f9;border-left:2px solid #475569;min-width:36px;">실근무</th>`;
             personalOffCols.forEach(k => {
-                h1 += `<th rowspan="2" style="${thBase}background:#f1f5f9;min-width:34px;">${esc(k)}*</th>`;
+                h1 += `<th rowspan="2" style="${thBase}background:#f1f5f9;min-width:34px;">${esc(k)}</th>`;
             });
-            h1 += `<th rowspan="2" style="${thBase}background:#f1f5f9;min-width:28px;">S*</th>`;
+            h1 += `<th rowspan="2" style="${thBase}background:#f1f5f9;min-width:28px;">S</th>`;
             h1 += `<th rowspan="2" style="${thBase}background:#f1f5f9;border-left:2px solid #475569;min-width:44px;">대체근무</th>`;
-            h1 += `<th rowspan="2" style="${thBase}background:#f1f5f9;min-width:48px;">급여일수</th>`;
-            h1 += `<th rowspan="2" style="${thBase}background:#f1f5f9;min-width:36px;">확인</th>`;
+            h1 += `<th rowspan="2" style="${thBase}background:#eff6ff;color:#1d4ed8;min-width:48px;">급여일수</th>`;
             h1 += `</tr>`;
             h2 += `</tr>`;
             headEl.innerHTML = h1 + h2;
@@ -19572,7 +19579,7 @@ function getMonthlyOffAllDriverNames(){
                 dayMeta.forEach(m => {
                     const cnt = countsByDay[m.d][k] || 0;
                     const bg = m.isSun ? '#ef4444' : (m.isSat ? '#00b0f0' : '#ffffff');
-                    const col = m.isSun ? '#111827' : (m.isSat ? '#111827' : '#0f172a');
+                    const col = m.isSun ? '#ffffff' : (m.isSat ? '#111827' : '#0f172a');
                     rowCells += `<td style="border:1px solid #cbd5e1;padding:1px 2px;background:${bg};color:${col};font-weight:700;font-size:10px;text-align:center;vertical-align:middle;height:19px;">${cnt > 0 ? cnt : ''}</td>`;
                 });
                 if (sIdx === 0) {
@@ -19593,7 +19600,8 @@ function getMonthlyOffAllDriverNames(){
                 let daySum = 0;
                 summaryKeys.forEach(k => { daySum += (countsByDay[m.d][k] || 0); });
                 const bg = m.isSun ? '#ef4444' : (m.isSat ? '#00b0f0' : '#e2e8f0');
-                totalCells += `<td style="border:1px solid #64748b;border-bottom:2px solid #475569;padding:1px 2px;background:${bg};color:#111827;font-weight:900;font-size:10px;text-align:center;vertical-align:middle;height:20px;">${daySum > 0 ? daySum : ''}</td>`;
+                const col = m.isSun ? '#ffffff' : '#111827';
+                totalCells += `<td style="border:1px solid #64748b;border-bottom:2px solid #475569;padding:1px 2px;background:${bg};color:${col};font-weight:900;font-size:10px;text-align:center;vertical-align:middle;height:20px;">${daySum > 0 ? daySum : ''}</td>`;
             });
             summaryHtml += `<tr>${totalCells}</tr>`;
 
@@ -19607,22 +19615,16 @@ function getMonthlyOffAllDriverNames(){
                 const sCnt = pc.sShift;
                 const altCnt = pc.altWork;
                 const payDays = actualWork + sCnt + (pc['유급'] || 0) + (pc['연차'] || 0);
-                let offTotal = 0;
-                personalOffCols.forEach(k => { offTotal += (pc[k] || 0); });
-                const checkSum = actualWork + sCnt + offTotal + pc.unassigned;
-                const checkText = !hasDrv ? '' : (checkSum === totalDays ? '맞음' : `${checkSum}/${totalDays}`);
-                const checkColor = (checkSum === totalDays) ? '#0f172a' : '#dc2626';
-                const payBg = !hasDrv ? '#f8fafc' : (payDays <= 22 ? '#ef4444' : '#f1f5f9');
+                const payBg = '#eff6ff';
 
-                let rightHtml = `<td style="${pTd}border-left:2px solid #475569;background:#ef4444;color:#111827;font-weight:800;">${actualWork > 0 ? actualWork : ''}</td>`;
+                let rightHtml = `<td style="${pTd}border-left:2px solid #475569;background:#ef4444;color:#ffffff;font-weight:800;">${actualWork > 0 ? actualWork : ''}</td>`;
                 personalOffCols.forEach(k => {
                     const v = pc[k] || 0;
                     rightHtml += `<td style="${pTd}background:#f8fafc;color:#1e293b;font-weight:700;">${v > 0 ? v : ''}</td>`;
                 });
                 rightHtml += `<td style="${pTd}background:#f8fafc;color:#dc2626;font-weight:800;">${sCnt > 0 ? sCnt : ''}</td>`;
                 rightHtml += `<td style="${pTd}border-left:2px solid #475569;background:#f8fafc;color:#1e293b;font-weight:700;">${altCnt > 0 ? altCnt : ''}</td>`;
-                rightHtml += `<td style="${pTd}background:${payBg};color:#111827;font-weight:800;">${hasDrv && payDays > 0 ? payDays : ''}</td>`;
-                rightHtml += `<td style="${pTd}background:#f8fafc;color:${checkColor};font-weight:700;">${esc(checkText)}</td>`;
+                rightHtml += `<td style="${pTd}background:${payBg};color:#1d4ed8;font-weight:800;">${hasDrv && payDays > 0 ? payDays : ''}</td>`;
                 return item.rowHtmlPrefix + rightHtml + `</tr>`;
             });
 
