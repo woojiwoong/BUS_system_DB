@@ -18545,11 +18545,24 @@ function getMonthlyOffAllDriverNames(){
                 const dayCount = weekInfo.end - weekInfo.start + 1;
                 const colWidthLabel = 40; // 순번 (열너비 축소)
                 const dayColWidth = 62;
-                const emptyTopTh = `<th colspan="4" style="min-width: ${dayColWidth * 3 + 24}px; height:40px;" class="px-1 py-1 text-center border-r border-slate-300 align-middle bg-slate-100/70">&nbsp;</th>`;
-                const emptySubTh = `<th style="min-width: ${Math.max(44, dayColWidth - 8)}px; height:20px;" class="px-0.5 py-0.5 border-r border-slate-200 align-middle text-center bg-slate-50">&nbsp;</th>
-                                    <th style="min-width: ${dayColWidth}px; height:20px;" class="px-0.5 py-0.5 border-r border-slate-200 align-middle text-center bg-slate-50">&nbsp;</th>
-                                    <th style="min-width: ${dayColWidth}px; height:20px;" class="px-0.5 py-0.5 border-r border-slate-200 align-middle text-center bg-slate-50">&nbsp;</th>
-                                    <th style="min-width: 24px; width: 24px; height:20px;" class="px-0.5 py-0.5 border-r border-slate-300 align-middle text-center bg-slate-50">&nbsp;</th>`;
+                const dowNames = ['일', '월', '화', '수', '목', '금', '토'];
+                const buildEmptyTopTh = (offsetDays) => {
+                    const dt = new Date(currentYear, currentMonth - 1, 1 + offsetDays);
+                    const mm = dt.getMonth() + 1;
+                    const dd = dt.getDate();
+                    const dw = dt.getDay();
+                    const dowStr = dowNames[dw];
+                    const dColor = (dw === 0) ? 'text-rose-400' : ((dw === 6) ? 'text-blue-400' : 'text-slate-400');
+                    return `<th colspan="4" style="min-width: ${dayColWidth * 3 + 24}px; height:40px;" class="px-1 py-1 text-center border-r border-slate-300 align-middle bg-slate-100/80 select-none">
+                        <div class="flex items-center justify-center w-full gap-0.5 opacity-80">
+                            <span class="text-[16px] font-bold ${dColor}">${mm}.${dd}</span><span class="text-[14px] font-bold ${dColor}">(${dowStr})</span>
+                        </div>
+                    </th>`;
+                };
+                const emptySubTh = `<th style="min-width: ${Math.max(44, dayColWidth - 8)}px; height:20px;" class="px-0.5 py-0.5 font-bold text-[12px] border-r border-slate-200 align-middle text-center bg-slate-50 text-slate-400">차량</th>
+                                    <th style="min-width: ${dayColWidth}px; height:20px;" class="px-0.5 py-0.5 font-bold text-[13px] border-r border-slate-200 align-middle text-center bg-slate-50 text-slate-400">오전</th>
+                                    <th style="min-width: ${dayColWidth}px; height:20px;" class="px-0.5 py-0.5 font-bold text-[13px] border-r border-slate-200 align-middle text-center bg-slate-50 text-slate-400">오후</th>
+                                    <th style="min-width: 24px; width: 24px; height:20px;" class="px-0.5 py-0.5 font-bold text-[11px] border-r border-slate-300 align-middle text-center bg-slate-50 text-slate-400">S</th>`;
                 const emptyRowTds = `<td style="min-width: ${Math.max(44, dayColWidth - 8)}px;" class="px-0.5 text-center bg-slate-50/50 border-r border-slate-200 align-middle">&nbsp;</td>
                                     <td style="min-width: ${dayColWidth}px;" class="px-0.5 text-center bg-slate-50/50 border-r border-slate-200 align-middle">&nbsp;</td>
                                     <td style="min-width: ${dayColWidth}px;" class="px-0.5 text-center bg-slate-50/50 border-r border-slate-200 align-middle">&nbsp;</td>
@@ -18564,7 +18577,7 @@ function getMonthlyOffAllDriverNames(){
 
                 let dayIndex = 0;
                 for (let e = 0; e < leadEmpty; e++) {
-                    topHeader += emptyTopTh;
+                    topHeader += buildEmptyTopTh(weekInfo.start - 1 - (leadEmpty - e));
                     subHeader += emptySubTh;
                 }
                 for (let d = weekInfo.start; d <= weekInfo.end; d++) {
@@ -18586,7 +18599,7 @@ function getMonthlyOffAllDriverNames(){
                     dayIndex++;
                 }
                 for (let e = 0; e < trailEmpty; e++) {
-                    topHeader += emptyTopTh;
+                    topHeader += buildEmptyTopTh(weekInfo.end + e);
                     subHeader += emptySubTh;
                 }
                 topHeader += `</tr>`; subHeader += `</tr>`;
