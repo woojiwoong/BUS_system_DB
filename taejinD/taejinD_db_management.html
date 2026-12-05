@@ -2440,16 +2440,6 @@ main{padding-top:18px !important;}
     header > .max-w-7xl > div:first-child {
         justify-content: center !important;
     }
-    #allWeeklyTablesContainer {
-        display: flex !important;
-        flex-direction: column !important;
-        align-items: center !important;
-    }
-    #allWeeklyTablesContainer > div {
-        margin-left: auto !important;
-        margin-right: auto !important;
-        max-width: 100% !important;
-    }
     #tabContainer {
         flex-wrap: wrap !important;
         overflow-x: visible !important;
@@ -2469,13 +2459,60 @@ main{padding-top:18px !important;}
     #dailyListContainer {
         max-width: 1200px !important;
     }
-    /* 월간 전체 휴무 현황표 / 월간 휴무 현황표: 세로·가로 반응형 스크롤 + 상단 헤더 고정 */
-    #view-monthlyAllOff > div.overflow-x-auto,
+    #allWeeklyTablesContainer {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+    }
+    #allWeeklyTablesContainer > div {
+        margin-left: auto !important;
+        margin-right: auto !important;
+        max-width: 100% !important;
+    }
+    /* 휴무자명단작성: 배차시작설정·휴무일자·휴무구분·테이블 동일 크기로 컴팩트 축소 + 10칸 높이 */
+    #view-monthlyOffList > div.rounded-2xl {
+        max-width: 820px !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+    }
+    #view-monthlyOffList .monthly-off-day-card,
+    #view-monthlyOffList .monthly-off-dispatch-start-box,
+    #view-monthlyOffList .monthly-off-day-field-date,
+    #view-monthlyOffList .monthly-off-type-group,
+    #view-monthlyOffList .monthly-off-day-table-wrap {
+        max-width: 100% !important;
+        width: 100% !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+        box-sizing: border-box !important;
+    }
+    #view-monthlyOffList .monthly-off-day-table-wrap {
+        max-height: min(68vh, 560px) !important;
+    }
+    /* 정규/스페어 정보 테이블도 동일 크기로 축소 */
+    #view-info > div.rounded-2xl {
+        max-width: 820px !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+    }
+    #view-info .monthly-off-list-table {
+        min-width: 0 !important;
+        width: 100% !important;
+    }
+    /* 월간 전체 휴무 현황표: PC에서 좌우 스크롤 없이 화면에 딱 맞춤 + 상단 헤더 고정 */
+    #view-monthlyAllOff > div.overflow-x-auto {
+        max-height: calc(100vh - 180px);
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+    }
     #view-monthlyOff > div.overflow-x-auto {
         max-height: calc(100vh - 185px);
         overflow: auto !important;
     }
-    #monthlyAllOffTable,
+    #monthlyAllOffTable {
+        width: 100% !important;
+        table-layout: auto !important;
+    }
     #view-monthlyOff table {
         width: 100% !important;
     }
@@ -2485,19 +2522,24 @@ main{padding-top:18px !important;}
         z-index: 25;
     }
     #monthlyAllOffTable thead tr:nth-child(2) th {
-        top: 21px;
+        top: 19px;
         z-index: 25;
     }
     #monthlyAllOffTable th,
     #monthlyAllOffTable td {
-        font-size: clamp(9px, 0.56vw, 11px) !important;
-        padding: 1px clamp(1px, 0.18vw, 3px) !important;
+        min-width: 0 !important;
+        font-size: clamp(7.5px, 0.52vw, 10px) !important;
+        padding: 1px 1px !important;
+        letter-spacing: -0.02em !important;
+    }
+    #monthlyAllOffTable td[rowspan][colspan] {
+        white-space: normal !important;
     }
 }
 @media (min-width: 1600px) {
     #monthlyAllOffTable th,
     #monthlyAllOffTable td {
-        font-size: 10.5px !important;
+        font-size: clamp(8.5px, 0.54vw, 10.5px) !important;
     }
 }
 </style>
@@ -5955,7 +5997,7 @@ main{padding-top:18px !important;}
       </div>
       <h1 style="color: white; font-size: 1.25rem; font-weight: 700; margin: 0 0 4px 0;">태진여객</h1>
       <p style="color: rgba(255,255,255,0.8); font-size: 0.875rem; margin: 0;">배차 및 휴무 관리 시스템</p>
-      <p style="color: rgba(255,255,255,0.55); font-size: 0.7rem; margin: 4px 0 0 0; letter-spacing: 0.02em;">DB Ver 3.1</p>
+      <p style="color: rgba(255,255,255,0.55); font-size: 0.7rem; margin: 4px 0 0 0; letter-spacing: 0.02em;">DB Ver 3.5</p>
     </div>
 
     <div style="padding: 28px 24px 24px;">
@@ -6011,7 +6053,7 @@ main{padding-top:18px !important;}
                             </span>
                         </div>
                         <div class="flex items-center justify-between w-full gap-2 mt-0.5">
-                            <span class="text-[10px] sm:text-xs text-brand-300 font-semibold tracking-wide pl-0.5">DB Ver 3.1</span>
+                            <span class="text-[10px] sm:text-xs text-brand-300 font-semibold tracking-wide pl-0.5">DB Ver 3.5</span>
                             <button type="button" id="userManualBtn" onclick="openUserManual()"
                                 class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full
                                        bg-gradient-to-r from-amber-500/90 to-yellow-500/90
@@ -13835,7 +13877,7 @@ function getMonthlyOffAllDriverNames(){
             }
 
             if (!monthEntries.length) {
-                body.innerHTML = Array.from({length:5}, () =>
+                body.innerHTML = Array.from({length:10}, () =>
                     `<tr class="off-day-empty"><td>—</td><td class="off-day-names-cell" style="text-align:center">—</td><td></td></tr>`
                 ).join('');
                 return;
@@ -17742,6 +17784,10 @@ function getMonthlyOffAllDriverNames(){
                 let raw = (name == null) ? '' : String(name);
                 if (raw.startsWith('__OFF_GREEN__:')) {
                     const lbl = raw.slice('__OFF_GREEN__:'.length);
+                    const mSplit = lbl.match(/^(.+?)(\([^)]+\))$/);
+                    if (mSplit) {
+                        return '<span class="inline-flex flex-col items-center justify-center font-black leading-none" style="color:#15803d !important;"><span style="font-size:12px;line-height:1.12;color:#15803d !important;">' + esc(mSplit[1]) + '</span><span style="font-size:10px;line-height:1.05;color:#15803d !important;">' + esc(mSplit[2]) + '</span></span>';
+                    }
                     return '<span class="font-extrabold text-xs whitespace-nowrap" style="color:#15803d !important;">' + esc(lbl) + '</span>';
                 }
                 if (!raw || raw === '-' || raw === '미정') {
@@ -19530,11 +19576,11 @@ function getMonthlyOffAllDriverNames(){
                     rowCells += `<td style="border:1px solid #cbd5e1;padding:1px 2px;background:${bg};color:${col};font-weight:700;font-size:10px;text-align:center;vertical-align:middle;height:19px;">${cnt > 0 ? cnt : ''}</td>`;
                 });
                 if (sIdx === 0) {
-                    rowCells += `<td rowspan="${summaryKeys.length + 1}" colspan="${totalRightCols}" style="border:1px solid #cbd5e1;border-left:2px solid #475569;border-bottom:2px solid #475569;background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 60%,#172554 100%);vertical-align:middle;text-align:center;padding:10px 12px;">
-                        <div style="display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px 18px;border-radius:10px;border:1px solid rgba(251,191,36,0.45);background:rgba(15,23,42,0.42);box-shadow:0 4px 14px rgba(0,0,0,0.22);">
-                            <span style="font-size:9px;letter-spacing:0.22em;color:#fbbf24;font-weight:800;">TAEJIN PASSENGER</span>
-                            <span style="font-size:17px;letter-spacing:0.12em;font-weight:900;color:#ffffff;line-height:1.2;">태진여객 <span style="color:#fbbf24;">당감영업소</span></span>
-                            <span style="font-size:10px;color:#cbd5e1;font-weight:600;letter-spacing:0.04em;">${year}년 ${month}월 월간 전체 휴무 · 근무 현황</span>
+                    rowCells += `<td rowspan="${summaryKeys.length + 1}" colspan="${totalRightCols}" style="border:1px solid #cbd5e1;border-left:2px solid #475569;border-bottom:2px solid #475569;background:linear-gradient(135deg,#0b132b 0%,#1e3a8a 55%,#0f172a 100%);vertical-align:middle;text-align:center;padding:10px 12px;">
+                        <div style="width:100%;height:100%;min-height:140px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px 20px;border-radius:12px;border:1.5px solid rgba(251,191,36,0.55);background:rgba(15,23,42,0.45);box-shadow:0 8px 24px rgba(0,0,0,0.28);box-sizing:border-box;">
+                            <span style="font-size:11px;letter-spacing:0.28em;color:#fbbf24;font-weight:800;">TAEJIN PASSENGER CO., LTD.</span>
+                            <span style="font-size:clamp(22px,1.7vw,30px);letter-spacing:0.14em;font-weight:900;color:#ffffff;line-height:1.2;white-space:nowrap;">태진여객 <span style="color:#fbbf24;">당감영업소</span></span>
+                            <span style="font-size:12px;color:#e2e8f0;font-weight:700;letter-spacing:0.06em;">${year}년 ${month}월 월간 전체 휴무 · 근무 현황표</span>
                         </div>
                     </td>`;
                 }
