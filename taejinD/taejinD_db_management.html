@@ -19634,7 +19634,7 @@ function getMonthlyOffAllDriverNames(){
             // 상단 요약 행 생성
             let summaryHtml = '';
             summaryKeys.forEach((k, sIdx) => {
-                let rowCells = `<td colspan="5" style="border:1px solid #94a3b8;border-right:2px solid #64748b;padding:1px 6px;background:#f8fafc;font-weight:800;color:#1e293b;text-align:center;font-size:10px;position:sticky;left:0;z-index:11;height:19px;">${esc(k)}•</td>`;
+                let rowCells = `<td colspan="5" style="border:1px solid #94a3b8;border-right:2px solid #64748b;padding:1px 6px;background:#f8fafc;font-weight:800;color:#1e293b;text-align:center;font-size:10px;position:sticky;left:0;z-index:11;height:19px;">${esc(k)}</td>`;
                 dayMeta.forEach(m => {
                     const cnt = countsByDay[m.d][k] || 0;
                     const bg = m.isSun ? '#ef4444' : (m.isSat ? '#00b0f0' : '#ffffff');
