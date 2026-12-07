@@ -6949,27 +6949,28 @@ main{padding-top:18px !important;}
 
     
     <style>
-        #driverSelectModal .driver-modal-desc { font-size: 11px !important; }
+        #driverSelectModal .driver-modal-desc { font-size: 10px !important; }
         #driverSelectModal #driverSelectList { max-height: min(470px, 72vh) !important; }
+        #driverSelectModalHeader { cursor: move; user-select: none; touch-action: none; }
         @media (min-width: 768px) {
-            #driverSelectModal #selectModalTitle { font-size: 19px !important; }
-            #driverSelectModal .driver-modal-desc { font-size: 13px !important; }
-            #driverSelectModal #driverSelectList { font-size: 15px !important; max-height: min(480px, 74vh) !important; }
-            #driverSelectModal #driverSelectList button { font-size: 15px !important; }
-            #driverSelectModal #driverSelectList .driver-modal-name { font-size: 15px !important; }
-            #driverSelectModal #driverSelectList .driver-modal-badge { font-size: 13px !important; }
-            #driverSelectModal #driverSelectList .driver-modal-dup { font-size: 12px !important; }
+            #driverSelectModal #selectModalTitle { font-size: 18px !important; }
+            #driverSelectModal .driver-modal-desc { font-size: 12px !important; }
+            #driverSelectModal #driverSelectList { font-size: 14px !important; max-height: min(480px, 74vh) !important; }
+            #driverSelectModal #driverSelectList button { font-size: 14px !important; }
+            #driverSelectModal #driverSelectList .driver-modal-name { font-size: 14px !important; }
+            #driverSelectModal #driverSelectList .driver-modal-badge { font-size: 12px !important; }
+            #driverSelectModal #driverSelectList .driver-modal-dup { font-size: 11px !important; }
         }
     </style>
     <!-- 기사 선택 모달 -->
     <div id="driverSelectModal" class="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center hidden p-4">
-        <div class="bg-white rounded-2xl p-5 max-w-sm md:max-w-md w-full shadow-2xl border border-slate-100">
-            <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
-                <h3 class="text-lg font-bold text-slate-800" id="selectModalTitle" style="font-size:17px;">배차 기사 변경</h3>
-                <button onclick="closeDriverSelectModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <div id="driverSelectModalCard" class="bg-white rounded-2xl p-5 max-w-sm md:max-w-md w-full shadow-2xl border border-slate-100">
+            <div id="driverSelectModalHeader" class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100" title="드래그하여 창 이동">
+                <h3 class="text-lg font-bold text-slate-800" id="selectModalTitle" style="font-size:16px;">배차 기사 변경</h3>
+                <button type="button" onclick="closeDriverSelectModal()" class="text-slate-400 hover:text-slate-600 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
             <p class="driver-modal-desc text-xs text-slate-500 mb-3">변경할 기사를 선택하세요. (휴무자가 상단에 정렬됩니다)</p>
-            <div class="space-y-2 overflow-y-auto mb-2 text-sm" id="driverSelectList" style="font-size:13px;"></div>
+            <div class="space-y-2 overflow-y-auto mb-2 text-sm" id="driverSelectList" style="font-size:12px;"></div>
         </div>
     </div>
 
@@ -17077,7 +17078,7 @@ function getMonthlyOffAllDriverNames(){
             // 선택불가 제거: 휴무자·반대교대 여부 관계없이 전원 선택 가능
             const blockOffDrivers = false;
 
-            let listHtml = `<button onclick="selectDriverForCell('운행종료')" class="w-full text-left px-3 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 font-bold flex items-center justify-between mb-1" style="font-size:13px;"><span>운행종료 (차량 운휴)</span></button>`;
+            let listHtml = `<button onclick="selectDriverForCell('운행종료')" class="w-full text-left px-3 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 font-bold flex items-center justify-between mb-1" style="font-size:12px;"><span>운행종료 (차량 운휴)</span></button>`;
 
             const normN = (n) => String(n || '').replace('(S)', '').trim().replace(/^대체미정$/, '운행종료');
             const isSpareName = (n) => (appData.spares || []).some(s => normN(s) === normN(n));
@@ -17398,24 +17399,70 @@ function getMonthlyOffAllDriverNames(){
                 const clickAttr = isBlocked ? 'disabled' : `onclick="selectDriverForCell('${it.cleanName}')"`;
                 const statusLabel = isBlocked ? `${it.statusText} · 선택불가` : it.statusText;
                 const dupHintHtml = it.assignedSummary
-                    ? `<span class="driver-modal-dup text-[10px] text-slate-500 ml-1.5 font-medium">(${it.assignedSummary})</span>`
+                    ? `<span class="driver-modal-dup text-[9px] text-slate-500 ml-1.5 font-medium">(${it.assignedSummary})</span>`
                     : '';
                 listHtml += `
-                    <button type="button" ${clickAttr} class="w-full text-left px-3 py-2 rounded-lg ${rowCls} text-slate-800 flex items-center justify-between gap-2 transition-colors" style="font-size:13px;">
+                    <button type="button" ${clickAttr} class="w-full text-left px-3 py-2 rounded-lg ${rowCls} text-slate-800 flex items-center justify-between gap-2 transition-colors" style="font-size:12px;">
                         <span class="min-w-0 truncate">
-                            <span class="driver-modal-name font-bold text-slate-950 ${it.isSpare ? 'text-blue-600 blue-underline' : ''}" style="font-size:13px;">${it.cleanName}</span>${dupHintHtml}
+                            <span class="driver-modal-name font-bold text-slate-950 ${it.isSpare ? 'text-blue-600 blue-underline' : ''}" style="font-size:12px;">${it.cleanName}</span>${dupHintHtml}
                         </span>
-                        <span class="driver-modal-badge shrink-0 px-2 py-0.5 rounded-full ${isBlocked ? 'bg-slate-200 text-slate-500 font-bold' : it.badge}" style="font-size:11px;">${statusLabel}</span>
+                        <span class="driver-modal-badge shrink-0 px-2 py-0.5 rounded-full ${isBlocked ? 'bg-slate-200 text-slate-500 font-bold' : it.badge}" style="font-size:10px;">${statusLabel}</span>
                     </button>`;
             });
 
             document.getElementById('driverSelectList').innerHTML = listHtml;
+            const __modalCard = document.getElementById('driverSelectModalCard');
+            if (__modalCard) {
+                __modalCard.dataset.dragX = '0';
+                __modalCard.dataset.dragY = '0';
+                __modalCard.style.transform = '';
+            }
+            if (typeof initDriverSelectModalDrag === 'function') initDriverSelectModalDrag();
             document.getElementById('driverSelectModal').classList.remove('hidden');
             if (typeof updateWeeklyDbSaveButton === 'function') updateWeeklyDbSaveButton();
         }
 
+        function initDriverSelectModalDrag() {
+            const header = document.getElementById('driverSelectModalHeader');
+            const card = document.getElementById('driverSelectModalCard');
+            if (!header || !card || header.dataset.dragBound === '1') return;
+            header.dataset.dragBound = '1';
+            let dragging = false, startX = 0, startY = 0, baseX = 0, baseY = 0;
+
+            header.addEventListener('pointerdown', (e) => {
+                if (e.button !== 0 && e.pointerType === 'mouse') return;
+                if (e.target && e.target.closest('button')) return;
+                dragging = true;
+                startX = e.clientX;
+                startY = e.clientY;
+                baseX = parseFloat(card.dataset.dragX || '0') || 0;
+                baseY = parseFloat(card.dataset.dragY || '0') || 0;
+                try { header.setPointerCapture(e.pointerId); } catch (err) {}
+                e.preventDefault();
+            });
+
+            window.addEventListener('pointermove', (e) => {
+                if (!dragging) return;
+                const dx = baseX + (e.clientX - startX);
+                const dy = baseY + (e.clientY - startY);
+                card.dataset.dragX = String(dx);
+                card.dataset.dragY = String(dy);
+                card.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+            });
+
+            const stopDrag = () => { dragging = false; };
+            window.addEventListener('pointerup', stopDrag);
+            window.addEventListener('pointercancel', stopDrag);
+        }
+
         function closeDriverSelectModal() {
             document.getElementById('driverSelectModal').classList.add('hidden');
+            const __modalCard = document.getElementById('driverSelectModalCard');
+            if (__modalCard) {
+                __modalCard.dataset.dragX = '0';
+                __modalCard.dataset.dragY = '0';
+                __modalCard.style.transform = '';
+            }
             currentEditingCell = null;
             if (typeof updateWeeklyDbSaveButton === 'function') updateWeeklyDbSaveButton();
         }
