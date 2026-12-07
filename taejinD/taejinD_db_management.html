@@ -19012,11 +19012,23 @@ function getMonthlyOffAllDriverNames(){
                 const dayCount = weekInfo.end - weekInfo.start + 1;
                 const colWidthLabel = 40; // 순번 (열너비 축소)
                 const dayColWidth = 62;
-                const emptyTopTh = `<th colspan="4" style="min-width: ${dayColWidth * 3 + 24}px; height:40px;" class="px-1 py-1 text-center border-r border-slate-300 align-middle bg-slate-100/70">&nbsp;</th>`;
-                const emptySubTh = `<th style="min-width: ${Math.max(44, dayColWidth - 8)}px; height:20px;" class="px-0.5 py-0.5 border-r border-slate-200 align-middle text-center bg-slate-50">&nbsp;</th>
-                                    <th style="min-width: ${dayColWidth}px; height:20px;" class="px-0.5 py-0.5 border-r border-slate-200 align-middle text-center bg-slate-50">&nbsp;</th>
-                                    <th style="min-width: ${dayColWidth}px; height:20px;" class="px-0.5 py-0.5 border-r border-slate-200 align-middle text-center bg-slate-50">&nbsp;</th>
-                                    <th style="min-width: 24px; width: 24px; height:20px;" class="px-0.5 py-0.5 border-r border-slate-300 align-middle text-center bg-slate-50">&nbsp;</th>`;
+                const buildDimTopTh = (dt) => {
+                    const y = dt.getFullYear();
+                    const m = dt.getMonth() + 1;
+                    const d = dt.getDate();
+                    const dow = ['일', '월', '화', '수', '목', '금', '토'][dt.getDay()];
+                    const isHol = (typeof isKoreanPublicHoliday === 'function') && isKoreanPublicHoliday(y, m, d);
+                    const dimColor = (dt.getDay() === 0 || isHol) ? 'text-rose-400' : (dt.getDay() === 6 ? 'text-blue-400' : 'text-slate-400');
+                    return `<th colspan="4" style="min-width: ${dayColWidth * 3 + 24}px; height:40px;" class="px-1 py-1 text-center border-r border-slate-300 align-middle bg-slate-100/80 select-none">
+                        <div class="flex items-center justify-center w-full gap-0.5 opacity-75">
+                            <span class="text-[17px] font-black ${dimColor}">${m}.${d}</span><span class="text-[15px] font-black ${dimColor}">(${dow})</span>
+                        </div>
+                    </th>`;
+                };
+                const emptySubTh = `<th style="min-width: ${Math.max(44, dayColWidth - 8)}px; height:20px;" class="px-0.5 py-0.5 font-black text-[13px] border-r border-slate-200 align-middle text-center bg-slate-50 text-slate-400">차량</th>
+                                    <th style="min-width: ${dayColWidth}px; height:20px;" class="px-0.5 py-0.5 font-black text-[14px] border-r border-slate-200 align-middle text-center bg-slate-50 text-slate-400">오전</th>
+                                    <th style="min-width: ${dayColWidth}px; height:20px;" class="px-0.5 py-0.5 font-black text-[14px] border-r border-slate-200 align-middle text-center bg-slate-50 text-slate-400">오후</th>
+                                    <th style="min-width: 24px; width: 24px; height:20px;" class="px-0.5 py-0.5 font-black text-[11px] border-r border-slate-300 align-middle text-center bg-slate-50 text-slate-400">보조</th>`;
                 const emptyRowTds = `<td style="min-width: ${Math.max(44, dayColWidth - 8)}px;" class="px-0.5 text-center bg-slate-50/50 border-r border-slate-200 align-middle">&nbsp;</td>
                                     <td style="min-width: ${dayColWidth}px;" class="px-0.5 text-center bg-slate-50/50 border-r border-slate-200 align-middle">&nbsp;</td>
                                     <td style="min-width: ${dayColWidth}px;" class="px-0.5 text-center bg-slate-50/50 border-r border-slate-200 align-middle">&nbsp;</td>
@@ -19031,7 +19043,8 @@ function getMonthlyOffAllDriverNames(){
 
                 let dayIndex = 0;
                 for (let e = 0; e < leadEmpty; e++) {
-                    topHeader += emptyTopTh;
+                    const dt = new Date(currentYear, currentMonth - 1, weekInfo.start - (leadEmpty - e));
+                    topHeader += buildDimTopTh(dt);
                     subHeader += emptySubTh;
                 }
                 for (let d = weekInfo.start; d <= weekInfo.end; d++) {
@@ -19063,7 +19076,8 @@ function getMonthlyOffAllDriverNames(){
                     dayIndex++;
                 }
                 for (let e = 0; e < trailEmpty; e++) {
-                    topHeader += emptyTopTh;
+                    const dt = new Date(currentYear, currentMonth - 1, weekInfo.end + 1 + e);
+                    topHeader += buildDimTopTh(dt);
                     subHeader += emptySubTh;
                 }
                 topHeader += `</tr>`; subHeader += `</tr>`;
