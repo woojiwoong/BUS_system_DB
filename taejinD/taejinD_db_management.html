@@ -606,6 +606,37 @@ td.weekly-s-cell.weekly-shift-s-cell {
     padding: 0 !important;
     min-width: 0 !important;
 }
+
+/* 주별통합 일자 옆 운행대수 스피너 */
+.weekly-spinner-input::-webkit-outer-spin-button,
+.weekly-spinner-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+.weekly-spinner-input {
+    -moz-appearance: textfield;
+}
+
+/* 막차 드래그: 터치 스크롤 간섭 방지 + 드롭 대상 하이라이트 */
+td.weekly-s-cell[data-makcha="1"],
+td.weekly-s-cell.weekly-makcha-cell {
+    touch-action: none !important;
+    cursor: grab !important;
+}
+body.is-makcha-dragging,
+body.is-makcha-dragging * {
+    cursor: grabbing !important;
+    user-select: none !important;
+}
+.weekly-makcha-drop-target {
+    outline: 2.5px solid #f97316 !important;
+    outline-offset: -2px !important;
+    background: #fed7aa !important;
+    background-color: #fed7aa !important;
+}
+.cursor-grab {
+    cursor: grab;
+}
 </style>
 
 <style id="premium-offdays-calendar">
@@ -3062,6 +3093,9 @@ main{padding-top:18px !important;}
     ad.offDays = {};
     window.manualOverrides = {};
     window.manualOffDisplayOverrides = {};
+    window.weeklyVehicleLimitOverrides = {};
+    window.weeklyShiftCellOverrides = {};
+    window.weeklyMakchaSeqOverrides = {};
     window.monthlyOffListSelections = {};
     window.monthlyOffDayEntries = [];
     try { window.__monthlyOffListLoadedKey = ''; } catch (e) {}
@@ -3129,6 +3163,21 @@ main{padding-top:18px !important;}
         y, m
       );
       window.manualOverrides = (data.manualOverrides && typeof data.manualOverrides === 'object') ? data.manualOverrides : {};
+      window.weeklyVehicleLimitOverrides = filterMapByYearMonth(
+        (data.weeklyVehicleLimitOverrides && typeof data.weeklyVehicleLimitOverrides === 'object')
+          ? data.weeklyVehicleLimitOverrides : {},
+        y, m
+      );
+      window.weeklyShiftCellOverrides = filterMapByYearMonth(
+        (data.weeklyShiftCellOverrides && typeof data.weeklyShiftCellOverrides === 'object')
+          ? data.weeklyShiftCellOverrides : {},
+        y, m
+      );
+      window.weeklyMakchaSeqOverrides = filterMapByYearMonth(
+        (data.weeklyMakchaSeqOverrides && typeof data.weeklyMakchaSeqOverrides === 'object')
+          ? data.weeklyMakchaSeqOverrides : {},
+        y, m
+      );
       // 표시 오버라이드도 해당 월 키만 유지
       window.manualOffDisplayOverrides = filterMapByYearMonth(
         (data.manualOffDisplayOverrides && typeof data.manualOffDisplayOverrides === 'object')
@@ -3651,6 +3700,9 @@ main{padding-top:18px !important;}
         offDays: offDaysSave,
         manualOverrides: window.manualOverrides || {},
         manualOffDisplayOverrides: filterMapByYearMonth(window.manualOffDisplayOverrides || {}, y, m),
+        weeklyVehicleLimitOverrides: filterMapByYearMonth(window.weeklyVehicleLimitOverrides || {}, y, m),
+        weeklyShiftCellOverrides: filterMapByYearMonth(window.weeklyShiftCellOverrides || {}, y, m),
+        weeklyMakchaSeqOverrides: filterMapByYearMonth(window.weeklyMakchaSeqOverrides || {}, y, m),
         monthlyOffListSelections: window.monthlyOffListSelections || {},
         monthlyOffDayEntries: dayEntriesSave,
         // 시프트 근무 순번 (주별통합 테이블 순번 기준, 평일·토요일 오후)
@@ -6896,15 +6948,26 @@ main{padding-top:18px !important;}
     </div>
 
     
+    <style>
+        @media (min-width: 768px) {
+            #driverSelectModal #selectModalTitle { font-size: 20px !important; }
+            #driverSelectModal .driver-modal-desc { font-size: 14px !important; }
+            #driverSelectModal #driverSelectList { font-size: 16px !important; }
+            #driverSelectModal #driverSelectList button { font-size: 16px !important; }
+            #driverSelectModal #driverSelectList .driver-modal-name { font-size: 16px !important; }
+            #driverSelectModal #driverSelectList .driver-modal-badge { font-size: 14px !important; }
+            #driverSelectModal #driverSelectList .driver-modal-dup { font-size: 13px !important; }
+        }
+    </style>
     <!-- 기사 선택 모달 -->
     <div id="driverSelectModal" class="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center hidden p-4">
-        <div class="bg-white rounded-2xl p-5 max-w-sm w-full shadow-2xl border border-slate-100">
+        <div class="bg-white rounded-2xl p-5 max-w-sm md:max-w-md w-full shadow-2xl border border-slate-100">
             <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
                 <h3 class="text-lg font-bold text-slate-800" id="selectModalTitle" style="font-size:18px;">배차 기사 변경</h3>
                 <button onclick="closeDriverSelectModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
-            <p class="text-xs text-slate-500 mb-3">변경할 기사를 선택하세요. (휴무자가 상단에 정렬됩니다)</p>
-            <div class="space-y-2 max-h-60 overflow-y-auto mb-4 text-sm" id="driverSelectList" style="font-size:14px;"></div>
+            <p class="driver-modal-desc text-xs text-slate-500 mb-3">변경할 기사를 선택하세요. (휴무자가 상단에 정렬됩니다)</p>
+            <div class="space-y-2 max-h-60 md:max-h-72 overflow-y-auto mb-4 text-sm" id="driverSelectList" style="font-size:14px;"></div>
         </div>
     </div>
 
@@ -14635,8 +14698,88 @@ function getMonthlyOffAllDriverNames(){
             };
         }
 
-        /** 해당 날짜의 운행차량대수 상한 (환경설정) — 초과 순번은 주별통합에서 하늘색 */
+        /** 주별통합 일자별 운행차량대수 스피너 오버라이드 (YY-MM-DD -> 23~29) */
+        const WEEKLY_VEHICLE_LIMIT_STORAGE_KEY = 'taejin_weekly_vehicle_limit_overrides_v1';
+        function loadWeeklyVehicleLimitOverrides() {
+            if (window.weeklyVehicleLimitOverrides && typeof window.weeklyVehicleLimitOverrides === 'object') {
+                return window.weeklyVehicleLimitOverrides;
+            }
+            try {
+                const raw = localStorage.getItem(WEEKLY_VEHICLE_LIMIT_STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : {};
+                window.weeklyVehicleLimitOverrides = (parsed && typeof parsed === 'object') ? parsed : {};
+            } catch (e) {
+                window.weeklyVehicleLimitOverrides = {};
+            }
+            return window.weeklyVehicleLimitOverrides;
+        }
+        function saveWeeklyVehicleLimitOverrides() {
+            try {
+                localStorage.setItem(WEEKLY_VEHICLE_LIMIT_STORAGE_KEY, JSON.stringify(window.weeklyVehicleLimitOverrides || {}));
+            } catch (e) {}
+        }
+        function getWeeklyDayLimitDateKey(year, month, day) {
+            return String(year).slice(-2) + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+        }
+        function clampWeeklySpinnerVehicleLimit(val) {
+            let n = parseInt(val, 10);
+            if (!Number.isFinite(n)) n = 29;
+            if (n < 15) n = 15;
+            if (n > 29) n = 29;
+            return n;
+        }
+        function setWeeklyDayVehicleLimit(day, val) {
+            const y = Number(currentYear), m = Number(currentMonth), d = Number(day);
+            if (!y || !m || !d) return;
+            const n = clampWeeklySpinnerVehicleLimit(val);
+            const dateKey = getWeeklyDayLimitDateKey(y, m, d);
+            const map = loadWeeklyVehicleLimitOverrides();
+            map[dateKey] = n;
+            saveWeeklyVehicleLimitOverrides();
+
+            const weeklyScrollState = Array.from(
+                document.querySelectorAll('#view-weekly .overflow-x-auto')
+            ).map(el => ({ scrollLeft: el.scrollLeft, scrollTop: el.scrollTop }));
+
+            window.__forceClearSimCache = true;
+            if (typeof window.clearMonthlySimCache === 'function') window.clearMonthlySimCache();
+            try {
+                if (typeof monthlySimulationCache !== 'undefined') monthlySimulationCache = null;
+                if (typeof monthlySimulationCacheKey !== 'undefined') monthlySimulationCacheKey = '';
+            } catch (e) {}
+
+            if (typeof renderAllViews === 'function') renderAllViews();
+            else if (typeof renderAllWeeklyView === 'function') renderAllWeeklyView();
+
+            requestAnimationFrame(() => {
+                const weeklyScrollEls = document.querySelectorAll('#view-weekly .overflow-x-auto');
+                weeklyScrollState.forEach((state, index) => {
+                    const el = weeklyScrollEls[index];
+                    if (!el) return;
+                    el.scrollLeft = state.scrollLeft;
+                    el.scrollTop = state.scrollTop;
+                });
+            });
+        }
+        function stepWeeklyDayVehicleLimit(day, delta) {
+            const y = Number(currentYear), m = Number(currentMonth), d = Number(day);
+            if (!y || !m || !d) return;
+            const cur = getOperatingVehicleLimitForDate(y, m, d);
+            setWeeklyDayVehicleLimit(d, cur + Number(delta || 0));
+        }
+        window.setWeeklyDayVehicleLimit = setWeeklyDayVehicleLimit;
+        window.stepWeeklyDayVehicleLimit = stepWeeklyDayVehicleLimit;
+
+        /** 해당 날짜의 운행차량대수 상한 (스피너 오버라이드 우선, 기본값 환경설정) — 초과 순번은 쉬는차 */
         function getOperatingVehicleLimitForDate(year, month, day) {
+            try {
+                const map = loadWeeklyVehicleLimitOverrides();
+                const dateKey = getWeeklyDayLimitDateKey(year, month, day);
+                if (Object.prototype.hasOwnProperty.call(map, dateKey)) {
+                    const ovVal = parseInt(map[dateKey], 10);
+                    if (Number.isFinite(ovVal)) return clampWeeklySpinnerVehicleLimit(ovVal);
+                }
+            } catch (e) {}
             const counts = (typeof resolveEnvVehicleCountsForDate === 'function')
                 ? resolveEnvVehicleCountsForDate(year, month, day)
                 : { weekday: 29, saturday: 27, sundayHoliday: 26, vacation: 26 };
@@ -15949,11 +16092,13 @@ function getMonthlyOffAllDriverNames(){
                                 if (__ovOffSet && __ovOffSet.has(c)) return true;
                                 return false;
                             };
-                            if (__isDriverOffToday(mAssigned)) {
+                            const __isManOverrideM = !!(ov && (ov.__screenLock || ov.__manualEdit || ov.__joOffEdit) && ov.morning != null && String(ov.morning).replace('(S)', '').trim() === normSpare(mAssigned));
+                            const __isManOverrideA = !!(ov && (ov.__screenLock || ov.__manualEdit || ov.__joOffEdit) && ov.afternoon != null && String(ov.afternoon).replace('(S)', '').trim() === normSpare(aAssigned));
+                            if (!__isManOverrideM && __isDriverOffToday(mAssigned)) {
                                 mAssigned = '';
                                 if (ov && typeof ov === 'object') delete ov.morning;
                             }
-                            if (__isDriverOffToday(aAssigned)) {
+                            if (!__isManOverrideA && __isDriverOffToday(aAssigned)) {
                                 aAssigned = '';
                                 if (ov && typeof ov === 'object') delete ov.afternoon;
                             }
@@ -16750,7 +16895,7 @@ function getMonthlyOffAllDriverNames(){
             return sel;
         }
 
-        function normalizeDailyAssignmentDriverNames(result) {
+        function normalizeDailyAssignmentDriverNames(result, dateKey) {
             if (!result || !Array.isArray(result.busAssignments)) return result || {offList:[],busAssignments:[],assignedSpares:[]};
             const copy = {
                 ...result,
@@ -16763,10 +16908,14 @@ function getMonthlyOffAllDriverNames(){
                         const raw = String(b.afternoonAssigned || '').replace('(S)','').trim();
                         return isDriverGroupValue(raw) ? (getAuthoritativeDriverForVehicle(b.line, b.busNo, 'afternoon') || raw) : raw;
                     })();
-                    // v2_32: 같은 차량 정규 2인만 교차된 표시면 원래 조로 복구
+                    // v2_32: 같은 차량 정규 2인만 교차된 표시면 원래 조로 복구 (수동 기사변경/중복 배차 셀은 유지)
+                    const ov = (dateKey && typeof manualOverrides === 'object' && manualOverrides)
+                        ? manualOverrides[`${dateKey}_${b.line}_${b.busNo}`]
+                        : null;
+                    const isManualOv = !!(ov && (ov.__manualEdit || ov.__screenLock));
                     const regM = String(b.morningRegular || getAuthoritativeDriverForVehicle(b.line, b.busNo, 'morning') || '').replace('(S)','').trim();
                     const regA = String(b.afternoonRegular || getAuthoritativeDriverForVehicle(b.line, b.busNo, 'afternoon') || '').replace('(S)','').trim();
-                    if (regM && regA && regM !== regA) {
+                    if (!isManualOv && regM && regA && regM !== regA) {
                         if (m === regA && a === regM) { m = regM; a = regA; }
                         else if (m === regA) { m = regM; }
                         else if (a === regM) { a = regA; }
@@ -16798,7 +16947,7 @@ function getMonthlyOffAllDriverNames(){
             try {
                 if (typeof setOpsSelContextYM === 'function') setOpsSelContextYM(targetYear, targetMonth, targetDay);
             } catch (e) {}
-            return normalizeDailyAssignmentDriverNames(result);
+            return normalizeDailyAssignmentDriverNames(result, dateKey);
         }
 
 
@@ -16873,6 +17022,12 @@ function getMonthlyOffAllDriverNames(){
                 }
                 if (nm && !isDriverGroupValue(nm) && !allDrivers.includes(nm)) allDrivers.push(nm);
             })));
+            if (typeof getAuthoritativeRegularDriverNames === 'function') {
+                getAuthoritativeRegularDriverNames().forEach(nm => {
+                    const c = String(nm || '').replace('(S)', '').trim();
+                    if (c && !isDriverGroupValue(c) && !allDrivers.includes(c)) allDrivers.push(c);
+                });
+            }
             const __authSpares = (typeof getAuthoritativeSpareDriverNames === 'function') ? getAuthoritativeSpareDriverNames() : [];
             (appData.spares || []).forEach((s, si) => {
                 let nm = s;
@@ -16881,6 +17036,14 @@ function getMonthlyOffAllDriverNames(){
             });
 
             const dayData = getDailyAssignment(dateKey);
+            (dayData.busAssignments || []).forEach(b => {
+                [b.morningRegular, b.afternoonRegular].forEach(rn => {
+                    const c = String(rn || '').replace('(S)', '').trim();
+                    if (c && c !== '미정' && c !== '운행종료' && !isDriverGroupValue(c) && !allDrivers.includes(c)) {
+                        allDrivers.push(c);
+                    }
+                });
+            });
             const offList = dayData.offList || [];
 
             // 현재 차량의 오전/오후 기사가 같은 사람인 경우에는
@@ -16956,6 +17119,14 @@ function getMonthlyOffAllDriverNames(){
             // 현재 편집 칸의 같은 교대만 제외하고, 같은 차량의 반대 교대 스페어는 포함
             const assignedMorning = new Set();
             const assignedAfternoon = new Set();
+            const assignedPlacesByName = {};
+            const addAssignedPlace = (nm, bObj, shLabel) => {
+                if (!nm) return;
+                if (!assignedPlacesByName[nm]) assignedPlacesByName[nm] = [];
+                const plate = String(bObj.busNo || '').replace('부산70자', '');
+                const lineTxt = bObj.line ? String(bObj.line).replace(/번$/, '') + ' ' : '';
+                assignedPlacesByName[nm].push(`${lineTxt}${plate} ${shLabel}`);
+            };
             (dayData.busAssignments || []).forEach(b => {
                 if (cancelledKeys.has(String(b.line) + '|' + String(b.busNo))) return;
                 const isEditBus = (b.line === line && String(b.busNo) === String(busNo));
@@ -16963,10 +17134,16 @@ function getMonthlyOffAllDriverNames(){
                 const aName = normN(b.afternoonAssigned);
                 // 현재 편집 중인 교대 슬롯의 기사는 제외 (자기 자신 칸)
                 if (mName && mName !== '운행종료') {
-                    if (!(isEditBus && shift === 'morning')) assignedMorning.add(mName);
+                    if (!(isEditBus && shift === 'morning')) {
+                        assignedMorning.add(mName);
+                        addAssignedPlace(mName, b, '오전');
+                    }
                 }
                 if (aName && aName !== '운행종료') {
-                    if (!(isEditBus && shift === 'afternoon')) assignedAfternoon.add(aName);
+                    if (!(isEditBus && shift === 'afternoon')) {
+                        assignedAfternoon.add(aName);
+                        addAssignedPlace(aName, b, '오후');
+                    }
                 }
             });
 
@@ -16987,13 +17164,17 @@ function getMonthlyOffAllDriverNames(){
                 if (Array.isArray(ovOff)) ovOff.forEach(n => { const c = normN(n); if (c) offNameSet.add(c); });
             } catch (e) {}
             let typeMapModal = {};
+            let __offGrpModal = 0;
             try {
-                if (typeof getOffTypeByDriverMap === 'function') {
-                    const __dk = String(dateKey || '').split('-');
-                    if (__dk.length === 3) {
-                        const __y = 2000 + parseInt(__dk[0], 10);
-                        const __m = parseInt(__dk[1], 10);
-                        const __d = parseInt(__dk[2], 10);
+                const __dk = String(dateKey || '').split('-');
+                if (__dk.length === 3) {
+                    const __y = 2000 + parseInt(__dk[0], 10);
+                    const __m = parseInt(__dk[1], 10);
+                    const __d = parseInt(__dk[2], 10);
+                    if (typeof getPatternOffGroup === 'function') {
+                        __offGrpModal = Number(getPatternOffGroup(__d, __y, __m)) || 0;
+                    }
+                    if (typeof getOffTypeByDriverMap === 'function') {
                         typeMapModal = getOffTypeByDriverMap(__y, __m, __d) || {};
                         Object.keys(typeMapModal).forEach(k => {
                             const c = normN(k);
@@ -17006,10 +17187,9 @@ function getMonthlyOffAllDriverNames(){
             const items = [];
             allDrivers.forEach((name, order) => {
                 const cleanName = normN(name);
-                // N조휴무(패턴 조휴무) 기사는 무조건 숨김 — 2조휴무 등
-                if (patternOffSetModal.has(cleanName)) return;
+                const isPatternOff = patternOffSetModal.has(cleanName);
 
-                // 휴무: offList·offDays·오버라이드·구분맵 (조휴무 제외 후 판정)
+                // 휴무: offList·offDays·오버라이드·구분맵
                 let isOff = offNameSet.has(cleanName) || offList.includes(name) || offList.includes(cleanName);
                 const isSpare = isSpareName(name);
 
@@ -17036,25 +17216,59 @@ function getMonthlyOffAllDriverNames(){
                     restType = null; // 휴무 우선
                 }
 
-                // 쉬는차 + 근무중 겹침 → 숨김 (휴무가 아닐 때만)
+                // 쉬는차 + 근무중 겹침 → 근무중 상태로 표시
                 if (restType && !isOff && (isWorking || (isAssignedAnywhere && !isSpare))) {
+                    restType = null;
+                }
+
+                let group, statusText, badge, sortSub = 0, shiftTag = 'both';
+                const explicitOffRaw = typeMapModal[cleanName] || typeMapModal[name] || '';
+                const explicitOffNorm = (explicitOffRaw && typeof normalizeMonthlyOffDayType === 'function')
+                    ? normalizeMonthlyOffDayType(explicitOffRaw)
+                    : String(explicitOffRaw || '').trim();
+                // 휴무 우선 (N조휴무 포함, 쉬는차보다 먼저 — 오전/오후 구분)
+                if (isPatternOff && (!explicitOffNorm || explicitOffNorm === '휴무')) {
+                    group = 0;
+                    let joRegRole = '';
+                    (dayData.busAssignments || []).forEach(b => {
+                        if (normN(b.morningRegular) === cleanName) joRegRole = joRegRole === '오후' ? '오전·오후' : (joRegRole || '오전');
+                        if (normN(b.afternoonRegular) === cleanName) joRegRole = joRegRole === '오전' ? '오전·오후' : (joRegRole || '오후');
+                    });
+                    if (!joRegRole) {
+                        getOrderedRouteEntries(appData.routes).forEach(([r, buses]) => (buses || []).forEach(b => {
+                            const d0 = normN((typeof getAuthoritativeDriverForVehicle === 'function' ? getAuthoritativeDriverForVehicle(r, b.busNo, 'morning') : '') || (b.drivers && b.drivers[0]));
+                            const d1 = normN((typeof getAuthoritativeDriverForVehicle === 'function' ? getAuthoritativeDriverForVehicle(r, b.busNo, 'afternoon') : '') || (b.drivers && b.drivers[1]));
+                            if (d0 === cleanName) joRegRole = joRegRole === '오후' ? '오전·오후' : (joRegRole || '오전');
+                            if (d1 === cleanName) joRegRole = joRegRole === '오전' ? '오전·오후' : (joRegRole || '오후');
+                        }));
+                    }
+                    const joBase = __offGrpModal >= 1 ? `${__offGrpModal}조휴무` : '조휴무';
+                    let joShiftTag = 'both';
+                    if (joRegRole === '오전') {
+                        statusText = `${joBase}(오전)`;
+                        badge = 'bg-rose-100 text-orange-700 font-bold';
+                        sortSub = 90;
+                        joShiftTag = 'morning';
+                    } else if (joRegRole === '오후') {
+                        statusText = `${joBase}(오후)`;
+                        badge = 'bg-rose-100 text-blue-700 font-bold';
+                        sortSub = 91;
+                        joShiftTag = 'afternoon';
+                    } else if (joRegRole === '오전·오후') {
+                        statusText = `${joBase}(오전·오후)`;
+                        badge = 'bg-rose-100 text-purple-700 font-bold';
+                        sortSub = 92;
+                    } else {
+                        statusText = joBase;
+                        badge = 'bg-rose-100 text-rose-700 font-bold';
+                        sortSub = 93;
+                    }
+                    items.push({ cleanName, isOff: true, isSpare, blocked: false, group, sortSub, statusText, badge, shiftTag: joShiftTag, order });
                     return;
                 }
-                // 배차근무중 정규기사 숨김 (휴무 제외)
-                if (!isOff && isAssignedAnywhere && !isSpare && !restType) return;
-                if (!isOff && isWorking && !isSpare && !restType) return;
-
-                let group, statusText, badge, sortSub = 0;
-                // 휴무 우선 (쉬는차보다 먼저)
                 if (isOff) {
                     group = 0;
-                    let offTyp = '휴무';
-                    try {
-                        offTyp = typeMapModal[cleanName] || typeMapModal[name] || '휴무';
-                        if (typeof normalizeMonthlyOffDayType === 'function') {
-                            offTyp = normalizeMonthlyOffDayType(offTyp);
-                        }
-                    } catch (e) { offTyp = '휴무'; }
+                    let offTyp = explicitOffNorm || '휴무';
                     statusText = formatOffTypeShort(offTyp || '휴무');
                     if (isSpare) statusText += ' (스페어)';
                     const typeBadgeMap = {
@@ -17085,20 +17299,26 @@ function getMonthlyOffAllDriverNames(){
                     if (isSpare) statusText += ' (스페어)';
                     badge = 'bg-sky-100 text-sky-700 font-bold';
                     sortSub = (restShift === 'morning' ? 0 : 1);
+                    shiftTag = restShift;
                 } else if (isSpare && isAssignedAnywhere) {
-                    // 배차근무중 스페어: 오전/오후 모두 표시
+                    // 배차근무중 스페어: 오전(주황)/오후(파랑)/오전·오후(보라) 색상 구분
                     group = 4;
                     if (onMorning && onAfternoon) {
                         statusText = '배차근무중(오전·오후)';
+                        badge = 'bg-purple-100 text-purple-700 font-bold';
                         sortSub = 0;
+                        shiftTag = 'both';
                     } else if (onMorning) {
                         statusText = '배차근무중(오전)';
+                        badge = 'bg-orange-100 text-orange-700 font-bold';
                         sortSub = 1;
+                        shiftTag = 'morning';
                     } else {
                         statusText = '배차근무중(오후)';
+                        badge = 'bg-blue-100 text-blue-700 font-bold';
                         sortSub = 2;
+                        shiftTag = 'afternoon';
                     }
-                    badge = 'bg-indigo-100 text-indigo-700 font-bold';
                 } else if (isSpare) {
                     group = 3;
                     sortSub = 3;
@@ -17123,32 +17343,51 @@ function getMonthlyOffAllDriverNames(){
                     if (regRole === '오전') {
                         sortSub = 0;
                         statusText = '대기중 (정규·오전)';
+                        shiftTag = 'morning';
                     } else if (regRole === '오후') {
                         sortSub = 1;
                         statusText = '대기중 (정규·오후)';
+                        shiftTag = 'afternoon';
                     } else if (regRole === '오전·오후') {
                         sortSub = 2;
                         statusText = '대기중 (정규·오전·오후)';
+                        shiftTag = 'both';
                     } else {
                         sortSub = 3;
                         statusText = '대기중 (정규)';
+                        shiftTag = 'both';
                     }
                     group = 2;
                     badge = 'bg-emerald-100 text-emerald-800 font-bold';
                 } else {
-                    // 근무중 정규기사는 숨김
-                    return;
+                    // 근무중 정규기사도 모두 표시 (오전=주황, 오후=파랑, 오전·오후=보라)
+                    group = 5;
+                    if (onMorning && onAfternoon) {
+                        statusText = '배차근무중(오전·오후)';
+                        badge = 'bg-purple-100 text-purple-700 font-bold';
+                        sortSub = 0;
+                        shiftTag = 'both';
+                    } else if (onMorning) {
+                        statusText = '배차근무중(오전)';
+                        badge = 'bg-orange-100 text-orange-700 font-bold';
+                        sortSub = 1;
+                        shiftTag = 'morning';
+                    } else {
+                        statusText = '배차근무중(오후)';
+                        badge = 'bg-blue-100 text-blue-700 font-bold';
+                        sortSub = 2;
+                        shiftTag = 'afternoon';
+                    }
                 }
-                items.push({ cleanName, isOff, isSpare, blocked: false, group, sortSub, statusText, badge, order });
+                const assignedSummary = (assignedPlacesByName[cleanName] || []).join(', ');
+                items.push({ cleanName, isOff, isSpare, blocked: false, group, sortSub, statusText, badge, shiftTag, assignedSummary, order });
             });
             items.sort((a, b) => (a.group - b.group) || (a.sortSub - b.sortSub) || String(a.cleanName).localeCompare(String(b.cleanName), 'ko') || (a.order - b.order));
 
-            const isEditingRegularDriver = !!selectedShiftDriver
-                && selectedShiftDriver !== '운행종료'
-                && !isSpareName(selectedShiftDriver);
-
             items.forEach(it => {
-                const isBlocked = !!it.blocked || (isEditingRegularDriver && it.group === 4);
+                if (shift === 'morning' && it.shiftTag === 'afternoon') return;
+                if (shift === 'afternoon' && it.shiftTag === 'morning') return;
+                const isBlocked = !!it.blocked;
                 const rowCls = isBlocked
                     ? 'bg-slate-100 border border-slate-200 opacity-55 cursor-not-allowed'
                     : (it.isOff ? 'bg-rose-50/50 hover:bg-rose-100/60 border border-rose-100'
@@ -17156,10 +17395,15 @@ function getMonthlyOffAllDriverNames(){
                     : (it.group === 4 ? 'bg-indigo-50 hover:bg-indigo-100 border border-indigo-100' : 'bg-slate-50 hover:bg-slate-100')));
                 const clickAttr = isBlocked ? 'disabled' : `onclick="selectDriverForCell('${it.cleanName}')"`;
                 const statusLabel = isBlocked ? `${it.statusText} · 선택불가` : it.statusText;
+                const dupHintHtml = it.assignedSummary
+                    ? `<span class="driver-modal-dup text-[11px] text-slate-500 ml-1.5 font-medium">(${it.assignedSummary})</span>`
+                    : '';
                 listHtml += `
-                    <button type="button" ${clickAttr} class="w-full text-left px-3 py-2 rounded-lg ${rowCls} text-slate-800 flex items-center justify-between transition-colors" style="font-size:14px;">
-                        <span class="font-bold text-slate-950 ${it.isSpare ? 'text-blue-600 blue-underline' : ''}" style="font-size:14px;">${it.cleanName}</span>
-                        <span class="px-2 py-0.5 rounded-full ${isBlocked ? 'bg-slate-200 text-slate-500 font-bold' : it.badge}" style="font-size:12px;">${statusLabel}</span>
+                    <button type="button" ${clickAttr} class="w-full text-left px-3 py-2 rounded-lg ${rowCls} text-slate-800 flex items-center justify-between gap-2 transition-colors" style="font-size:14px;">
+                        <span class="min-w-0 truncate">
+                            <span class="driver-modal-name font-bold text-slate-950 ${it.isSpare ? 'text-blue-600 blue-underline' : ''}" style="font-size:14px;">${it.cleanName}</span>${dupHintHtml}
+                        </span>
+                        <span class="driver-modal-badge shrink-0 px-2 py-0.5 rounded-full ${isBlocked ? 'bg-slate-200 text-slate-500 font-bold' : it.badge}" style="font-size:12px;">${statusLabel}</span>
                     </button>`;
             });
 
@@ -17210,37 +17454,7 @@ function getMonthlyOffAllDriverNames(){
                 ? norm(shift === 'morning' ? currentBus.morningAssigned : currentBus.afternoonAssigned)
                 : '';
 
-            // ① 정규기사 변경 시(기존 기사가 정규기사이거나 선택한 기사가 정규기사일 때) 이미 배차근무중인 기사 선택 차단
-            const __isCurrentRegular = !!currentDriver && currentDriver !== '운행종료' && !isSpareName(currentDriver);
-            if (cleanSelectedName && cleanSelectedName !== '운행종료' && (__isCurrentRegular || !isSpareName(cleanSelectedName))) {
-                try {
-                    const __restKeysChk = (typeof getCancelledBusKeysForDate === 'function')
-                        ? getCancelledBusKeysForDate(dateKey) : new Set();
-                    const __conflictPlaces = [];
-                    (dayDataBefore.busAssignments || []).forEach(b => {
-                        if (__restKeysChk.has(String(b.line) + '|' + String(b.busNo))) return;
-                        const isEditBus = (b.line === line && String(b.busNo) === String(busNo));
-                        const mN = norm(b.morningAssigned);
-                        const aN = norm(b.afternoonAssigned);
-                        const plate = String(b.busNo || '').replace('부산70자', '');
-                        if (mN === cleanSelectedName && !(isEditBus && shift === 'morning')) {
-                            __conflictPlaces.push(`${b.line ? String(b.line).replace(/번$/, '') + ' ' : ''}${plate} 오전`);
-                        }
-                        if (aN === cleanSelectedName && !(isEditBus && shift === 'afternoon')) {
-                            __conflictPlaces.push(`${b.line ? String(b.line).replace(/번$/, '') + ' ' : ''}${plate} 오후`);
-                        }
-                    });
-                    if (__conflictPlaces.length > 0) {
-                        showModal(
-                            '중복 배차 불가',
-                            `[${cleanSelectedName}] 정규기사는 같은 날 이미 배차되어 있어 변경할 수 없습니다.\n\n· ` + __conflictPlaces.join('\n· '),
-                            true,
-                            0
-                        );
-                        return;
-                    }
-                } catch (e) {}
-            }
+            // ① 기사변경 시 이미 배차근무중인 기사도 선택 허용 (변경 완료 후 하단 중복 배차 안내 모달로 중복 내용 표시)
 
             // ② 다른 칸의 현재 배차(스페어 포함)를 강제 고정
             //    ★ 변경하는 셀의 해당 교대만 새 값으로 바꾸고,
@@ -17293,9 +17507,19 @@ function getMonthlyOffAllDriverNames(){
             });
 
             // ④ 원래 휴무자 규칙 복구
-            const oppositeShiftField = shift === 'morning' ? 'afternoonAssigned' : 'morningAssigned';
-            const currentDriverInOppositeShift = currentDriver && currentDriver !== '운행종료' &&
-                (dayDataBefore.busAssignments || []).some(b => norm(b[oppositeShiftField]) === currentDriver);
+            //    동일 기사가 다른 셀(같은 교대의 다른 차량 또는 반대 교대)에 여전히 배정되어 있으면
+            //    선택한 셀만 변경하고 기존 기사를 휴무로 보내지 않아 다른 셀이 변경되지 않도록 함
+            const __restKeysOpp = (typeof getCancelledBusKeysForDate === 'function')
+                ? getCancelledBusKeysForDate(dateKey) : new Set();
+            const currentDriverStillAssignedElsewhere = !!currentDriver && currentDriver !== '운행종료' &&
+                (dayDataBefore.busAssignments || []).some(b => {
+                    if (__restKeysOpp.has(String(b.line) + '|' + String(b.busNo))) return false;
+                    const isEditBus = (b.line === line && String(b.busNo) === String(busNo));
+                    const m = norm(b.morningAssigned);
+                    const a = norm(b.afternoonAssigned);
+                    return (m === currentDriver && !(isEditBus && shift === 'morning'))
+                        || (a === currentDriver && !(isEditBus && shift === 'afternoon'));
+                });
 
             // 당일 휴무 목록 기준 (오버라이드 → offDays → 시뮬레이션 offList)
             let currentOffList = (manualOffDisplayOverrides[dateKey]
@@ -17402,7 +17626,7 @@ function getMonthlyOffAllDriverNames(){
             };
 
             if (currentDriver && currentDriver !== cleanSelectedName) {
-                if (currentDriverInOppositeShift) {
+                if (currentDriverStillAssignedElsewhere) {
                     // 반대 교대에도 같은 기사 → 휴무로 보내지 않음
                     // 선택 기사가 휴무자(특히 휴무구분 없는 휴무)면 휴무자셀에서 제거
                     if (isOffPerson(cleanSelectedName)) {
@@ -18116,9 +18340,9 @@ function getMonthlyOffAllDriverNames(){
                         } catch (e) {}
                         let isMakcha = false;
                         try {
-                            const dowNum = new Date(currentYear, currentMonth - 1, d).getDay();
-                            const isSunHol = (dowNum === 0 || isHoliday);
-                            const makchaSeq = isSunHol ? (opLimit - 3) : opLimit;
+                            const makchaSeq = (typeof getMakchaSeqForDate === 'function')
+                                ? getMakchaSeqForDate(currentYear, currentMonth, d, opLimit)
+                                : (((new Date(currentYear, currentMonth - 1, d).getDay() === 0) || isHoliday) ? (opLimit - 3) : opLimit);
                             isMakcha = Number(seq) === Number(makchaSeq) && makchaSeq >= 1;
                         } catch (e) {}
                         let sHtml = '';
@@ -18229,8 +18453,247 @@ function getMonthlyOffAllDriverNames(){
                 return false;
             }
         }
+        /** 주별통합 S셀 클릭 토글 오버라이드 (YY-MM-DD -> { seq: boolean }) */
+        const WEEKLY_SHIFT_CELL_STORAGE_KEY = 'taejin_weekly_shift_cell_overrides_v1';
+        function loadWeeklyShiftCellOverrides() {
+            if (window.weeklyShiftCellOverrides && typeof window.weeklyShiftCellOverrides === 'object') {
+                return window.weeklyShiftCellOverrides;
+            }
+            try {
+                const raw = localStorage.getItem(WEEKLY_SHIFT_CELL_STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : {};
+                window.weeklyShiftCellOverrides = (parsed && typeof parsed === 'object') ? parsed : {};
+            } catch (e) {
+                window.weeklyShiftCellOverrides = {};
+            }
+            return window.weeklyShiftCellOverrides;
+        }
+        function saveWeeklyShiftCellOverrides() {
+            try {
+                localStorage.setItem(WEEKLY_SHIFT_CELL_STORAGE_KEY, JSON.stringify(window.weeklyShiftCellOverrides || {}));
+            } catch (e) {}
+        }
+        /** 주별통합 일자별 막차 순번 오버라이드 (YY-MM-DD -> seq) */
+        const WEEKLY_MAKCHA_SEQ_STORAGE_KEY = 'taejin_weekly_makcha_seq_overrides_v1';
+        function loadWeeklyMakchaSeqOverrides() {
+            if (window.weeklyMakchaSeqOverrides && typeof window.weeklyMakchaSeqOverrides === 'object') {
+                return window.weeklyMakchaSeqOverrides;
+            }
+            try {
+                const raw = localStorage.getItem(WEEKLY_MAKCHA_SEQ_STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : {};
+                window.weeklyMakchaSeqOverrides = (parsed && typeof parsed === 'object') ? parsed : {};
+            } catch (e) {
+                window.weeklyMakchaSeqOverrides = {};
+            }
+            return window.weeklyMakchaSeqOverrides;
+        }
+        function saveWeeklyMakchaSeqOverrides() {
+            try {
+                localStorage.setItem(WEEKLY_MAKCHA_SEQ_STORAGE_KEY, JSON.stringify(window.weeklyMakchaSeqOverrides || {}));
+            } catch (e) {}
+        }
+        function getMakchaSeqForDate(year, month, day, opLimit) {
+            const y = Number(year), m = Number(month), d = Number(day);
+            const limit = Number(opLimit) || ((typeof getOperatingVehicleLimitForDate === 'function') ? getOperatingVehicleLimitForDate(y, m, d) : 29);
+            try {
+                const dateKey = String(y).slice(-2) + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+                const map = loadWeeklyMakchaSeqOverrides();
+                if (Object.prototype.hasOwnProperty.call(map, dateKey)) {
+                    const v = parseInt(map[dateKey], 10);
+                    if (Number.isFinite(v) && v >= 1) return Math.min(v, limit);
+                }
+            } catch (e) {}
+            const dow = new Date(y, m - 1, d).getDay();
+            const isHol = (typeof isKoreanPublicHoliday === 'function') && isKoreanPublicHoliday(y, m, d);
+            return (dow === 0 || isHol) ? (limit - 3) : limit;
+        }
+        function setWeeklyDayMakchaSeq(day, seq) {
+            const y = Number(currentYear), m = Number(currentMonth), d = Number(day), s = Number(seq);
+            if (!y || !m || !d || !s) return;
+            const limit = (typeof getOperatingVehicleLimitForDate === 'function') ? getOperatingVehicleLimitForDate(y, m, d) : 29;
+            const clamped = Math.max(1, Math.min(s, limit));
+            const dateKey = String(y).slice(-2) + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+            const map = loadWeeklyMakchaSeqOverrides();
+            map[dateKey] = clamped;
+            saveWeeklyMakchaSeqOverrides();
+
+            const weeklyScrollState = Array.from(
+                document.querySelectorAll('#view-weekly .overflow-x-auto')
+            ).map(el => ({ scrollLeft: el.scrollLeft, scrollTop: el.scrollTop }));
+
+            if (typeof renderAllViews === 'function') renderAllViews();
+            else if (typeof renderAllWeeklyView === 'function') renderAllWeeklyView();
+
+            requestAnimationFrame(() => {
+                const weeklyScrollEls = document.querySelectorAll('#view-weekly .overflow-x-auto');
+                weeklyScrollState.forEach((state, index) => {
+                    const el = weeklyScrollEls[index];
+                    if (!el) return;
+                    el.scrollLeft = state.scrollLeft;
+                    el.scrollTop = state.scrollTop;
+                });
+            });
+        }
+        window.getMakchaSeqForDate = getMakchaSeqForDate;
+        window.setWeeklyDayMakchaSeq = setWeeklyDayMakchaSeq;
+
+        (function initWeeklyMakchaDrag() {
+            if (window.__weeklyMakchaDragBound) return;
+            window.__weeklyMakchaDragBound = true;
+            let dragState = null;
+
+            function clearHighlight() {
+                document.querySelectorAll('.weekly-makcha-drop-target').forEach(el => {
+                    el.classList.remove('weekly-makcha-drop-target');
+                });
+            }
+            function removeGhost() {
+                if (dragState && dragState.ghost && dragState.ghost.parentNode) {
+                    dragState.ghost.parentNode.removeChild(dragState.ghost);
+                }
+            }
+            function findTargetCellAtPoint(clientX, clientY, state) {
+                if (!state || !state.tbody) return null;
+                // 1) 직접 S셀 위인 경우
+                const el = document.elementFromPoint(clientX, clientY);
+                const directTd = el && el.closest ? el.closest('td.weekly-s-cell') : null;
+                if (directTd && Number(directTd.getAttribute('data-day')) === state.day && directTd.getAttribute('data-over-limit') !== '1') {
+                    return directTd;
+                }
+                // 2) 좌우로 조금 벗어나도 같은 테이블의 Y좌표 행에서 해당 일자 S셀을 찾음
+                const trFromEl = el && el.closest ? el.closest('tr') : null;
+                if (trFromEl && state.tbody.contains(trFromEl)) {
+                    const rowCell = trFromEl.querySelector(`td.weekly-s-cell[data-day="${state.day}"][data-over-limit="0"]`);
+                    if (rowCell) return rowCell;
+                }
+                const rows = state.tbody.querySelectorAll('tr');
+                for (let i = 0; i < rows.length; i++) {
+                    const r = rows[i].getBoundingClientRect();
+                    if (clientY >= r.top && clientY <= r.bottom) {
+                        const rowCell = rows[i].querySelector(`td.weekly-s-cell[data-day="${state.day}"][data-over-limit="0"]`);
+                        if (rowCell) return rowCell;
+                    }
+                }
+                return null;
+            }
+
+            document.addEventListener('pointerdown', function (e) {
+                const rawTarget = (e.target && e.target.nodeType === 3) ? e.target.parentElement : e.target;
+                const td = rawTarget && rawTarget.closest ? rawTarget.closest('td.weekly-s-cell[data-makcha="1"]') : null;
+                if (!td) return;
+                const container = document.getElementById('allWeeklyTablesContainer');
+                if (!container || !container.contains(td)) return;
+                if (e.button && e.button !== 0) return;
+
+                const day = Number(td.getAttribute('data-day'));
+                const seq = Number(td.getAttribute('data-seq'));
+                const tbody = td.closest('tbody');
+                if (!day || !seq || !tbody) return;
+
+                if (e.cancelable) e.preventDefault();
+                e.stopPropagation();
+                clearHighlight();
+
+                const ghost = document.createElement('div');
+                ghost.textContent = '막차';
+                ghost.style.cssText = 'position:fixed;z-index:100050;pointer-events:none;padding:3px 8px;border-radius:6px;background:#0f172a;color:#fdba74;font-size:11px;font-weight:900;box-shadow:0 6px 16px rgba(15,23,42,.35);border:1.5px solid #f97316;transform:translate(-50%,-50%);';
+                ghost.style.left = e.clientX + 'px';
+                ghost.style.top = e.clientY + 'px';
+                document.body.appendChild(ghost);
+
+                document.body.classList.add('is-makcha-dragging');
+                dragState = { day, startSeq: seq, targetSeq: seq, pointerId: e.pointerId, ghost, tbody };
+            }, true);
+
+            window.addEventListener('pointermove', function (e) {
+                if (!dragState || e.pointerId !== dragState.pointerId) return;
+                if (e.cancelable) e.preventDefault();
+                if (dragState.ghost) {
+                    dragState.ghost.style.left = e.clientX + 'px';
+                    dragState.ghost.style.top = e.clientY + 'px';
+                }
+                const td = findTargetCellAtPoint(e.clientX, e.clientY, dragState);
+                clearHighlight();
+                if (td) {
+                    const seq = Number(td.getAttribute('data-seq'));
+                    if (seq >= 1) {
+                        dragState.targetSeq = seq;
+                        td.classList.add('weekly-makcha-drop-target');
+                    }
+                }
+            }, { passive: false, capture: true });
+
+            function finishDrag(e) {
+                if (!dragState) return;
+                if (e && e.pointerId !== undefined && e.pointerId !== dragState.pointerId) return;
+                if (e && e.clientX !== undefined && e.clientY !== undefined) {
+                    const lastTd = findTargetCellAtPoint(e.clientX, e.clientY, dragState);
+                    if (lastTd) {
+                        const lastSeq = Number(lastTd.getAttribute('data-seq'));
+                        if (lastSeq >= 1) dragState.targetSeq = lastSeq;
+                    }
+                }
+                const { day, startSeq, targetSeq } = dragState;
+                clearHighlight();
+                removeGhost();
+                document.body.classList.remove('is-makcha-dragging');
+                dragState = null;
+                if (targetSeq && targetSeq !== startSeq) {
+                    setWeeklyDayMakchaSeq(day, targetSeq);
+                }
+            }
+            window.addEventListener('pointerup', finishDrag, true);
+            window.addEventListener('pointercancel', function () {
+                clearHighlight();
+                removeGhost();
+                document.body.classList.remove('is-makcha-dragging');
+                dragState = null;
+            }, true);
+        })();
+
+        function toggleWeeklyShiftCell(day, seq) {
+            const y = Number(currentYear), m = Number(currentMonth), d = Number(day), s = Number(seq);
+            if (!y || !m || !d || !s) return;
+            // 막차 셀은 S 선택 제외
+            if (typeof getMakchaSeqForDate === 'function' && s === Number(getMakchaSeqForDate(y, m, d))) {
+                return;
+            }
+            const dateKey = String(y).slice(-2) + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+            const cur = isAfternoonShiftWork(y, m, d, s);
+            const map = loadWeeklyShiftCellOverrides();
+            if (!map[dateKey] || typeof map[dateKey] !== 'object') map[dateKey] = {};
+            map[dateKey][String(s)] = !cur;
+            saveWeeklyShiftCellOverrides();
+
+            const weeklyScrollState = Array.from(
+                document.querySelectorAll('#view-weekly .overflow-x-auto')
+            ).map(el => ({ scrollLeft: el.scrollLeft, scrollTop: el.scrollTop }));
+
+            if (typeof renderAllViews === 'function') renderAllViews();
+            else if (typeof renderAllWeeklyView === 'function') renderAllWeeklyView();
+
+            requestAnimationFrame(() => {
+                const weeklyScrollEls = document.querySelectorAll('#view-weekly .overflow-x-auto');
+                weeklyScrollState.forEach((state, index) => {
+                    const el = weeklyScrollEls[index];
+                    if (!el) return;
+                    el.scrollLeft = state.scrollLeft;
+                    el.scrollTop = state.scrollTop;
+                });
+            });
+        }
+        window.toggleWeeklyShiftCell = toggleWeeklyShiftCell;
+
         /** 주별통합 순번+요일 기준으로 오후 시프트 근무 여부 */
         function isAfternoonShiftWork(year, month, day, seq) {
+            try {
+                const dateKey = String(year).slice(-2) + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+                const map = loadWeeklyShiftCellOverrides();
+                if (map[dateKey] && Object.prototype.hasOwnProperty.call(map[dateKey], String(seq))) {
+                    return !!map[dateKey][String(seq)];
+                }
+            } catch (e) {}
             return isShiftWorkSeq(seq) && isShiftWorkDay(year, month, day);
         }
         window.getShiftWorkSeqs = getShiftWorkSeqs;
@@ -18278,7 +18741,9 @@ function getMonthlyOffAllDriverNames(){
                 const opLimit = (typeof getOperatingVehicleLimitForDate === 'function') ? getOperatingVehicleLimitForDate(y, m, d) : 29;
                 const dowS = new Date(y, m - 1, d).getDay();
                 const holS = (typeof isKoreanPublicHoliday === 'function') && isKoreanPublicHoliday(y, m, d);
-                const makchaSeq = (dowS === 0 || holS) ? (opLimit - 3) : opLimit;
+                const makchaSeq = (typeof getMakchaSeqForDate === 'function')
+                    ? getMakchaSeqForDate(y, m, d, opLimit)
+                    : ((dowS === 0 || holS) ? (opLimit - 3) : opLimit);
 
                 const offSet = new Set();
                 const patternOffSet = new Set();
@@ -18545,24 +19010,11 @@ function getMonthlyOffAllDriverNames(){
                 const dayCount = weekInfo.end - weekInfo.start + 1;
                 const colWidthLabel = 40; // 순번 (열너비 축소)
                 const dayColWidth = 62;
-                const dowNames = ['일', '월', '화', '수', '목', '금', '토'];
-                const buildEmptyTopTh = (offsetDays) => {
-                    const dt = new Date(currentYear, currentMonth - 1, 1 + offsetDays);
-                    const mm = dt.getMonth() + 1;
-                    const dd = dt.getDate();
-                    const dw = dt.getDay();
-                    const dowStr = dowNames[dw];
-                    const dColor = (dw === 0) ? 'text-rose-400' : ((dw === 6) ? 'text-blue-400' : 'text-slate-400');
-                    return `<th colspan="4" style="min-width: ${dayColWidth * 3 + 24}px; height:40px;" class="px-1 py-1 text-center border-r border-slate-300 align-middle bg-slate-100/80 select-none">
-                        <div class="flex items-center justify-center w-full gap-0.5 opacity-80">
-                            <span class="text-[16px] font-bold ${dColor}">${mm}.${dd}</span><span class="text-[14px] font-bold ${dColor}">(${dowStr})</span>
-                        </div>
-                    </th>`;
-                };
-                const emptySubTh = `<th style="min-width: ${Math.max(44, dayColWidth - 8)}px; height:20px;" class="px-0.5 py-0.5 font-bold text-[12px] border-r border-slate-200 align-middle text-center bg-slate-50 text-slate-400">차량</th>
-                                    <th style="min-width: ${dayColWidth}px; height:20px;" class="px-0.5 py-0.5 font-bold text-[13px] border-r border-slate-200 align-middle text-center bg-slate-50 text-slate-400">오전</th>
-                                    <th style="min-width: ${dayColWidth}px; height:20px;" class="px-0.5 py-0.5 font-bold text-[13px] border-r border-slate-200 align-middle text-center bg-slate-50 text-slate-400">오후</th>
-                                    <th style="min-width: 24px; width: 24px; height:20px;" class="px-0.5 py-0.5 font-bold text-[11px] border-r border-slate-300 align-middle text-center bg-slate-50 text-slate-400">S</th>`;
+                const emptyTopTh = `<th colspan="4" style="min-width: ${dayColWidth * 3 + 24}px; height:40px;" class="px-1 py-1 text-center border-r border-slate-300 align-middle bg-slate-100/70">&nbsp;</th>`;
+                const emptySubTh = `<th style="min-width: ${Math.max(44, dayColWidth - 8)}px; height:20px;" class="px-0.5 py-0.5 border-r border-slate-200 align-middle text-center bg-slate-50">&nbsp;</th>
+                                    <th style="min-width: ${dayColWidth}px; height:20px;" class="px-0.5 py-0.5 border-r border-slate-200 align-middle text-center bg-slate-50">&nbsp;</th>
+                                    <th style="min-width: ${dayColWidth}px; height:20px;" class="px-0.5 py-0.5 border-r border-slate-200 align-middle text-center bg-slate-50">&nbsp;</th>
+                                    <th style="min-width: 24px; width: 24px; height:20px;" class="px-0.5 py-0.5 border-r border-slate-300 align-middle text-center bg-slate-50">&nbsp;</th>`;
                 const emptyRowTds = `<td style="min-width: ${Math.max(44, dayColWidth - 8)}px;" class="px-0.5 text-center bg-slate-50/50 border-r border-slate-200 align-middle">&nbsp;</td>
                                     <td style="min-width: ${dayColWidth}px;" class="px-0.5 text-center bg-slate-50/50 border-r border-slate-200 align-middle">&nbsp;</td>
                                     <td style="min-width: ${dayColWidth}px;" class="px-0.5 text-center bg-slate-50/50 border-r border-slate-200 align-middle">&nbsp;</td>
@@ -18577,7 +19029,7 @@ function getMonthlyOffAllDriverNames(){
 
                 let dayIndex = 0;
                 for (let e = 0; e < leadEmpty; e++) {
-                    topHeader += buildEmptyTopTh(weekInfo.start - 1 - (leadEmpty - e));
+                    topHeader += emptyTopTh;
                     subHeader += emptySubTh;
                 }
                 for (let d = weekInfo.start; d <= weekInfo.end; d++) {
@@ -18586,9 +19038,19 @@ function getMonthlyOffAllDriverNames(){
                     // 평일 검정 / 토 파랑 / 일·공휴 빨강
                     let dateColor = (dow === '일' || isHoliday) ? 'text-rose-600' : ((dow === '토') ? 'text-blue-600' : 'text-slate-900');
 
+                    const __hdrOpLimit = (typeof getOperatingVehicleLimitForDate === 'function')
+                        ? getOperatingVehicleLimitForDate(currentYear, currentMonth, d)
+                        : 29;
                     topHeader += `<th colspan="4" onclick="copyWeeklyDayToClipboard(${d})" title="클릭하여 ${currentMonth}월 ${d}일(${dow}) 배차 전체 텍스트 복사" style="min-width: ${dayColWidth * 3 + 24}px; height:40px;" class="px-1 py-1 text-center border-r border-slate-300 align-middle bg-sky-100 cursor-pointer hover:bg-sky-200/80 transition-colors select-none">
-                        <div class="flex items-center justify-center w-full gap-0.5">
-                            <span class="text-[17px] font-black ${dateColor}">${currentMonth}.${d}</span><span class="text-[15px] font-black ${dateColor}">(${dow})</span>
+                        <div class="flex items-center justify-center w-full gap-1">
+                            <div class="flex items-center justify-center gap-0.5">
+                                <span class="text-[17px] font-black ${dateColor}">${currentMonth}.${d}</span><span class="text-[15px] font-black ${dateColor}">(${dow})</span>
+                            </div>
+                            <span class="weekly-day-limit-spinner no-print inline-flex items-center rounded-md border border-slate-300 bg-white shadow-2xs overflow-hidden ml-1" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" ontouchstart="event.stopPropagation()">
+                                <button type="button" onclick="event.stopPropagation(); stepWeeklyDayVehicleLimit(${d}, -1)" class="px-1.5 py-0.5 text-[12px] font-black text-slate-700 hover:bg-slate-100 active:bg-slate-200 leading-none cursor-pointer" title="운행대수 감소">−</button>
+                                <input type="number" min="15" max="29" value="${__hdrOpLimit}" onchange="event.stopPropagation(); setWeeklyDayVehicleLimit(${d}, this.value)" onclick="event.stopPropagation()" class="weekly-spinner-input w-7 text-center text-[12px] font-black text-brand-800 bg-transparent border-x border-slate-200 focus:outline-none py-0.5 leading-none" aria-label="${currentMonth}월 ${d}일 운행대수">
+                                <button type="button" onclick="event.stopPropagation(); stepWeeklyDayVehicleLimit(${d}, 1)" class="px-1.5 py-0.5 text-[12px] font-black text-slate-700 hover:bg-slate-100 active:bg-slate-200 leading-none cursor-pointer" title="운행대수 증가">+</button>
+                            </span>
                         </div>
                     </th>`;
                     // 차량 | 오전 | 오후 | S (시프트)
@@ -18599,7 +19061,7 @@ function getMonthlyOffAllDriverNames(){
                     dayIndex++;
                 }
                 for (let e = 0; e < trailEmpty; e++) {
-                    topHeader += buildEmptyTopTh(weekInfo.end + e);
+                    topHeader += emptyTopTh;
                     subHeader += emptySubTh;
                 }
                 topHeader += `</tr>`; subHeader += `</tr>`;
@@ -18671,7 +19133,7 @@ function getMonthlyOffAllDriverNames(){
 
                 // formatWeeklyCell: 루프 밖(또는 1회) 정의 — 일부 브라우저 블록 함수 선언 이슈 방지
                 // isResting: 운행대수 초과(쉬는기사)면 내부 onclick 도 비활성
-                const formatWeeklyCell = (name, dateKeyStr, line, busNo, shiftType, isShiftWork, isResting, offDisplayLabel) => {
+                const formatWeeklyCell = (name, dateKeyStr, line, busNo, shiftType, isShiftWork, isResting, offDisplayLabel, isJoAlt) => {
                     // ★ 배차시작 분할: 셀 날짜 기준 조·기사 버전 적용
                     try {
                         const __p = String(dateKeyStr || '').split('-');
@@ -18719,24 +19181,37 @@ function getMonthlyOffAllDriverNames(){
                         </div>`;
                     }
                     let clean = rawName.replace('(S)', '').trim();
+                    const altTagHtml = isJoAlt
+                        ? `<span class="font-extrabold leading-none" style="font-size:10.5px;line-height:1.05;color:#dc2626 !important;">(대체)</span>`
+                        : '';
+                    const altTitleExtra = isJoAlt ? ' · 대체' : '';
                     let isSpare = (appData.spares || []).some(s => String(s).replace('(S)','').trim() === clean);
                     if (isSpare) {
                         const body = isShiftWork
-                            ? `<span class="weekly-shift-box" title="${clean} (스페어 · 시프트 근무)"><span class="text-blue-600 font-black text-sm blue-underline">${clean}</span></span>`
+                            ? `<span class="weekly-shift-box" title="${clean} (스페어 · 시프트 근무${altTitleExtra})"><span class="text-blue-600 font-black text-sm blue-underline">${clean}</span></span>`
                             : `<span class="text-blue-600 font-black text-sm blue-underline">${clean}</span>`;
+                        if (isJoAlt) {
+                            return `<div class="flex flex-col items-center justify-center px-0.5 py-0.5 text-center w-full leading-none" title="${clean} (스페어${isShiftWork ? ' · 시프트 근무' : ''}${altTitleExtra})">${body}${altTagHtml}</div>`;
+                        }
                         return `<div class="flex items-center justify-center px-0.5 py-1 text-center w-full" title="${clean} (스페어${isShiftWork ? ' · 시프트 근무' : ''})">${body}</div>`;
                     }
                     let __joCode = '';
                     try { __joCode = (!WEEKLY_HIDE_JO_CODE && typeof getJoCodeForDriverName === 'function') ? String(getJoCodeForDriverName(clean) || '').trim() : ''; } catch (e) { __joCode = ''; }
                     if (__joCode) {
-                        const body = isShiftWork
-                            ? `<span class="weekly-shift-box" title="${clean} (${__joCode}) · 시프트 근무"><span class="text-slate-950 font-black text-sm">${clean}</span><span class="weekly-jo-code text-[10px] font-bold text-slate-500 leading-none ml-0.5">(${__joCode})</span></span>`
-                            : `<span class="text-slate-950 font-black text-sm">${clean}</span><span class="weekly-jo-code text-[10px] font-bold text-slate-500 leading-none ml-0.5">(${__joCode})</span>`;
-                        return `<div class="flex items-center justify-center px-0.5 py-1 text-center w-full leading-tight whitespace-nowrap" title="${clean} (${__joCode}${isShiftWork ? ' · 시프트 근무' : ''})">${body}</div>`;
+                        const line1 = isShiftWork
+                            ? `<span class="weekly-shift-box" title="${clean} (${__joCode}) · 시프트 근무${altTitleExtra}"><span class="text-slate-950 font-black text-sm">${clean}</span><span class="weekly-jo-code text-[10px] font-bold text-slate-500 leading-none ml-0.5">(${__joCode})</span></span>`
+                            : `<span><span class="text-slate-950 font-black text-sm">${clean}</span><span class="weekly-jo-code text-[10px] font-bold text-slate-500 leading-none ml-0.5">(${__joCode})</span></span>`;
+                        if (isJoAlt) {
+                            return `<div class="flex flex-col items-center justify-center px-0.5 py-0.5 text-center w-full leading-none whitespace-nowrap" title="${clean} (${__joCode}${isShiftWork ? ' · 시프트 근무' : ''}${altTitleExtra})">${line1}${altTagHtml}</div>`;
+                        }
+                        return `<div class="flex items-center justify-center px-0.5 py-1 text-center w-full leading-tight whitespace-nowrap" title="${clean} (${__joCode}${isShiftWork ? ' · 시프트 근무' : ''})">${line1}</div>`;
                     }
                     const body = isShiftWork
-                        ? `<span class="weekly-shift-box" title="${clean} · 시프트 근무"><span class="text-slate-950 font-black text-sm">${clean}</span></span>`
+                        ? `<span class="weekly-shift-box" title="${clean} · 시프트 근무${altTitleExtra}"><span class="text-slate-950 font-black text-sm">${clean}</span></span>`
                         : `<span class="text-slate-950 font-black text-sm">${clean}</span>`;
+                    if (isJoAlt) {
+                        return `<div class="flex flex-col items-center justify-center px-0.5 py-0.5 text-center w-full leading-none" title="${clean}${isShiftWork ? ' · 시프트 근무' : ''}${altTitleExtra}">${body}${altTagHtml}</div>`;
+                    }
                     return `<div class="flex items-center justify-center px-0.5 py-1 text-center w-full" title="${clean}${isShiftWork ? ' · 시프트 근무' : ''}">${body}</div>`;
                 };
 
@@ -18793,9 +19268,9 @@ function getMonthlyOffAllDriverNames(){
                             let __aShow = bMatch.afternoonAssigned;
                             let __mOffLabel = '';
                             let __aOffLabel = '';
+                            const __wkPatternOffSet = new Set();
                             if (!__overLimit) {
                                 const __wkOffSet = new Set();
-                                const __wkPatternOffSet = new Set();
                                 ((__dayAssign && __dayAssign.offList) || []).forEach(n => {
                                     const c = String(n || '').replace('(S)', '').trim();
                                     if (c) __wkOffSet.add(c);
@@ -18816,8 +19291,12 @@ function getMonthlyOffAllDriverNames(){
                                 } catch (e) {}
                                 const __cleanM = String(__mShow || '').replace('(S)', '').trim();
                                 const __cleanA = String(__aShow || '').replace('(S)', '').trim();
-                                if (__cleanM && __wkOffSet.has(__cleanM)) __mShow = '운행종료';
-                                if (__cleanA && __wkOffSet.has(__cleanA)) __aShow = '운행종료';
+                                const __ovKeyW = `${dateKey}_${__unit.line}_${__unit.busNo}`;
+                                const __ovCellW = (typeof manualOverrides === 'object' && manualOverrides && manualOverrides[__ovKeyW]) ? manualOverrides[__ovKeyW] : null;
+                                const __isManM = !!(__ovCellW && (__ovCellW.__manualEdit || __ovCellW.__screenLock) && __ovCellW.morning != null && String(__ovCellW.morning).replace('(S)', '').trim() === __cleanM);
+                                const __isManA = !!(__ovCellW && (__ovCellW.__manualEdit || __ovCellW.__screenLock) && __ovCellW.afternoon != null && String(__ovCellW.afternoon).replace('(S)', '').trim() === __cleanA);
+                                if (__cleanM && !__isManM && __wkOffSet.has(__cleanM)) __mShow = '운행종료';
+                                if (__cleanA && !__isManA && __wkOffSet.has(__cleanA)) __aShow = '운행종료';
 
                                 const __buildOffCellLabel = (assignedVal, regVal, isSlotOff, isJoOffSlot) => {
                                     const av = String(assignedVal || '').replace('(S)', '').trim();
@@ -18867,8 +19346,11 @@ function getMonthlyOffAllDriverNames(){
                                     } catch (e) {}
                                     return false;
                                 };
-                                // 같은 스페어로 오전·오후 배정 → 표시 유지 (정규로 덮지 않음)
-                                if (cm && ca && cm === ca && isSpShow(cm)) {
+                                const __ovKey = `${dateKey}_${__unit.line}_${__unit.busNo}`;
+                                const __ovCell = (typeof manualOverrides === 'object' && manualOverrides && manualOverrides[__ovKey]) ? manualOverrides[__ovKey] : null;
+                                const __isManualCell = !!(__ovCell && (__ovCell.__manualEdit || __ovCell.__screenLock));
+                                // 같은 스페어 또는 수동 기사변경으로 오전·오후 배정 → 표시 유지 (정규로 덮지 않음)
+                                if (cm && ca && cm === ca && (isSpShow(cm) || __isManualCell)) {
                                     // keep __mShow / __aShow
                                 } else if (cm && ca && cm === ca && n1 && n2 && n1 !== n2 && cm !== '운행종료' && !isSpShow(cm)) {
                                     // 정규 오염만 복구
@@ -18889,7 +19371,7 @@ function getMonthlyOffAllDriverNames(){
                                 : ` onclick="openDriverSelectModal('${dateKey}', '${__unit.line}', '${__unit.busNo}', 'morning', '${String(__mShow||'').replace('(S)','').trim()}')"`;
                             const __mTitle = __overLimit ? ' title="쉬는기사 (운행대수 초과)"' : '';
                             tbodyHtml += `<td style="min-width: ${dayColWidth}px;" class="px-0.5 text-center ${shiftBg}${__cancelM} align-middle border-r border-slate-200 ${__mCls}"${__mTitle}${__mOnclick}>
-                                ${formatWeeklyCell(__mShow, dateKey, __unit.line, __unit.busNo, 'morning', false, __overLimit, __mOffLabel)}
+                                ${formatWeeklyCell(__mShow, dateKey, __unit.line, __unit.busNo, 'morning', false, __overLimit, __mOffLabel, !__overLimit && !String(__mShow||'').includes('운행종료') && typeof __wkPatternOffSet !== 'undefined' && __wkPatternOffSet.has(String(__mShow||'').replace('(S)','').trim()))}
                             </td>`;
                             // 시프트 근무: 순번 1,5,18 + 평일·토요일 → 오후 파란 사각형
                             const __isShiftAft = (typeof isAfternoonShiftWork === 'function')
@@ -18909,15 +19391,14 @@ function getMonthlyOffAllDriverNames(){
                                 : '';
                             // 오후 셀: 시프트 사각형 제거. S는 옆 S열에만 표시
                             tbodyHtml += `<td style="min-width: ${dayColWidth}px;" class="px-0.5 text-center ${shiftBg}${__cancelA} align-middle border-r border-slate-200 ${__aCls}" data-shift-work="${__isShiftAft ? '1' : '0'}"${__aTitle}${__aOnclick}>
-                                ${formatWeeklyCell(__aShow, dateKey, __unit.line, __unit.busNo, 'afternoon', false, __overLimit, __aOffLabel)}
+                                ${formatWeeklyCell(__aShow, dateKey, __unit.line, __unit.busNo, 'afternoon', false, __overLimit, __aOffLabel, !__overLimit && !String(__aShow||'').includes('운행종료') && typeof __wkPatternOffSet !== 'undefined' && __wkPatternOffSet.has(String(__aShow||'').replace('(S)','').trim()))}
                             </td>`;
                             // S열: 시프트 S + 막차 표시
                             // 막차: 평일·토 = 취소차 바로 앞(운행 마지막=opLimit)
                             //       일·공휴 = 취소차 위 4칸(opLimit+1-4 = opLimit-3)
-                            const __dowS = new Date(currentYear, currentMonth - 1, d).getDay();
-                            const __holS = (typeof isKoreanPublicHoliday === 'function') && isKoreanPublicHoliday(currentYear, currentMonth, d);
-                            const __isSunHol = (__dowS === 0 || __holS);
-                            const __makchaSeq = __isSunHol ? (__opLimit - 3) : __opLimit;
+                            const __makchaSeq = (typeof getMakchaSeqForDate === 'function')
+                                ? getMakchaSeqForDate(currentYear, currentMonth, d, __opLimit)
+                                : (((new Date(currentYear, currentMonth - 1, d).getDay() === 0) || ((typeof isKoreanPublicHoliday === 'function') && isKoreanPublicHoliday(currentYear, currentMonth, d))) ? (__opLimit - 3) : __opLimit);
                             const __isMakcha = Number(__rowSeq) === Number(__makchaSeq) && __makchaSeq >= 1;
                             let __sParts = [];
                             if (__isShiftAft) {
@@ -18938,7 +19419,10 @@ function getMonthlyOffAllDriverNames(){
                                 window.__weeklyComputedWorkByDay[d][__caSync] = __overLimit ? '-' : (__isShiftAft ? 'S[오후]' : '[오후]');
                             }
                             const __sCellCls = (__isMakcha || __isShiftAft) ? (__isMakcha ? 'weekly-makcha-cell' : 'weekly-shift-s-cell') : shiftBg;
-                            tbodyHtml += `<td class="weekly-s-cell border-r border-slate-300 ${__sCellCls}" data-shift-work="${__isShiftAft ? '1' : '0'}" data-makcha="${__isMakcha ? '1' : '0'}" title="${__sTitle}">${__sHtml}</td>`;
+                            const __sClickAttr = (__overLimit || __isMakcha) ? '' : ` onclick="toggleWeeklyShiftCell(${d}, ${__rowSeq})"`;
+                            const __sCursorCls = __overLimit ? 'cursor-default' : (__isMakcha ? 'cursor-grab select-none' : 'cursor-pointer select-none');
+                            const __sClickTitle = __overLimit ? __sTitle : (__isMakcha ? '드래그하여 막차 위치 이동' : ((__sTitle ? __sTitle + ' · ' : '') + '클릭하여 S 표시/숨김'));
+                            tbodyHtml += `<td class="weekly-s-cell border-r border-slate-300 ${__sCellCls} ${__sCursorCls}" data-day="${d}" data-seq="${__rowSeq}" data-over-limit="${__overLimit ? '1' : '0'}" data-shift-work="${__isShiftAft ? '1' : '0'}" data-makcha="${__isMakcha ? '1' : '0'}" title="${__sClickTitle}"${__sClickAttr}>${__sHtml}</td>`;
                         } else {
                             tbodyHtml += `<td style="min-width: ${Math.max(44, dayColWidth - 8)}px;" class="px-0.5 text-center ${shiftBg} border-r border-slate-200 align-middle">-</td>
                                           <td style="min-width: ${dayColWidth}px;" class="px-0.5 text-center ${shiftBg} border-r border-slate-200 align-middle">-</td>
@@ -19446,9 +19930,13 @@ function getMonthlyOffAllDriverNames(){
 
                         let mShow = String(bMatch.morningAssigned || '').replace('(S)', '').trim();
                         let aShow = String(bMatch.afternoonAssigned || '').replace('(S)', '').trim();
+                        const ovKeyAll = `${dk}_${unit.line}_${unit.busNo}`;
+                        const ovCellAll = (typeof manualOverrides === 'object' && manualOverrides && manualOverrides[ovKeyAll]) ? manualOverrides[ovKeyAll] : null;
+                        const isManAllM = !!(ovCellAll && (ovCellAll.__manualEdit || ovCellAll.__screenLock) && ovCellAll.morning != null && String(ovCellAll.morning).replace('(S)', '').trim() === mShow);
+                        const isManAllA = !!(ovCellAll && (ovCellAll.__manualEdit || ovCellAll.__screenLock) && ovCellAll.afternoon != null && String(ovCellAll.afternoon).replace('(S)', '').trim() === aShow);
                         if (!overLimit) {
-                            if (mShow && offSetDay.has(mShow)) mShow = '운행종료';
-                            if (aShow && offSetDay.has(aShow)) aShow = '운행종료';
+                            if (mShow && !isManAllM && offSetDay.has(mShow)) mShow = '운행종료';
+                            if (aShow && !isManAllA && offSetDay.has(aShow)) aShow = '운행종료';
                         }
 
                         if (mShow && mShow !== '-' && mShow !== '미정' && !mShow.includes('운행종료')) {
@@ -19592,7 +20080,22 @@ function getMonthlyOffAllDriverNames(){
                         const isPattern = patSet.has(drv);
                         const isOff = offSet.has(drv) || !!explicitShort;
 
-                        if (explicitShort && (explicitShort !== '휴무' || !isPattern)) {
+                        const __wkDayMapPat = (window.__weeklyComputedKey === ymKey && window.__weeklyComputedWorkByDay && window.__weeklyComputedWorkByDay[d]) ? window.__weeklyComputedWorkByDay[d] : driverWorkMap[d];
+                        const __workedOnPat = (__wkDayMapPat && __wkDayMapPat[drv]) ? __wkDayMapPat[drv] : '';
+                        const __isPatAltWorked = isPattern && (__workedOnPat === '오전' || __workedOnPat === '[오후]' || __workedOnPat === 'S[오후]' || __workedOnPat === 'S');
+                        if (__isPatAltWorked) {
+                            cellText = '대체';
+                            cellBg = '#fee2e2';
+                            cellColor = '#dc2626';
+                            cellFw = '800';
+                            pCounts.altWork++;
+                            if (__workedOnPat === 'S[오후]' || __workedOnPat === 'S') {
+                                pCounts.sShift++;
+                            } else {
+                                pCounts.work++;
+                            }
+                            needShiftLabel = false;
+                        } else if (explicitShort && (explicitShort !== '휴무' || !isPattern)) {
                             cellText = explicitShort;
                             const st = getOffCellStyle(explicitShort);
                             cellBg = st.bg; cellColor = st.color; cellFw = st.fw;
@@ -22569,10 +23072,9 @@ function getWeeklyScheduleCards() {
                     ? ('<span style="border-bottom:2.5px solid #1e3a8a;padding:0 1px;line-height:1.2;">' + aHtml + '</span>')
                     : aHtml;
                 // 막차: 평일·토=취소차 앞(opLimit), 일·공휴=취소차 위 4칸(opLimit-3)
-                const __dowD = new Date(currentYear, currentMonth - 1, d).getDay();
-                const __holD = (typeof isKoreanPublicHoliday === 'function') && isKoreanPublicHoliday(currentYear, currentMonth, d);
-                const __isSunHolD = (__dowD === 0 || __holD);
-                const __makchaSeqD = __isSunHolD ? (opLimit - 3) : opLimit;
+                const __makchaSeqD = (typeof getMakchaSeqForDate === 'function')
+                    ? getMakchaSeqForDate(currentYear, currentMonth, d, opLimit)
+                    : (((new Date(currentYear, currentMonth - 1, d).getDay() === 0) || ((typeof isKoreanPublicHoliday === 'function') && isKoreanPublicHoliday(currentYear, currentMonth, d))) ? (opLimit - 3) : opLimit);
                 const __isMakchaD = Number(seq) === Number(__makchaSeqD) && __makchaSeqD >= 1;
                 let sParts = [];
                 if (isShiftAft) sParts.push('<span style="font-weight:900;color:#f8fafc;" title="시프트 근무">S</span>');
