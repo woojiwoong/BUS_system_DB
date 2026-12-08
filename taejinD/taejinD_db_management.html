@@ -6307,7 +6307,7 @@ main{padding-top:18px !important;}
                     <span class="inline-block w-1.5 h-4 rounded bg-orange-500"></span>
                     배차시간설정
                 </div>
-                <p class="text-[11px] font-semibold text-slate-500 mb-3 leading-relaxed">오전 1~3회 (04:45[6분] / 07:16 / 10:19[7분]) · 오후 4~6회 (13:07 / 16:02 / 19:14 · 7분 간격) · 순번 1~29</p>
+                <p class="text-[11px] font-semibold text-slate-500 mb-3 leading-relaxed">오전 1~3회 (04:45 / 07:16 / 10:19) · 오후 4~6회 (13:07 / 16:02 / 19:14) · 기본 7분 간격 (3~10분 선택 가능) · 순번 1~29</p>
                 <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2.5">
                     <div class="flex flex-wrap gap-1.5" id="envDispatchTimeDayTabs">
                         <button type="button" data-day="weekday" onclick="switchEnvDispatchTimeDay('weekday')" class="env-time-day-tab px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition">평일</button>
@@ -6315,7 +6315,19 @@ main{padding-top:18px !important;}
                         <button type="button" data-day="sundayHoliday" onclick="switchEnvDispatchTimeDay('sundayHoliday')" class="env-time-day-tab px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition">일/공휴일</button>
                         <button type="button" data-day="vacation" onclick="switchEnvDispatchTimeDay('vacation')" class="env-time-day-tab px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition">방학</button>
                     </div>
-                    <button type="button" onclick="applyDefaultTimesToCurrentDraft()" class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 transition">기본시간(7분간격) 적용</button>
+                    <div class="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 p-0.5">
+                        <select id="envDispatchIntervalSelect" aria-label="배차 간격(분)" class="bg-white border border-amber-200 rounded-md px-2 py-1 text-xs font-extrabold text-amber-900 outline-none cursor-pointer">
+                            <option value="3">3분 간격</option>
+                            <option value="4">4분 간격</option>
+                            <option value="5">5분 간격</option>
+                            <option value="6">6분 간격</option>
+                            <option value="7" selected>7분 간격</option>
+                            <option value="8">8분 간격</option>
+                            <option value="9">9분 간격</option>
+                            <option value="10">10분 간격</option>
+                        </select>
+                        <button type="button" onclick="applyDefaultTimesToCurrentDraft()" class="px-2.5 py-1 rounded-md bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold transition cursor-pointer">기본시간 적용</button>
+                    </div>
                 </div>
                 <div id="envDispatchTimeStatusBox" class="mb-2.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] space-y-1.5"></div>
                 <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
@@ -14683,16 +14695,16 @@ function getMonthlyOffAllDriverNames(){
         let __envDispatchTimeDay = 'weekday';
         let __envDispatchTimeDraft = null;
 
-        function defaultDispatchTimeMinutes(seq, shift) {
-            // 오전 1회=04:45(+6분) / 오전 2회=07:16, 3회=10:19(+7분) / 오후 4회=13:07, 5회=16:02, 6회=19:14(+7분)
+        function defaultDispatchTimeMinutes(seq, shift, intervalMin) {
+            // 오전 1회=04:45, 2회=07:16, 3회=10:19 / 오후 4회=13:07, 5회=16:02, 6회=19:14 (기본 7분 간격)
             const s = Math.max(1, Math.min(DISPATCH_TIME_SEQ_MAX, Number(seq) || 1));
+            const step = Math.max(3, Math.min(10, Number(intervalMin) || 7));
             let base = 4 * 60 + 45;
-            let step = 6;
-            if (shift === 'morning2') { base = 7 * 60 + 16; step = 7; }
-            else if (shift === 'morning3') { base = 10 * 60 + 19; step = 7; }
-            else if (shift === 'afternoon') { base = 13 * 60 + 7; step = 7; }
-            else if (shift === 'afternoon2') { base = 16 * 60 + 2; step = 7; }
-            else if (shift === 'afternoon3') { base = 19 * 60 + 14; step = 7; }
+            if (shift === 'morning2') base = 7 * 60 + 16;
+            else if (shift === 'morning3') base = 10 * 60 + 19;
+            else if (shift === 'afternoon') base = 13 * 60 + 7;
+            else if (shift === 'afternoon2') base = 16 * 60 + 2;
+            else if (shift === 'afternoon3') base = 19 * 60 + 14;
             return base + (s - 1) * step;
         }
 
@@ -14713,10 +14725,11 @@ function getMonthlyOffAllDriverNames(){
             return h * 60 + min;
         }
 
-        function buildDefaultDispatchTimes(shift) {
+        function buildDefaultDispatchTimes(shift, intervalMin) {
+            const step = Math.max(3, Math.min(10, Number(intervalMin) || 7));
             const arr = [];
             for (let i = 1; i <= DISPATCH_TIME_SEQ_MAX; i++) {
-                arr.push(formatMinutesToHHMM(defaultDispatchTimeMinutes(i, shift)));
+                arr.push(formatMinutesToHHMM(defaultDispatchTimeMinutes(i, shift, step)));
             }
             return arr;
         }
@@ -14752,8 +14765,9 @@ function getMonthlyOffAllDriverNames(){
                     }
                     day[shift] = arr;
                 });
-                // 구 기본값(07:15/09:45/13:24/15:54/18:24, 6분간격)만 들어있는 경우 새 시작값+7분간격으로 자동 갱신
+                // 구 기본값(04:45/07:15/09:45/13:24/15:54/18:24, 6분간격)만 들어있는 경우 새 시작값+7분간격으로 자동 갱신
                 const legacyStarts = {
+                    morning: '04:45',
                     morning2: '07:15',
                     morning3: '09:45',
                     afternoon: '13:24',
@@ -14778,10 +14792,12 @@ function getMonthlyOffAllDriverNames(){
             const day = __envDispatchTimeDay;
             const activeLimit = getEnvModalVehicleCountForDay(day);
             const cntKey = String(activeLimit);
+            const selEl = document.getElementById('envDispatchIntervalSelect');
+            const intervalMin = Math.max(3, Math.min(10, parseInt(selEl ? selEl.value : '7', 10) || 7));
             if (!draft.byCount[day]) draft.byCount[day] = {};
             const cur = cloneDayTimes(getDraftDayTimesForCount(day, activeLimit));
-            ['morning2', 'morning3', 'afternoon', 'afternoon2', 'afternoon3'].forEach(sh => {
-                cur[sh] = buildDefaultDispatchTimes(sh);
+            DISPATCH_TIME_SHIFTS.forEach(sh => {
+                cur[sh] = buildDefaultDispatchTimes(sh, intervalMin);
             });
             draft.byCount[day][cntKey] = cur;
             draft.dirtyKeys[day + '|' + cntKey] = true;
@@ -23480,7 +23496,7 @@ function getWeeklyScheduleCards() {
             const defaultAm = (seq, trip) => {
                 const t = Number(trip) || 1;
                 const base = t === 2 ? (7 * 60 + 16) : (t === 3 ? (10 * 60 + 19) : (4 * 60 + 45));
-                const step = (t === 1) ? 6 : 7;
+                const step = 7;
                 const mins = base + (seq - 1) * step;
                 return String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0');
             };
