@@ -20239,12 +20239,8 @@ function getMonthlyOffAllDriverNames(){
                             }
                             if (workedLabel === 'S[오후]' || workedLabel === 'S') {
                                 pCounts.sShift++;
-                                if (needShiftLabel) {
-                                    cellText = workedLabel;
-                                    needShiftLabel = false;
-                                } else {
-                                    cellText = 'S';
-                                }
+                                cellText = 'S';
+                                needShiftLabel = false;
                             } else if (workedLabel === '오전' || workedLabel === '[오후]') {
                                 pCounts.work++;
                                 if (row.isSpare) pCounts.altWork++;
