@@ -2093,25 +2093,38 @@ main{padding-top:18px !important;}
   box-shadow: 0 2px 6px rgba(234,88,12,.25);
 }
 .env-time-spin {
-  display:inline-flex; align-items:center; border:1.5px solid #fdba74; border-radius:10px; overflow:hidden; background:#fff;
+  display:inline-flex; align-items:center; border:1.5px solid #fdba74; border-radius:8px; overflow:hidden; background:#fff;
 }
 .env-time-spin button {
-  width:32px; height:34px; border:0; background:#fff7ed; color:#c2410c; font-weight:900; font-size:16px; line-height:1; cursor:pointer;
+  width:22px; height:26px; border:0; background:#fff7ed; color:#c2410c; font-weight:900; font-size:13px; line-height:1; cursor:pointer; flex-shrink:0;
 }
 .env-time-spin button:hover { background:#ffedd5; }
 .env-time-spin button:active { background:#fed7aa; }
 .env-time-spin .env-time-display {
-  min-width:58px; text-align:center; font-weight:900; font-size:14px; color:#0f172a; font-variant-numeric:tabular-nums;
-  padding:0 4px; border-left:1px solid #fed7aa; border-right:1px solid #fed7aa;
+  min-width:40px; flex:1; text-align:center; font-weight:900; font-size:12px; color:#0f172a; font-variant-numeric:tabular-nums;
+  padding:0 2px; border-left:1px solid #fed7aa; border-right:1px solid #fed7aa;
 }
+.env-time-group-row {
+  display:grid; grid-template-columns:1fr 10px 1fr; align-items:center;
+  background:#f8fafc; border-bottom:1px solid #e2e8f0; padding:5px 6px;
+}
+.env-time-group-title {
+  text-align:center; font-size:12px; font-weight:900; letter-spacing:0.04em;
+}
+.env-time-group-title.am { color:#b45309; }
+.env-time-group-title.pm { color:#3730a3; }
 .env-time-header-row {
-  display:grid; grid-template-columns:40px 1fr 1fr; gap:8px; align-items:center;
+  display:grid; grid-template-columns:34px 1fr 1fr 1fr 10px 34px 1fr 1fr 1fr; gap:4px; align-items:center;
+  padding:4px 6px; background:#f1f5f9; border-bottom:1px solid #e2e8f0;
 }
 .env-time-header-row .env-time-seq-label { text-align:center; }
 .env-time-header-row .env-time-col-label { text-align:center; }
 .env-time-row {
-  display:grid; grid-template-columns:40px 1fr 1fr; gap:8px; align-items:center;
-  padding:6px 10px; min-height:42px;
+  display:grid; grid-template-columns:34px 1fr 1fr 1fr 10px 34px 1fr 1fr 1fr; gap:4px; align-items:center;
+  padding:5px 6px;
+}
+.env-time-vsep {
+  width:1px; height:100%; min-height:20px; background:#cbd5e1; margin:0 auto;
 }
 .env-time-row:nth-child(even) { background:#f8fafc; }
 .env-time-seq {
@@ -5084,6 +5097,11 @@ main{padding-top:18px !important;}
       const ids = [];
       snap.forEach(function (d) { ids.push(d.id); });
       if (!ids.length) {
+        try {
+          localStorage.removeItem('taejin_dispatch_env_times');
+          window.__dispatchEnvTimes = null;
+          if (typeof window.getDispatchEnvTimes === 'function') window.getDispatchEnvTimes();
+        } catch (e) {}
         return { ok: true, deleted: 0, empty: true };
       }
       let deleted = 0;
@@ -5107,7 +5125,16 @@ main{padding-top:18px !important;}
           window.__taejinDocCache = {};
         }
       } catch (e) {}
+      try {
+        localStorage.removeItem('taejin_dispatch_env_times');
+        window.__dispatchEnvTimes = null;
+        if (typeof window.getDispatchEnvTimes === 'function') window.getDispatchEnvTimes();
+      } catch (e) {}
       try { if (typeof window.clearMonthlySimCache === 'function') window.clearMonthlySimCache(); } catch (e) {}
+      try {
+        if (typeof window.renderAllViews === 'function') window.renderAllViews();
+        else if (typeof window.renderDailyView === 'function') window.renderDailyView();
+      } catch (e) {}
       return { ok: failed.length === 0, deleted: deleted, failed: failed, total: ids.length };
     } catch (error) {
       console.error('전체 삭제 오류:', error);
@@ -5645,6 +5672,7 @@ main{padding-top:18px !important;}
 
         if (value === correctCode) {
           localStorage.setItem(TOKEN_KEY, "granted");
+          try { if (typeof window.loadDispatchEnvSettingsFromDB === 'function') window.loadDispatchEnvSettingsFromDB(); } catch (e) {}
           hideGate();
           // 비밀코드 인증 성공 후 데이타 불러오기 모달 표시
           if (typeof window.showStartupModal === "function") {
@@ -5684,11 +5712,113 @@ main{padding-top:18px !important;}
     }
   };
 
+  // ===== 배차기본환경설정(배차시간·운행차량대수) 서버 별도 저장/불러오기 =====
+  const ENV_SETTINGS_DOC_ID = '__DISPATCH_ENV_SETTINGS__';
+
+  window.saveDispatchEnvSettingsToDB = async function (timesObj, countsObj) {
+    try {
+      const ref = doc(db, 'taejinDSchedules', ENV_SETTINGS_DOC_ID);
+      const updatedAtMs = Date.now();
+      const payload = {
+        type: 'dispatch_env_settings',
+        updatedAtMs: updatedAtMs,
+        updatedAt: serverTimestamp()
+      };
+      if (timesObj && typeof timesObj === 'object') {
+        payload.dispatchTimes = JSON.parse(JSON.stringify(timesObj));
+        payload.dispatchTimes.updatedAtMs = updatedAtMs;
+      }
+      if (countsObj && typeof countsObj === 'object') {
+        payload.vehicleCounts = JSON.parse(JSON.stringify(countsObj));
+        payload.vehicleCounts.updatedAtMs = updatedAtMs;
+      }
+      await withTimeout(setDoc(ref, payload, { merge: true }), 8000);
+      window.__envSettingsServerSyncedAt = updatedAtMs;
+      return { ok: true, updatedAtMs: updatedAtMs };
+    } catch (e) {
+      console.warn('[환경설정] 서버 저장 실패:', e && e.message);
+      return { ok: false, error: e && e.message };
+    }
+  };
+
+  window.loadDispatchEnvSettingsFromDB = async function (options) {
+    const force = !!(options && options.force);
+    try {
+      const ref = doc(db, 'taejinDSchedules', ENV_SETTINGS_DOC_ID);
+      const snap = await withTimeout(getDoc(ref), 6000);
+      if (!snap || !snap.exists()) return { ok: true, empty: true };
+      const data = snap.data() || {};
+      const serverTs = Number(data.updatedAtMs) || 0;
+      let changed = false;
+
+      if (data.dispatchTimes && typeof data.dispatchTimes === 'object') {
+        let localTs = 0;
+        try {
+          const lRaw = localStorage.getItem('taejin_dispatch_env_times');
+          if (lRaw) {
+            const lObj = JSON.parse(lRaw);
+            localTs = Number(lObj && lObj.updatedAtMs) || 0;
+          }
+        } catch (e) {}
+        if (force || !localStorage.getItem('taejin_dispatch_env_times') || serverTs >= localTs) {
+          const toStore = JSON.parse(JSON.stringify(data.dispatchTimes));
+          if (serverTs && !toStore.updatedAtMs) toStore.updatedAtMs = serverTs;
+          localStorage.setItem('taejin_dispatch_env_times', JSON.stringify(toStore));
+          if (typeof window.getDispatchEnvTimes === 'function') window.getDispatchEnvTimes();
+          else window.__dispatchEnvTimes = toStore;
+          changed = true;
+        }
+      }
+
+      if (data.vehicleCounts && typeof data.vehicleCounts === 'object') {
+        let localCTs = 0;
+        try {
+          const cRaw = localStorage.getItem('taejin_dispatch_env_vehicle_counts');
+          if (cRaw) {
+            const cObj = JSON.parse(cRaw);
+            localCTs = Number(cObj && cObj.updatedAtMs) || 0;
+          }
+        } catch (e) {}
+        if (force || !localStorage.getItem('taejin_dispatch_env_vehicle_counts') || serverTs >= localCTs) {
+          const cStore = JSON.parse(JSON.stringify(data.vehicleCounts));
+          if (serverTs && !cStore.updatedAtMs) cStore.updatedAtMs = serverTs;
+          localStorage.setItem('taejin_dispatch_env_vehicle_counts', JSON.stringify(cStore));
+          if (typeof window.getDispatchEnvVehicleCounts === 'function') window.getDispatchEnvVehicleCounts();
+          else window.__dispatchEnvVehicleCounts = cStore;
+          changed = true;
+        }
+      }
+
+      window.__envSettingsServerSyncedAt = serverTs || Date.now();
+      if (changed && !(options && options.skipRender)) {
+        try {
+          if (typeof window.renderAllViews === 'function') window.renderAllViews();
+          else {
+            if (typeof window.renderAllWeeklyView === 'function') window.renderAllWeeklyView();
+            if (typeof window.renderDailyView === 'function') window.renderDailyView();
+          }
+        } catch (re) {}
+      }
+      return { ok: true, changed: changed, updatedAtMs: serverTs };
+    } catch (e) {
+      console.warn('[환경설정] 서버 불러오기 실패:', e && e.message);
+      return { ok: false, error: e && e.message };
+    }
+  };
+
   // 초기 실행
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initAccessControl);
+    document.addEventListener("DOMContentLoaded", function () {
+      initAccessControl();
+      if (localStorage.getItem(TOKEN_KEY) === "granted") {
+        window.loadDispatchEnvSettingsFromDB();
+      }
+    });
   } else {
     initAccessControl();
+    if (localStorage.getItem(TOKEN_KEY) === "granted") {
+      window.loadDispatchEnvSettingsFromDB();
+    }
   }
 
 
@@ -6002,7 +6132,7 @@ main{padding-top:18px !important;}
 
 <!-- 배차기본환경설정 모달 -->
 <div id="dispatchEnvSettingsModal" class="fixed inset-0 bg-slate-900/60 z-[10050] flex items-center justify-center hidden p-3 sm:p-4 backdrop-blur-xs no-print">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
         <div class="px-5 py-4 bg-gradient-to-r from-brand-800 to-brand-600 text-white flex items-center justify-between">
             <div class="flex items-center gap-2">
                 <i data-lucide="settings" class="w-5 h-5 text-amber-300"></i>
@@ -6096,7 +6226,7 @@ main{padding-top:18px !important;}
                     <span class="inline-block w-1.5 h-4 rounded bg-orange-500"></span>
                     배차시간설정
                 </div>
-                <p class="text-[11px] font-semibold text-slate-500 mb-3 leading-relaxed">오전 기본: 04:45 시작 · 6분 간격 / 오후 기본: 13:24 시작 · 6분 간격 · 순번 1~29 (수정 가능)</p>
+                <p class="text-[11px] font-semibold text-slate-500 mb-3 leading-relaxed">오전 1~3회 (04:45 / 07:15 / 09:45 시작) · 오후 1~3회 (13:24 / 15:54 / 18:24 시작) · 6분 간격 · 순번 1~29 (수정 가능)</p>
                 <div class="flex flex-wrap gap-1.5 mb-2.5" id="envDispatchTimeDayTabs">
                     <button type="button" data-day="weekday" onclick="switchEnvDispatchTimeDay('weekday')" class="env-time-day-tab px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition">평일</button>
                     <button type="button" data-day="saturday" onclick="switchEnvDispatchTimeDay('saturday')" class="env-time-day-tab px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition">토요일</button>
@@ -6104,12 +6234,27 @@ main{padding-top:18px !important;}
                     <button type="button" data-day="vacation" onclick="switchEnvDispatchTimeDay('vacation')" class="env-time-day-tab px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition">방학</button>
                 </div>
                 <div id="envDispatchTimeStatusBox" class="mb-2.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] space-y-1.5"></div>
-                <div class="env-time-header-row text-[11px] font-bold text-slate-500 px-1 mb-1">
-                    <span class="env-time-seq-label">순번</span>
-                    <span class="env-time-col-label text-amber-700">오전 (− / + 1분)</span>
-                    <span class="env-time-col-label text-indigo-700">오후 (− / + 1분)</span>
+                <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                    <div class="min-w-[780px]">
+                        <div class="env-time-group-row">
+                            <div class="env-time-group-title am">오전</div>
+                            <span class="env-time-vsep"></span>
+                            <div class="env-time-group-title pm">오후</div>
+                        </div>
+                        <div class="env-time-header-row text-[11px] font-bold text-slate-600">
+                            <span class="env-time-seq-label">순번</span>
+                            <span class="env-time-col-label text-amber-700">1회</span>
+                            <span class="env-time-col-label text-amber-700">2회</span>
+                            <span class="env-time-col-label text-amber-700">3회</span>
+                            <span class="env-time-vsep"></span>
+                            <span class="env-time-seq-label">순번</span>
+                            <span class="env-time-col-label text-indigo-700">1회</span>
+                            <span class="env-time-col-label text-indigo-700">2회</span>
+                            <span class="env-time-col-label text-indigo-700">3회</span>
+                        </div>
+                        <div id="envDispatchTimeList" class="max-h-72 overflow-y-auto divide-y divide-slate-100"></div>
+                    </div>
                 </div>
-                <div id="envDispatchTimeList" class="max-h-56 overflow-y-auto rounded-lg border border-slate-200 bg-white divide-y divide-slate-100"></div>
             </div>
             <div class="flex gap-2 pt-1 sticky bottom-0 bg-white pb-1">
                 <button type="button" onclick="closeDispatchEnvSettingsModal()" class="flex-1 py-3 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-bold transition">취소</button>
@@ -14442,18 +14587,23 @@ function getMonthlyOffAllDriverNames(){
 
 
 
-        // ===== 배차시간설정 (오전 04:45 / 오후 13:24 시작, 6분 간격, 순번 1~29) =====
+        // ===== 배차시간설정 (오전 1~3회 / 오후 1~3회, 6분 간격, 순번 1~29) =====
         const DISPATCH_TIME_STORAGE_KEY = 'taejin_dispatch_env_times';
         const DISPATCH_TIME_SEQ_MAX = 29;
         const DISPATCH_TIME_DAY_KEYS = ['weekday', 'saturday', 'sundayHoliday', 'vacation'];
-        const DISPATCH_TIME_SHIFTS = ['morning', 'afternoon'];
+        const DISPATCH_TIME_SHIFTS = ['morning', 'morning2', 'morning3', 'afternoon', 'afternoon2', 'afternoon3'];
         let __envDispatchTimeDay = 'weekday';
         let __envDispatchTimeDraft = null;
 
         function defaultDispatchTimeMinutes(seq, shift) {
-            // 오전 순번 1 = 04:45, 오후 순번 1 = 13:24, 이후 +6분
+            // 오전 1회=04:45, 2회=07:15, 3회=09:45 / 오후 1회=13:24, 2회=15:54, 3회=18:24, 이후 +6분
             const s = Math.max(1, Math.min(DISPATCH_TIME_SEQ_MAX, Number(seq) || 1));
-            const base = (shift === 'afternoon') ? (13 * 60 + 24) : (4 * 60 + 45);
+            let base = 4 * 60 + 45;
+            if (shift === 'morning2') base = 7 * 60 + 15;
+            else if (shift === 'morning3') base = 9 * 60 + 45;
+            else if (shift === 'afternoon') base = 13 * 60 + 24;
+            else if (shift === 'afternoon2') base = 15 * 60 + 54;
+            else if (shift === 'afternoon3') base = 18 * 60 + 24;
             return base + (s - 1) * 6;
         }
 
@@ -14483,16 +14633,17 @@ function getMonthlyOffAllDriverNames(){
         }
 
         function buildDefaultDayTimes() {
-            return {
-                morning: buildDefaultDispatchTimes('morning'),
-                afternoon: buildDefaultDispatchTimes('afternoon')
-            };
+            const out = {};
+            DISPATCH_TIME_SHIFTS.forEach(shift => {
+                out[shift] = buildDefaultDispatchTimes(shift);
+            });
+            return out;
         }
 
         function normalizeDayTimes(src) {
             const day = buildDefaultDayTimes();
             if (!src) return day;
-            // 구버전: 일자별 단순 배열 → 오전으로 이전, 오후는 기본값
+            // 구버전: 일자별 단순 배열 → 오전 1회로 이전, 나머지는 기본값
             if (Array.isArray(src)) {
                 const arr = [];
                 for (let i = 0; i < DISPATCH_TIME_SEQ_MAX; i++) {
@@ -14580,10 +14731,11 @@ function getMonthlyOffAllDriverNames(){
 
         function cloneDayTimes(src) {
             const n = normalizeDayTimes(src);
-            return {
-                morning: n.morning.slice(),
-                afternoon: n.afternoon.slice()
-            };
+            const out = {};
+            DISPATCH_TIME_SHIFTS.forEach(shift => {
+                out[shift] = (n[shift] || []).slice();
+            });
+            return out;
         }
 
         function createDispatchTimeDraftFromSaved() {
@@ -14678,7 +14830,7 @@ function getMonthlyOffAllDriverNames(){
             const activeLimit = getEnvModalVehicleCountForDay(day);
             if (Number(seq) > activeLimit) return;
             const cntKey = String(activeLimit);
-            const sh = (shift === 'afternoon') ? 'afternoon' : 'morning';
+            const sh = DISPATCH_TIME_SHIFTS.includes(shift) ? shift : 'morning';
             const idx = Number(seq) - 1;
             if (idx < 0 || idx >= DISPATCH_TIME_SEQ_MAX) return;
             if (!draft.byCount[day]) draft.byCount[day] = {};
@@ -14692,14 +14844,14 @@ function getMonthlyOffAllDriverNames(){
             let mins = parseHHMMToMinutes(targetObj[sh][idx]);
             if (mins == null) mins = defaultDispatchTimeMinutes(seq, sh);
             mins = mins + Number(deltaMin || 0);
-            if (sh === 'afternoon') {
-                // 오후: 12:00 ~ 23:59
-                if (mins < 12 * 60) mins = 12 * 60;
+            if (sh.startsWith('afternoon')) {
+                // 오후 1~3회: 11:00 ~ 23:59
+                if (mins < 11 * 60) mins = 11 * 60;
                 if (mins > 23 * 60 + 59) mins = 23 * 60 + 59;
             } else {
-                // 오전: 03:00 ~ 12:00
+                // 오전 1~3회: 03:00 ~ 16:00
                 if (mins < 3 * 60) mins = 3 * 60;
-                if (mins > 12 * 60) mins = 12 * 60;
+                if (mins > 16 * 60) mins = 16 * 60;
             }
             targetObj[sh][idx] = formatMinutesToHHMM(mins);
             draft.dirtyKeys[day + '|' + cntKey] = true;
@@ -14762,27 +14914,37 @@ function getMonthlyOffAllDriverNames(){
             const day = __envDispatchTimeDay;
             const activeLimit = getEnvModalVehicleCountForDay(day);
             const dayTimes = getDraftDayTimesForCount(day, activeLimit);
-            const am = dayTimes.morning || buildDefaultDispatchTimes('morning');
-            const pm = dayTimes.afternoon || buildDefaultDispatchTimes('afternoon');
+            const getArr = (key) => (dayTimes[key] && Array.isArray(dayTimes[key])) ? dayTimes[key] : buildDefaultDispatchTimes(key);
+            const am1 = getArr('morning'), am2 = getArr('morning2'), am3 = getArr('morning3');
+            const pm1 = getArr('afternoon'), pm2 = getArr('afternoon2'), pm3 = getArr('afternoon3');
+            const buildSpin = (seq, shiftKey, cls, label, val, disAttr) =>
+                '<div class="env-time-spin ' + cls + '">' +
+                '<button type="button"' + disAttr + ' onclick="stepEnvDispatchTime(' + seq + ', -1, \'' + shiftKey + '\')" aria-label="' + label + ' 1분 감소">−</button>' +
+                '<span class="env-time-display" id="envTimeDisp_' + shiftKey + '_' + seq + '">' + val + '</span>' +
+                '<button type="button"' + disAttr + ' onclick="stepEnvDispatchTime(' + seq + ', 1, \'' + shiftKey + '\')" aria-label="' + label + ' 1분 증가">+</button>' +
+                '</div>';
             let html = '';
             for (let seq = 1; seq <= DISPATCH_TIME_SEQ_MAX; seq++) {
                 const isDisabled = seq > activeLimit;
                 const rowCls = 'env-time-row' + (isDisabled ? ' is-disabled' : '');
                 const disAttr = isDisabled ? ' disabled' : '';
-                const tAm = am[seq - 1] || formatMinutesToHHMM(defaultDispatchTimeMinutes(seq, 'morning'));
-                const tPm = pm[seq - 1] || formatMinutesToHHMM(defaultDispatchTimeMinutes(seq, 'afternoon'));
+                const vAm1 = am1[seq - 1] || formatMinutesToHHMM(defaultDispatchTimeMinutes(seq, 'morning'));
+                const vAm2 = am2[seq - 1] || formatMinutesToHHMM(defaultDispatchTimeMinutes(seq, 'morning2'));
+                const vAm3 = am3[seq - 1] || formatMinutesToHHMM(defaultDispatchTimeMinutes(seq, 'morning3'));
+                const vPm1 = pm1[seq - 1] || formatMinutesToHHMM(defaultDispatchTimeMinutes(seq, 'afternoon'));
+                const vPm2 = pm2[seq - 1] || formatMinutesToHHMM(defaultDispatchTimeMinutes(seq, 'afternoon2'));
+                const vPm3 = pm3[seq - 1] || formatMinutesToHHMM(defaultDispatchTimeMinutes(seq, 'afternoon3'));
                 html += '<div class="' + rowCls + '" data-seq="' + seq + '"' + (isDisabled ? ' aria-disabled="true"' : '') + '>' +
                     '<span class="env-time-seq">' + seq + '</span>' +
-                    '<div class="env-time-spin env-time-am">' +
-                    '<button type="button"' + disAttr + ' onclick="stepEnvDispatchTime(' + seq + ', -1, \'morning\')" aria-label="오전 1분 감소">−</button>' +
-                    '<span class="env-time-display" id="envTimeDisp_morning_' + seq + '">' + tAm + '</span>' +
-                    '<button type="button"' + disAttr + ' onclick="stepEnvDispatchTime(' + seq + ', 1, \'morning\')" aria-label="오전 1분 증가">+</button>' +
-                    '</div>' +
-                    '<div class="env-time-spin env-time-pm">' +
-                    '<button type="button"' + disAttr + ' onclick="stepEnvDispatchTime(' + seq + ', -1, \'afternoon\')" aria-label="오후 1분 감소">−</button>' +
-                    '<span class="env-time-display" id="envTimeDisp_afternoon_' + seq + '">' + tPm + '</span>' +
-                    '<button type="button"' + disAttr + ' onclick="stepEnvDispatchTime(' + seq + ', 1, \'afternoon\')" aria-label="오후 1분 증가">+</button>' +
-                    '</div></div>';
+                    buildSpin(seq, 'morning', 'env-time-am', '오전 1회', vAm1, disAttr) +
+                    buildSpin(seq, 'morning2', 'env-time-am', '오전 2회', vAm2, disAttr) +
+                    buildSpin(seq, 'morning3', 'env-time-am', '오전 3회', vAm3, disAttr) +
+                    '<span class="env-time-vsep"></span>' +
+                    '<span class="env-time-seq">' + seq + '</span>' +
+                    buildSpin(seq, 'afternoon', 'env-time-pm', '오후 1회', vPm1, disAttr) +
+                    buildSpin(seq, 'afternoon2', 'env-time-pm', '오후 2회', vPm2, disAttr) +
+                    buildSpin(seq, 'afternoon3', 'env-time-pm', '오후 3회', vPm3, disAttr) +
+                    '</div>';
             }
             list.innerHTML = html;
             renderEnvDispatchTimeStatusBox();
@@ -15129,6 +15291,26 @@ function getMonthlyOffAllDriverNames(){
             const modal = document.getElementById('dispatchEnvSettingsModal');
             if (modal) modal.classList.remove('hidden');
             if (typeof lucide !== 'undefined') lucide.createIcons();
+            try {
+                if (typeof window.loadDispatchEnvSettingsFromDB === 'function') {
+                    window.loadDispatchEnvSettingsFromDB({ skipRender: true }).then(function (res) {
+                        if (!res || !res.ok || !res.changed) return;
+                        const hasDirty = __envDispatchTimeDraft && __envDispatchTimeDraft.dirtyKeys && Object.keys(__envDispatchTimeDraft.dirtyKeys).length > 0;
+                        if (hasDirty) return;
+                        const freshCounts = getDispatchEnvVehicleCounts();
+                        Object.keys(map).forEach(function (id) {
+                            const keyName = id.replace('envVehicle', '').replace(/^[A-Z]/, c => c.toLowerCase());
+                            const el = document.getElementById(id);
+                            if (el && freshCounts[keyName] != null) {
+                                el.value = freshCounts[keyName];
+                                if (typeof onEnvVehicleSliderInput === 'function') onEnvVehicleSliderInput(el);
+                            }
+                        });
+                        __envDispatchTimeDraft = createDispatchTimeDraftFromSaved();
+                        if (typeof renderEnvDispatchTimeList === 'function') renderEnvDispatchTimeList();
+                    });
+                }
+            } catch (e) {}
         }
 
         function closeDispatchEnvSettingsModal() {
@@ -15165,6 +15347,8 @@ function getMonthlyOffAllDriverNames(){
                 }
                 counts.history = normalizeEnvHistory(hist);
             } catch (e) {}
+            const __saveNowMs = Date.now();
+            counts.updatedAtMs = __saveNowMs;
             try {
                 localStorage.setItem(DISPATCH_ENV_STORAGE_KEY, JSON.stringify(counts));
             } catch (e) {}
@@ -15173,10 +15357,11 @@ function getMonthlyOffAllDriverNames(){
             const draft = ensureEnvDispatchTimeDraft();
             function packDayTimes(src) {
                 const n = normalizeDayTimes(src);
-                return {
-                    morning: (n.morning || []).slice(0, DISPATCH_TIME_SEQ_MAX),
-                    afternoon: (n.afternoon || []).slice(0, DISPATCH_TIME_SEQ_MAX)
-                };
+                const out = {};
+                DISPATCH_TIME_SHIFTS.forEach(shift => {
+                    out[shift] = (n[shift] || []).slice(0, DISPATCH_TIME_SEQ_MAX);
+                });
+                return out;
             }
             const packedByCount = { weekday: {}, saturday: {}, sundayHoliday: {}, vacation: {} };
             DISPATCH_TIME_DAY_KEYS.forEach(dayKey => {
@@ -15195,12 +15380,18 @@ function getMonthlyOffAllDriverNames(){
                 saturday: packDayTimes(packedByCount.saturday[String(counts.saturday)]),
                 sundayHoliday: packDayTimes(packedByCount.sundayHoliday[String(counts.sundayHoliday)]),
                 vacation: packDayTimes(packedByCount.vacation[String(counts.vacation)]),
-                byCount: packedByCount
+                byCount: packedByCount,
+                updatedAtMs: __saveNowMs
             };
             try {
                 localStorage.setItem(DISPATCH_TIME_STORAGE_KEY, JSON.stringify(timesToSave));
             } catch (e) {}
             window.__dispatchEnvTimes = timesToSave;
+            try {
+                if (typeof window.saveDispatchEnvSettingsToDB === 'function') {
+                    window.saveDispatchEnvSettingsToDB(timesToSave, counts);
+                }
+            } catch (e) {}
             closeDispatchEnvSettingsModal();
             if (typeof showModal === 'function') {
                 var __fromMsg = counts.effectiveFrom
@@ -23107,27 +23298,39 @@ function getWeeklyScheduleCards() {
                 ? byCountMap[String(opLimit)]
                 : (src && src[dayKey] ? src[dayKey] : null);
             const morning = (dayTimes && Array.isArray(dayTimes.morning)) ? dayTimes.morning : null;
+            const morning2 = (dayTimes && Array.isArray(dayTimes.morning2)) ? dayTimes.morning2 : null;
+            const morning3 = (dayTimes && Array.isArray(dayTimes.morning3)) ? dayTimes.morning3 : null;
             const afternoon = (dayTimes && Array.isArray(dayTimes.afternoon)) ? dayTimes.afternoon : null;
+            const afternoon2 = (dayTimes && Array.isArray(dayTimes.afternoon2)) ? dayTimes.afternoon2 : null;
+            const afternoon3 = (dayTimes && Array.isArray(dayTimes.afternoon3)) ? dayTimes.afternoon3 : null;
             // 기본값 폴백
-            const defaultAm = (seq) => {
-                const mins = (4 * 60 + 45) + (seq - 1) * 6;
+            const defaultAm = (seq, trip) => {
+                const t = Number(trip) || 1;
+                const base = t === 2 ? (7 * 60 + 15) : (t === 3 ? (9 * 60 + 45) : (4 * 60 + 45));
+                const mins = base + (seq - 1) * 6;
                 return String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0');
             };
-            const defaultPm = (seq) => {
-                const mins = (13 * 60 + 24) + (seq - 1) * 6;
+            const defaultPm = (seq, trip) => {
+                const t = Number(trip) || 1;
+                const base = t === 2 ? (15 * 60 + 54) : (t === 3 ? (18 * 60 + 24) : (13 * 60 + 24));
+                const mins = base + (seq - 1) * 6;
                 return String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0');
             };
             return {
                 dayKey,
-                morningAt: (seq) => {
+                morningAt: (seq, trip) => {
                     const i = Number(seq) - 1;
-                    if (morning && morning[i]) return String(morning[i]);
-                    return defaultAm(Number(seq) || 1);
+                    const t = Number(trip) || 1;
+                    const arr = t === 2 ? morning2 : (t === 3 ? morning3 : morning);
+                    if (arr && arr[i]) return String(arr[i]);
+                    return defaultAm(Number(seq) || 1, t);
                 },
-                afternoonAt: (seq) => {
+                afternoonAt: (seq, trip) => {
                     const i = Number(seq) - 1;
-                    if (afternoon && afternoon[i]) return String(afternoon[i]);
-                    return defaultPm(Number(seq) || 1);
+                    const t = Number(trip) || 1;
+                    const arr = t === 2 ? afternoon2 : (t === 3 ? afternoon3 : afternoon);
+                    if (arr && arr[i]) return String(arr[i]);
+                    return defaultPm(Number(seq) || 1, t);
                 }
             };
         }
