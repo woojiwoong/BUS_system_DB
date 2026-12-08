@@ -2129,6 +2129,30 @@ main{padding-top:18px !important;}
   color:#3730a3; border-left-color:#c7d2fe; border-right-color:#c7d2fe;
 }
 .env-time-spin { width:100%; justify-content:center; }
+.env-time-row.is-disabled {
+  background:#f1f5f9 !important;
+  opacity:0.55;
+}
+.env-time-row.is-disabled .env-time-seq {
+  background:#cbd5e1;
+  color:#64748b;
+}
+.env-time-row.is-disabled .env-time-spin {
+  border-color:#cbd5e1 !important;
+  background:#f8fafc !important;
+  pointer-events:none;
+}
+.env-time-row.is-disabled .env-time-spin button {
+  background:#e2e8f0 !important;
+  color:#94a3b8 !important;
+  cursor:not-allowed !important;
+}
+.env-time-row.is-disabled .env-time-spin .env-time-display {
+  color:#94a3b8 !important;
+  border-left-color:#cbd5e1 !important;
+  border-right-color:#cbd5e1 !important;
+  text-decoration:line-through;
+}
 </style>
 
 <style id="env-spinner-style">
@@ -14545,9 +14569,31 @@ function getMonthlyOffAllDriverNames(){
             renderEnvDispatchTimeList();
         }
 
+        function getEnvModalVehicleCountForDay(day) {
+            const idMap = {
+                weekday: 'envVehicleWeekday',
+                saturday: 'envVehicleSaturday',
+                sundayHoliday: 'envVehicleSundayHoliday',
+                vacation: 'envVehicleVacation'
+            };
+            const el = document.getElementById(idMap[day] || '');
+            if (el && el.value !== '') {
+                return typeof clampEnvVehicleCount === 'function'
+                    ? clampEnvVehicleCount(el.value)
+                    : Math.max(1, Math.min(30, parseInt(el.value, 10) || 29));
+            }
+            if (typeof getDispatchEnvVehicleCounts === 'function') {
+                const counts = getDispatchEnvVehicleCounts();
+                if (counts && counts[day] != null) return counts[day];
+            }
+            return DISPATCH_TIME_SEQ_MAX;
+        }
+
         function stepEnvDispatchTime(seq, deltaMin, shift) {
             const draft = ensureEnvDispatchTimeDraft();
             const day = __envDispatchTimeDay;
+            const activeLimit = getEnvModalVehicleCountForDay(day);
+            if (Number(seq) > activeLimit) return;
             const sh = (shift === 'afternoon') ? 'afternoon' : 'morning';
             const idx = Number(seq) - 1;
             if (idx < 0 || idx >= DISPATCH_TIME_SEQ_MAX) return;
@@ -14579,6 +14625,7 @@ function getMonthlyOffAllDriverNames(){
             if (!list) return;
             const draft = ensureEnvDispatchTimeDraft();
             const day = __envDispatchTimeDay;
+            const activeLimit = getEnvModalVehicleCountForDay(day);
             const dayTimes = (draft[day] && typeof draft[day] === 'object' && !Array.isArray(draft[day]))
                 ? draft[day]
                 : normalizeDayTimes(draft[day]);
@@ -14586,19 +14633,22 @@ function getMonthlyOffAllDriverNames(){
             const pm = dayTimes.afternoon || buildDefaultDispatchTimes('afternoon');
             let html = '';
             for (let seq = 1; seq <= DISPATCH_TIME_SEQ_MAX; seq++) {
+                const isDisabled = seq > activeLimit;
+                const rowCls = 'env-time-row' + (isDisabled ? ' is-disabled' : '');
+                const disAttr = isDisabled ? ' disabled' : '';
                 const tAm = am[seq - 1] || formatMinutesToHHMM(defaultDispatchTimeMinutes(seq, 'morning'));
                 const tPm = pm[seq - 1] || formatMinutesToHHMM(defaultDispatchTimeMinutes(seq, 'afternoon'));
-                html += '<div class="env-time-row">' +
+                html += '<div class="' + rowCls + '" data-seq="' + seq + '"' + (isDisabled ? ' aria-disabled="true"' : '') + '>' +
                     '<span class="env-time-seq">' + seq + '</span>' +
                     '<div class="env-time-spin env-time-am">' +
-                    '<button type="button" onclick="stepEnvDispatchTime(' + seq + ', -1, \'morning\')" aria-label="오전 1분 감소">−</button>' +
+                    '<button type="button"' + disAttr + ' onclick="stepEnvDispatchTime(' + seq + ', -1, \'morning\')" aria-label="오전 1분 감소">−</button>' +
                     '<span class="env-time-display" id="envTimeDisp_morning_' + seq + '">' + tAm + '</span>' +
-                    '<button type="button" onclick="stepEnvDispatchTime(' + seq + ', 1, \'morning\')" aria-label="오전 1분 증가">+</button>' +
+                    '<button type="button"' + disAttr + ' onclick="stepEnvDispatchTime(' + seq + ', 1, \'morning\')" aria-label="오전 1분 증가">+</button>' +
                     '</div>' +
                     '<div class="env-time-spin env-time-pm">' +
-                    '<button type="button" onclick="stepEnvDispatchTime(' + seq + ', -1, \'afternoon\')" aria-label="오후 1분 감소">−</button>' +
+                    '<button type="button"' + disAttr + ' onclick="stepEnvDispatchTime(' + seq + ', -1, \'afternoon\')" aria-label="오후 1분 감소">−</button>' +
                     '<span class="env-time-display" id="envTimeDisp_afternoon_' + seq + '">' + tPm + '</span>' +
-                    '<button type="button" onclick="stepEnvDispatchTime(' + seq + ', 1, \'afternoon\')" aria-label="오후 1분 증가">+</button>' +
+                    '<button type="button"' + disAttr + ' onclick="stepEnvDispatchTime(' + seq + ', 1, \'afternoon\')" aria-label="오후 1분 증가">+</button>' +
                     '</div></div>';
             }
             list.innerHTML = html;
@@ -14821,6 +14871,9 @@ function getMonthlyOffAllDriverNames(){
             el.style.setProperty('--env-pct', pct + '%');
             const valEl = document.getElementById(el.id + 'Val');
             if (valEl) valEl.innerHTML = v + '<span class="text-xs font-bold text-slate-400 ml-0.5">대</span>';
+            if (typeof renderEnvDispatchTimeList === 'function') {
+                renderEnvDispatchTimeList();
+            }
         }
         window.onEnvVehicleSliderInput = onEnvVehicleSliderInput;
 
@@ -18401,14 +18454,14 @@ function getMonthlyOffAllDriverNames(){
                         const nameCancel = overLimit ? 'opacity-60' : '';
                         const tAm = timeAmAt(seq);
                         const tPm = timePmAt(seq);
-                        const timeAmCls = overLimit ? 'opacity-50' : '';
-                        const timePmCls = overLimit ? 'opacity-50' : '';
+                        const timeAmCls = overLimit ? 'opacity-50 line-through text-slate-400' : 'text-amber-800 bg-amber-50/80';
+                        const timePmCls = overLimit ? 'opacity-50 line-through text-slate-400' : 'text-blue-800 bg-blue-50/80';
                         rowsHtml += '<tr class="' + rowBg + ' border-b border-slate-100">' +
                             '<td class="px-1 py-1.5 text-center font-black align-middle text-sm" style="color:#16a34a;min-width:32px;">' + seq + '</td>' +
                             '<td class="px-1 py-1.5 text-center font-black text-slate-900 align-middle text-xs whitespace-nowrap">' + esc(plate) + '</td>' +
-                            '<td class="px-0.5 py-1.5 text-center align-middle text-[11px] font-black text-amber-800 bg-amber-50/80 ' + timeAmCls + '">' + esc(tAm || '-') + '</td>' +
+                            '<td class="px-0.5 py-1.5 text-center align-middle text-[11px] font-black ' + timeAmCls + '">' + esc(tAm || '-') + '</td>' +
                             '<td class="px-1 py-1.5 text-center align-middle ' + nameCancel + '">' + formatDriverCell(m, unit.line, unit.busNo, dateKey, overLimit) + '</td>' +
-                            '<td class="px-0.5 py-1.5 text-center align-middle text-[11px] font-black text-blue-800 bg-blue-50/80 ' + timePmCls + '">' + esc(tPm || '-') + '</td>' +
+                            '<td class="px-0.5 py-1.5 text-center align-middle text-[11px] font-black ' + timePmCls + '">' + esc(tPm || '-') + '</td>' +
                             '<td class="px-1 py-1.5 text-center align-middle ' + nameCancel + '">' + formatDriverCell(a, unit.line, unit.busNo, dateKey, overLimit) + '</td>' +
                             '<td class="px-0.5 py-1.5 text-center align-middle font-black text-[11px]" style="min-width:28px;' + sBg + '">' + sHtml + '</td>' +
                             '</tr>';
@@ -23147,12 +23200,18 @@ function getWeeklyScheduleCards() {
                 const sBg = (isShiftAft || __isMakchaD)
                     ? 'background:#0f172a;color:#f8fafc;'
                     : (overLimit ? restBg : ('background:' + rowBg + ';'));
+                const amTimeHtml = overLimit
+                    ? ('<span style="color:#64748b;opacity:0.48;text-decoration:line-through;">' + esc(tAm) + '</span>')
+                    : esc(tAm);
+                const pmTimeHtml = overLimit
+                    ? ('<span style="color:#64748b;opacity:0.48;text-decoration:line-through;">' + esc(tPm) + '</span>')
+                    : esc(tPm);
                 rowsHtml += '<tr style="background:' + rowBg + ';">' +
                     '<td style="' + cellBase + 'font-weight:900;color:#0f172a;' + restBg + '">' + seq + '</td>' +
                     '<td style="' + cellBase + 'color:#0f172a;' + restBg + '">' + esc(unit.busNo) + '</td>' +
-                    '<td style="' + cellBase + 'font-size:10px;color:#b45309;' + (overLimit ? restHatch : 'background:#fffbeb;') + '">' + esc(tAm) + '</td>' +
+                    '<td style="' + cellBase + 'font-size:10px;color:#b45309;' + (overLimit ? restHatch : 'background:#fffbeb;') + '">' + amTimeHtml + '</td>' +
                     '<td style="' + cellBase + 'color:' + mColor + ';' + (overLimit ? restBg : '') + '">' + mNameHtml + '</td>' +
-                    '<td style="' + cellBase + 'font-size:10px;color:#1d4ed8;' + (overLimit ? restHatch : 'background:#eff6ff;') + '">' + esc(tPm) + '</td>' +
+                    '<td style="' + cellBase + 'font-size:10px;color:#1d4ed8;' + (overLimit ? restHatch : 'background:#eff6ff;') + '">' + pmTimeHtml + '</td>' +
                     '<td style="' + cellBase + 'color:' + aColor + ';' + (overLimit ? restBg : '') + '">' + aNameHtml + '</td>' +
                     '<td style="' + cellBase + 'width:6%;min-width:22px;font-weight:900;' + sBg + '">' + sCellHtml + '</td>' +
                     '</tr>';
