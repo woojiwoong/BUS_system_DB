@@ -5713,43 +5713,71 @@ main{padding-top:18px !important;}
   };
 
   // ===== 배차기본환경설정(배차시간·운행차량대수) 서버 별도 저장/불러오기 =====
-  const ENV_SETTINGS_DOC_ID = '__DISPATCH_ENV_SETTINGS__';
+  const ENV_SETTINGS_DOC_IDS = ['__DISPATCH_ENV_SETTINGS__', '0000_00'];
 
   window.saveDispatchEnvSettingsToDB = async function (timesObj, countsObj) {
-    try {
-      const ref = doc(db, 'taejinDSchedules', ENV_SETTINGS_DOC_ID);
-      const updatedAtMs = Date.now();
-      const payload = {
-        type: 'dispatch_env_settings',
-        updatedAtMs: updatedAtMs,
-        updatedAt: serverTimestamp()
-      };
-      if (timesObj && typeof timesObj === 'object') {
-        payload.dispatchTimes = JSON.parse(JSON.stringify(timesObj));
-        payload.dispatchTimes.updatedAtMs = updatedAtMs;
-      }
-      if (countsObj && typeof countsObj === 'object') {
-        payload.vehicleCounts = JSON.parse(JSON.stringify(countsObj));
-        payload.vehicleCounts.updatedAtMs = updatedAtMs;
-      }
-      await withTimeout(setDoc(ref, payload), 15000);
-      window.__envSettingsServerSyncedAt = updatedAtMs;
-      window.__envSettingsSyncState = 'synced';
-      return { ok: true, updatedAtMs: updatedAtMs };
-    } catch (e) {
-      console.warn('[환경설정] 서버 저장 실패:', e && e.message);
-      window.__envSettingsSyncState = 'error';
-      return { ok: false, error: e && e.message };
+    const updatedAtMs = Date.now();
+    const payload = {
+      type: 'dispatch_env_settings',
+      year: 0,
+      month: 0,
+      updatedAtMs: updatedAtMs,
+      updatedAt: serverTimestamp()
+    };
+    if (timesObj && typeof timesObj === 'object') {
+      payload.dispatchTimes = JSON.parse(JSON.stringify(timesObj));
+      payload.dispatchTimes.updatedAtMs = updatedAtMs;
     }
+    if (countsObj && typeof countsObj === 'object') {
+      payload.vehicleCounts = JSON.parse(JSON.stringify(countsObj));
+      payload.vehicleCounts.updatedAtMs = updatedAtMs;
+    }
+    let lastErr = '';
+    for (let i = 0; i < ENV_SETTINGS_DOC_IDS.length; i++) {
+      const docId = ENV_SETTINGS_DOC_IDS[i];
+      try {
+        const ref = doc(db, 'taejinDSchedules', docId);
+        await withTimeout(setDoc(ref, payload), 15000);
+        window.__envSettingsServerSyncedAt = updatedAtMs;
+        window.__envSettingsSyncState = 'synced';
+        window.__envSettingsSyncError = '';
+        return { ok: true, updatedAtMs: updatedAtMs, docId: docId };
+      } catch (e) {
+        lastErr = (e && (e.code || e.message)) ? String(e.code || e.message) : 'unknown';
+        console.warn('[환경설정] 서버 저장 실패(' + docId + '):', lastErr);
+      }
+    }
+    window.__envSettingsSyncState = 'error';
+    window.__envSettingsSyncError = lastErr;
+    return { ok: false, error: lastErr };
   };
 
   window.loadDispatchEnvSettingsFromDB = async function (options) {
     const force = !!(options && options.force);
     window.__envSettingsSyncState = 'loading';
+    window.__envSettingsSyncError = '';
     try {
-      const ref = doc(db, 'taejinDSchedules', ENV_SETTINGS_DOC_ID);
-      const snap = await withTimeout(getDoc(ref), 15000);
+      let snap = null;
+      let lastErr = '';
+      for (let i = 0; i < ENV_SETTINGS_DOC_IDS.length; i++) {
+        const docId = ENV_SETTINGS_DOC_IDS[i];
+        try {
+          const ref = doc(db, 'taejinDSchedules', docId);
+          const s = await withTimeout(getDoc(ref), 15000);
+          if (s && s.exists()) {
+            snap = s;
+            break;
+          }
+        } catch (ge) {
+          lastErr = (ge && (ge.code || ge.message)) ? String(ge.code || ge.message) : 'unknown';
+        }
+      }
       if (!snap || !snap.exists()) {
+        if (lastErr) {
+          window.__envSettingsSyncState = 'error';
+          window.__envSettingsSyncError = lastErr;
+          return { ok: false, error: lastErr };
+        }
         window.__envSettingsSyncState = 'empty';
         return { ok: true, empty: true };
       }
@@ -15379,7 +15407,7 @@ function getMonthlyOffAllDriverNames(){
             if (modal) modal.classList.add('hidden');
         }
 
-        function saveDispatchEnvSettings() {
+        async function saveDispatchEnvSettings() {
             const effectiveFrom = (typeof readEnvVehicleEffectiveFromInputs === 'function')
                 ? readEnvVehicleEffectiveFromInputs()
                 : '';
@@ -15448,15 +15476,19 @@ function getMonthlyOffAllDriverNames(){
                 localStorage.setItem(DISPATCH_TIME_STORAGE_KEY, JSON.stringify(timesToSave));
             } catch (e) {}
             window.__dispatchEnvTimes = timesToSave;
+            const saveBtn = document.querySelector('#dispatchEnvSettingsModal button[onclick="saveDispatchEnvSettings()"]');
+            const prevBtnText = saveBtn ? saveBtn.textContent : '';
+            if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '서버 저장 중...'; }
+            let serverRes = null;
             try {
                 if (typeof window.saveDispatchEnvSettingsToDB === 'function') {
-                    window.saveDispatchEnvSettingsToDB(timesToSave, counts).then(function (r) {
-                        if (r && !r.ok && typeof showDailyImageSaveToast === 'function') {
-                            showDailyImageSaveToast('서버 배차시간 저장 실패 (네트워크/권한 확인)');
-                        }
-                    });
+                    serverRes = await window.saveDispatchEnvSettingsToDB(timesToSave, counts);
                 }
-            } catch (e) {}
+            } catch (e) {
+                serverRes = { ok: false, error: e && e.message };
+            } finally {
+                if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = prevBtnText || '저장'; }
+            }
             closeDispatchEnvSettingsModal();
             if (typeof showModal === 'function') {
                 var __fromMsg = counts.effectiveFrom
@@ -15466,9 +15498,13 @@ function getMonthlyOffAllDriverNames(){
                     const arr = Object.keys(packedByCount[dayKey] || {}).map(Number).filter(Number.isFinite).sort((a,b)=>a-b);
                     return arr.length ? arr.map(n => n + '대').join('·') : (counts[dayKey] + '대');
                 };
+                const serverLine = (serverRes && serverRes.ok)
+                    ? '✓ 서버 동기화 저장 완료 (다른 기기/로컬 동일 적용)'
+                    : ('⚠ 서버 저장 실패 (로컬만 저장됨: ' + ((serverRes && serverRes.error) || '연결 확인') + ')');
                 showModal(
                     '환경설정 저장',
                     '운행차량대수 및 대수별 배차시간이 저장되었습니다.\n' +
+                    serverLine + '\n' +
                     '적용 시작: ' + __fromMsg + '\n' +
                     '• 평일: ' + counts.weekday + '대 (저장됨: ' + fmtSavedList('weekday') + ')\n' +
                     '• 토요일: ' + counts.saturday + '대 (저장됨: ' + fmtSavedList('saturday') + ')\n' +
