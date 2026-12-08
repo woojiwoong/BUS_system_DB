@@ -2105,22 +2105,22 @@ main{padding-top:18px !important;}
   padding:0 2px; border-left:1px solid #fed7aa; border-right:1px solid #fed7aa;
 }
 .env-time-group-row {
-  display:grid; grid-template-columns:1fr 10px 1fr; align-items:center;
+  display:grid; grid-template-columns:34px 1fr 1fr 1fr 10px 1fr 1fr 1fr; gap:4px; align-items:center;
   background:#f8fafc; border-bottom:1px solid #e2e8f0; padding:5px 6px;
 }
 .env-time-group-title {
   text-align:center; font-size:12px; font-weight:900; letter-spacing:0.04em;
 }
-.env-time-group-title.am { color:#b45309; }
-.env-time-group-title.pm { color:#3730a3; }
+.env-time-group-title.am { color:#b45309; grid-column:1 / 5; }
+.env-time-group-title.pm { color:#3730a3; grid-column:6 / 9; }
 .env-time-header-row {
-  display:grid; grid-template-columns:34px 1fr 1fr 1fr 10px 34px 1fr 1fr 1fr; gap:4px; align-items:center;
+  display:grid; grid-template-columns:34px 1fr 1fr 1fr 10px 1fr 1fr 1fr; gap:4px; align-items:center;
   padding:4px 6px; background:#f1f5f9; border-bottom:1px solid #e2e8f0;
 }
 .env-time-header-row .env-time-seq-label { text-align:center; }
 .env-time-header-row .env-time-col-label { text-align:center; }
 .env-time-row {
-  display:grid; grid-template-columns:34px 1fr 1fr 1fr 10px 34px 1fr 1fr 1fr; gap:4px; align-items:center;
+  display:grid; grid-template-columns:34px 1fr 1fr 1fr 10px 1fr 1fr 1fr; gap:4px; align-items:center;
   padding:5px 6px;
 }
 .env-time-vsep {
@@ -6190,7 +6190,8 @@ main{padding-top:18px !important;}
                     <span class="inline-block w-1.5 h-4 rounded bg-brand-600"></span>
                     운행차량대수설정
                 </div>
-                <div class="envfx mb-3" id="envVehicleEffectiveCard">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                <div class="envfx mb-0" id="envVehicleEffectiveCard">
                     <div class="envfx-head">
                         <span class="envfx-icon"><i data-lucide="calendar-check" class="w-4 h-4"></i></span>
                         <span class="envfx-title">적용 시작일</span>
@@ -6262,6 +6263,7 @@ main{padding-top:18px !important;}
                         <div class="flex justify-between text-[10px] font-semibold text-slate-400 mt-0.5 px-0.5"><span>1</span><span>30</span></div>
                     </div>
                 </div>
+                </div>
                 <p class="mt-3 text-[11px] font-semibold text-slate-500 leading-relaxed">슬라이더를 좌우로 조절합니다. 각 항목 최대 30대까지 설정할 수 있습니다.</p>
             </div>
 
@@ -6270,7 +6272,7 @@ main{padding-top:18px !important;}
                     <span class="inline-block w-1.5 h-4 rounded bg-orange-500"></span>
                     배차시간설정
                 </div>
-                <p class="text-[11px] font-semibold text-slate-500 mb-3 leading-relaxed">오전 1~3회 (04:45 / 07:15 / 09:45 시작) · 오후 1~3회 (13:24 / 15:54 / 18:24 시작) · 6분 간격 · 순번 1~29 (수정 가능)</p>
+                <p class="text-[11px] font-semibold text-slate-500 mb-3 leading-relaxed">오전 1~3회 (04:45[6분] / 07:16 / 10:19[7분]) · 오후 4~6회 (13:07 / 16:02 / 19:14 · 7분 간격) · 순번 1~29</p>
                 <div class="flex flex-wrap gap-1.5 mb-2.5" id="envDispatchTimeDayTabs">
                     <button type="button" data-day="weekday" onclick="switchEnvDispatchTimeDay('weekday')" class="env-time-day-tab px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition">평일</button>
                     <button type="button" data-day="saturday" onclick="switchEnvDispatchTimeDay('saturday')" class="env-time-day-tab px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition">토요일</button>
@@ -6279,10 +6281,10 @@ main{padding-top:18px !important;}
                 </div>
                 <div id="envDispatchTimeStatusBox" class="mb-2.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] space-y-1.5"></div>
                 <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-                    <div class="min-w-[780px]">
+                    <div class="min-w-[740px]">
                         <div class="env-time-group-row">
                             <div class="env-time-group-title am">오전</div>
-                            <span class="env-time-vsep"></span>
+                            <span class="env-time-vsep" style="grid-column:5;"></span>
                             <div class="env-time-group-title pm">오후</div>
                         </div>
                         <div class="env-time-header-row text-[11px] font-bold text-slate-600">
@@ -6291,10 +6293,9 @@ main{padding-top:18px !important;}
                             <span class="env-time-col-label text-amber-700">2회</span>
                             <span class="env-time-col-label text-amber-700">3회</span>
                             <span class="env-time-vsep"></span>
-                            <span class="env-time-seq-label">순번</span>
-                            <span class="env-time-col-label text-indigo-700">1회</span>
-                            <span class="env-time-col-label text-indigo-700">2회</span>
-                            <span class="env-time-col-label text-indigo-700">3회</span>
+                            <span class="env-time-col-label text-indigo-700">4회</span>
+                            <span class="env-time-col-label text-indigo-700">5회</span>
+                            <span class="env-time-col-label text-indigo-700">6회</span>
                         </div>
                         <div id="envDispatchTimeList" class="max-h-72 overflow-y-auto divide-y divide-slate-100"></div>
                     </div>
@@ -14645,15 +14646,16 @@ function getMonthlyOffAllDriverNames(){
         let __envDispatchTimeDraft = null;
 
         function defaultDispatchTimeMinutes(seq, shift) {
-            // 오전 1회=04:45, 2회=07:15, 3회=09:45 / 오후 1회=13:24, 2회=15:54, 3회=18:24, 이후 +6분
+            // 오전 1회=04:45(+6분) / 오전 2회=07:16, 3회=10:19(+7분) / 오후 4회=13:07, 5회=16:02, 6회=19:14(+7분)
             const s = Math.max(1, Math.min(DISPATCH_TIME_SEQ_MAX, Number(seq) || 1));
             let base = 4 * 60 + 45;
-            if (shift === 'morning2') base = 7 * 60 + 15;
-            else if (shift === 'morning3') base = 9 * 60 + 45;
-            else if (shift === 'afternoon') base = 13 * 60 + 24;
-            else if (shift === 'afternoon2') base = 15 * 60 + 54;
-            else if (shift === 'afternoon3') base = 18 * 60 + 24;
-            return base + (s - 1) * 6;
+            let step = 6;
+            if (shift === 'morning2') { base = 7 * 60 + 16; step = 7; }
+            else if (shift === 'morning3') { base = 10 * 60 + 19; step = 7; }
+            else if (shift === 'afternoon') { base = 13 * 60 + 7; step = 7; }
+            else if (shift === 'afternoon2') { base = 16 * 60 + 2; step = 7; }
+            else if (shift === 'afternoon3') { base = 19 * 60 + 14; step = 7; }
+            return base + (s - 1) * step;
         }
 
         function formatMinutesToHHMM(totalMin) {
@@ -14999,10 +15001,9 @@ function getMonthlyOffAllDriverNames(){
                     buildSpin(seq, 'morning2', 'env-time-am', '오전 2회', vAm2, disAttr) +
                     buildSpin(seq, 'morning3', 'env-time-am', '오전 3회', vAm3, disAttr) +
                     '<span class="env-time-vsep"></span>' +
-                    '<span class="env-time-seq">' + seq + '</span>' +
-                    buildSpin(seq, 'afternoon', 'env-time-pm', '오후 1회', vPm1, disAttr) +
-                    buildSpin(seq, 'afternoon2', 'env-time-pm', '오후 2회', vPm2, disAttr) +
-                    buildSpin(seq, 'afternoon3', 'env-time-pm', '오후 3회', vPm3, disAttr) +
+                    buildSpin(seq, 'afternoon', 'env-time-pm', '오후 4회', vPm1, disAttr) +
+                    buildSpin(seq, 'afternoon2', 'env-time-pm', '오후 5회', vPm2, disAttr) +
+                    buildSpin(seq, 'afternoon3', 'env-time-pm', '오후 6회', vPm3, disAttr) +
                     '</div>';
             }
             list.innerHTML = html;
@@ -23407,14 +23408,15 @@ function getWeeklyScheduleCards() {
             // 기본값 폴백
             const defaultAm = (seq, trip) => {
                 const t = Number(trip) || 1;
-                const base = t === 2 ? (7 * 60 + 15) : (t === 3 ? (9 * 60 + 45) : (4 * 60 + 45));
-                const mins = base + (seq - 1) * 6;
+                const base = t === 2 ? (7 * 60 + 16) : (t === 3 ? (10 * 60 + 19) : (4 * 60 + 45));
+                const step = (t === 1) ? 6 : 7;
+                const mins = base + (seq - 1) * step;
                 return String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0');
             };
             const defaultPm = (seq, trip) => {
                 const t = Number(trip) || 1;
-                const base = t === 2 ? (15 * 60 + 54) : (t === 3 ? (18 * 60 + 24) : (13 * 60 + 24));
-                const mins = base + (seq - 1) * 6;
+                const base = t === 2 ? (16 * 60 + 2) : (t === 3 ? (19 * 60 + 14) : (13 * 60 + 7));
+                const mins = base + (seq - 1) * 7;
                 return String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0');
             };
             return {
