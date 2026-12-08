@@ -6097,12 +6097,13 @@ main{padding-top:18px !important;}
                     배차시간설정
                 </div>
                 <p class="text-[11px] font-semibold text-slate-500 mb-3 leading-relaxed">오전 기본: 04:45 시작 · 6분 간격 / 오후 기본: 13:24 시작 · 6분 간격 · 순번 1~29 (수정 가능)</p>
-                <div class="flex flex-wrap gap-1.5 mb-3" id="envDispatchTimeDayTabs">
+                <div class="flex flex-wrap gap-1.5 mb-2.5" id="envDispatchTimeDayTabs">
                     <button type="button" data-day="weekday" onclick="switchEnvDispatchTimeDay('weekday')" class="env-time-day-tab px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition">평일</button>
                     <button type="button" data-day="saturday" onclick="switchEnvDispatchTimeDay('saturday')" class="env-time-day-tab px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition">토요일</button>
                     <button type="button" data-day="sundayHoliday" onclick="switchEnvDispatchTimeDay('sundayHoliday')" class="env-time-day-tab px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition">일/공휴일</button>
                     <button type="button" data-day="vacation" onclick="switchEnvDispatchTimeDay('vacation')" class="env-time-day-tab px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition">방학</button>
                 </div>
+                <div id="envDispatchTimeStatusBox" class="mb-2.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] space-y-1.5"></div>
                 <div class="env-time-header-row text-[11px] font-bold text-slate-500 px-1 mb-1">
                     <span class="env-time-seq-label">순번</span>
                     <span class="env-time-col-label text-amber-700">오전 (− / + 1분)</span>
@@ -14515,12 +14516,25 @@ function getMonthlyOffAllDriverNames(){
             return day;
         }
 
+        const DISPATCH_TIME_DAY_LABELS = {
+            weekday: '평일',
+            saturday: '토요일',
+            sundayHoliday: '일/공휴일',
+            vacation: '방학'
+        };
+
         function getDispatchEnvTimes() {
             const defaults = {
                 weekday: buildDefaultDayTimes(),
                 saturday: buildDefaultDayTimes(),
                 sundayHoliday: buildDefaultDayTimes(),
-                vacation: buildDefaultDayTimes()
+                vacation: buildDefaultDayTimes(),
+                byCount: {
+                    weekday: {},
+                    saturday: {},
+                    sundayHoliday: {},
+                    vacation: {}
+                }
             };
             try {
                 const raw = localStorage.getItem(DISPATCH_TIME_STORAGE_KEY);
@@ -14531,7 +14545,32 @@ function getMonthlyOffAllDriverNames(){
                             if (parsed[k] != null) {
                                 defaults[k] = normalizeDayTimes(parsed[k]);
                             }
+                            if (parsed.byCount && parsed.byCount[k] && typeof parsed.byCount[k] === 'object') {
+                                Object.keys(parsed.byCount[k]).forEach(cntKey => {
+                                    const cntNum = parseInt(cntKey, 10);
+                                    if (Number.isFinite(cntNum) && cntNum >= 1 && cntNum <= 30) {
+                                        defaults.byCount[k][String(cntNum)] = normalizeDayTimes(parsed.byCount[k][cntKey]);
+                                    }
+                                });
+                            }
                         });
+                        // 구버전 데이터(byCount 없음) 하위 호환: 현재 설정된 운행대수로 자동 이관
+                        if (!parsed.byCount) {
+                            let curCounts = DISPATCH_ENV_DEFAULTS;
+                            try {
+                                const cRaw = localStorage.getItem(DISPATCH_ENV_STORAGE_KEY);
+                                if (cRaw) {
+                                    const cObj = JSON.parse(cRaw);
+                                    if (cObj && typeof cObj === 'object') curCounts = cObj;
+                                }
+                            } catch (e2) {}
+                            DISPATCH_TIME_DAY_KEYS.forEach(k => {
+                                if (parsed[k] != null) {
+                                    const cntNum = Math.max(1, Math.min(30, parseInt(curCounts[k] != null ? curCounts[k] : DISPATCH_ENV_DEFAULTS[k], 10) || 29));
+                                    defaults.byCount[k][String(cntNum)] = normalizeDayTimes(parsed[k]);
+                                }
+                            });
+                        }
                     }
                 }
             } catch (e) {}
@@ -14547,18 +14586,62 @@ function getMonthlyOffAllDriverNames(){
             };
         }
 
-        function ensureEnvDispatchTimeDraft() {
-            if (!__envDispatchTimeDraft) {
-                const src = getDispatchEnvTimes();
-                __envDispatchTimeDraft = {
+        function createDispatchTimeDraftFromSaved() {
+            const src = getDispatchEnvTimes();
+            const byCount = { weekday: {}, saturday: {}, sundayHoliday: {}, vacation: {} };
+            const savedKeys = {};
+            DISPATCH_TIME_DAY_KEYS.forEach(k => {
+                const map = (src.byCount && src.byCount[k]) ? src.byCount[k] : {};
+                Object.keys(map).forEach(cntKey => {
+                    byCount[k][cntKey] = cloneDayTimes(map[cntKey]);
+                    savedKeys[k + '|' + cntKey] = true;
+                });
+            });
+            return {
+                fallback: {
                     weekday: cloneDayTimes(src.weekday),
                     saturday: cloneDayTimes(src.saturday),
                     sundayHoliday: cloneDayTimes(src.sundayHoliday),
                     vacation: cloneDayTimes(src.vacation)
-                };
+                },
+                byCount,
+                savedKeys,
+                dirtyKeys: {}
+            };
+        }
+
+        function ensureEnvDispatchTimeDraft() {
+            if (!__envDispatchTimeDraft || !__envDispatchTimeDraft.byCount) {
+                __envDispatchTimeDraft = createDispatchTimeDraftFromSaved();
             }
             return __envDispatchTimeDraft;
         }
+
+        function getDraftDayTimesForCount(day, count) {
+            const draft = ensureEnvDispatchTimeDraft();
+            const cntKey = String(count);
+            if (draft.byCount[day] && draft.byCount[day][cntKey]) {
+                return draft.byCount[day][cntKey];
+            }
+            return (draft.fallback && draft.fallback[day]) ? draft.fallback[day] : buildDefaultDayTimes();
+        }
+
+        function selectEnvSavedCount(day, count) {
+            if (!DISPATCH_TIME_DAY_KEYS.includes(day)) return;
+            const idMap = {
+                weekday: 'envVehicleWeekday',
+                saturday: 'envVehicleSaturday',
+                sundayHoliday: 'envVehicleSundayHoliday',
+                vacation: 'envVehicleVacation'
+            };
+            const el = document.getElementById(idMap[day] || '');
+            if (el) {
+                el.value = String(clampEnvVehicleCount(count));
+                if (typeof onEnvVehicleSliderInput === 'function') onEnvVehicleSliderInput(el);
+            }
+            switchEnvDispatchTimeDay(day);
+        }
+        window.selectEnvSavedCount = selectEnvSavedCount;
 
         function switchEnvDispatchTimeDay(day) {
             if (!DISPATCH_TIME_DAY_KEYS.includes(day)) return;
@@ -14594,16 +14677,19 @@ function getMonthlyOffAllDriverNames(){
             const day = __envDispatchTimeDay;
             const activeLimit = getEnvModalVehicleCountForDay(day);
             if (Number(seq) > activeLimit) return;
+            const cntKey = String(activeLimit);
             const sh = (shift === 'afternoon') ? 'afternoon' : 'morning';
             const idx = Number(seq) - 1;
             if (idx < 0 || idx >= DISPATCH_TIME_SEQ_MAX) return;
-            if (!draft[day] || typeof draft[day] !== 'object') {
-                draft[day] = cloneDayTimes(null);
+            if (!draft.byCount[day]) draft.byCount[day] = {};
+            if (!draft.byCount[day][cntKey]) {
+                draft.byCount[day][cntKey] = cloneDayTimes(getDraftDayTimesForCount(day, activeLimit));
             }
-            if (!Array.isArray(draft[day][sh])) {
-                draft[day][sh] = buildDefaultDispatchTimes(sh);
+            const targetObj = draft.byCount[day][cntKey];
+            if (!Array.isArray(targetObj[sh])) {
+                targetObj[sh] = buildDefaultDispatchTimes(sh);
             }
-            let mins = parseHHMMToMinutes(draft[day][sh][idx]);
+            let mins = parseHHMMToMinutes(targetObj[sh][idx]);
             if (mins == null) mins = defaultDispatchTimeMinutes(seq, sh);
             mins = mins + Number(deltaMin || 0);
             if (sh === 'afternoon') {
@@ -14615,20 +14701,67 @@ function getMonthlyOffAllDriverNames(){
                 if (mins < 3 * 60) mins = 3 * 60;
                 if (mins > 12 * 60) mins = 12 * 60;
             }
-            draft[day][sh][idx] = formatMinutesToHHMM(mins);
+            targetObj[sh][idx] = formatMinutesToHHMM(mins);
+            draft.dirtyKeys[day + '|' + cntKey] = true;
             const disp = document.getElementById('envTimeDisp_' + sh + '_' + seq);
-            if (disp) disp.textContent = draft[day][sh][idx];
+            if (disp) disp.textContent = targetObj[sh][idx];
+            renderEnvDispatchTimeStatusBox();
+        }
+
+        function renderEnvDispatchTimeStatusBox() {
+            const box = document.getElementById('envDispatchTimeStatusBox');
+            if (!box) return;
+            const draft = ensureEnvDispatchTimeDraft();
+            const day = __envDispatchTimeDay;
+            const dayLabel = DISPATCH_TIME_DAY_LABELS[day] || day;
+            const activeLimit = getEnvModalVehicleCountForDay(day);
+            const cntKey = String(activeLimit);
+            const keyPair = day + '|' + cntKey;
+            const isSaved = !!(draft.savedKeys && draft.savedKeys[keyPair]);
+            const isDirty = !!(draft.dirtyKeys && draft.dirtyKeys[keyPair]);
+
+            let statusBadge = '';
+            if (isDirty) {
+                statusBadge = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 font-extrabold text-[10px]">● 수정됨 (저장 필요)</span>';
+            } else if (isSaved) {
+                statusBadge = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 font-extrabold text-[10px]">✓ ' + activeLimit + '대 저장됨</span>';
+            } else {
+                statusBadge = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-300 font-bold text-[10px]">기본값 (저장 시 ' + activeLimit + '대 등록)</span>';
+            }
+
+            const savedCounts = Object.keys((draft.byCount && draft.byCount[day]) || {})
+                .map(k => parseInt(k, 10))
+                .filter(n => Number.isFinite(n) && ((draft.savedKeys && draft.savedKeys[day + '|' + n]) || (draft.dirtyKeys && draft.dirtyKeys[day + '|' + n])))
+                .sort((a, b) => a - b);
+
+            const chipsHtml = savedCounts.length
+                ? savedCounts.map(n => {
+                    const isCur = n === activeLimit;
+                    const cDirty = !!(draft.dirtyKeys && draft.dirtyKeys[day + '|' + n]);
+                    const cls = isCur
+                        ? 'bg-orange-500 text-white border-orange-600 shadow-2xs'
+                        : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100';
+                    return '<button type="button" onclick="selectEnvSavedCount(\'' + day + '\', ' + n + ')" class="px-2 py-0.5 rounded-md border text-[10px] font-extrabold transition cursor-pointer ' + cls + '">' + n + '대 ' + (cDirty ? '●' : '✓') + '</button>';
+                }).join(' ')
+                : '<span class="text-[10px] text-slate-400 font-semibold">없음 (저장 시 현재 대수로 저장됩니다)</span>';
+
+            box.innerHTML =
+                '<div class="flex items-center justify-between gap-2 flex-wrap">' +
+                    '<span class="font-black text-slate-800">' + dayLabel + ' · <span class="text-orange-600">' + activeLimit + '대</span> 배차시간</span>' +
+                    statusBadge +
+                '</div>' +
+                '<div class="flex items-center gap-1.5 flex-wrap pt-1 border-t border-slate-100">' +
+                    '<span class="text-[10px] font-bold text-slate-500 shrink-0">저장된 대수:</span>' +
+                    chipsHtml +
+                '</div>';
         }
 
         function renderEnvDispatchTimeList() {
             const list = document.getElementById('envDispatchTimeList');
             if (!list) return;
-            const draft = ensureEnvDispatchTimeDraft();
             const day = __envDispatchTimeDay;
             const activeLimit = getEnvModalVehicleCountForDay(day);
-            const dayTimes = (draft[day] && typeof draft[day] === 'object' && !Array.isArray(draft[day]))
-                ? draft[day]
-                : normalizeDayTimes(draft[day]);
+            const dayTimes = getDraftDayTimesForCount(day, activeLimit);
             const am = dayTimes.morning || buildDefaultDispatchTimes('morning');
             const pm = dayTimes.afternoon || buildDefaultDispatchTimes('afternoon');
             let html = '';
@@ -14652,6 +14785,7 @@ function getMonthlyOffAllDriverNames(){
                     '</div></div>';
             }
             list.innerHTML = html;
+            renderEnvDispatchTimeStatusBox();
         }
 
         window.getDispatchEnvTimes = getDispatchEnvTimes;
@@ -14987,14 +15121,8 @@ function getMonthlyOffAllDriverNames(){
             });
             // 적용 시작일 년/월/일 선택 박스
             try { fillEnvVehicleEffectiveDateSelects(counts.effectiveFrom || ''); } catch (e) {}
-            // 배차시간: 저장된 값으로 초안 로드 후 목록 표시 (오전/오후)
-            const times = getDispatchEnvTimes();
-            __envDispatchTimeDraft = {
-                weekday: cloneDayTimes(times.weekday),
-                saturday: cloneDayTimes(times.saturday),
-                sundayHoliday: cloneDayTimes(times.sundayHoliday),
-                vacation: cloneDayTimes(times.vacation)
-            };
+            // 배차시간: 저장된 운행대수별 값으로 초안 로드 후 목록 표시 (오전/오후)
+            __envDispatchTimeDraft = createDispatchTimeDraftFromSaved();
             __envDispatchTimeDay = 'weekday';
             if (typeof switchEnvDispatchTimeDay === 'function') switchEnvDispatchTimeDay('weekday');
             else if (typeof renderEnvDispatchTimeList === 'function') renderEnvDispatchTimeList();
@@ -15041,7 +15169,7 @@ function getMonthlyOffAllDriverNames(){
                 localStorage.setItem(DISPATCH_ENV_STORAGE_KEY, JSON.stringify(counts));
             } catch (e) {}
             window.__dispatchEnvVehicleCounts = counts;
-            // 배차시간설정 저장 (오전/오후)
+            // 배차시간설정 저장 (요일별 · 운행대수별 따로 저장)
             const draft = ensureEnvDispatchTimeDraft();
             function packDayTimes(src) {
                 const n = normalizeDayTimes(src);
@@ -15050,11 +15178,24 @@ function getMonthlyOffAllDriverNames(){
                     afternoon: (n.afternoon || []).slice(0, DISPATCH_TIME_SEQ_MAX)
                 };
             }
+            const packedByCount = { weekday: {}, saturday: {}, sundayHoliday: {}, vacation: {} };
+            DISPATCH_TIME_DAY_KEYS.forEach(dayKey => {
+                const curCntKey = String(counts[dayKey]);
+                const existingMap = (draft.byCount && draft.byCount[dayKey]) ? draft.byCount[dayKey] : {};
+                Object.keys(existingMap).forEach(cntKey => {
+                    packedByCount[dayKey][cntKey] = packDayTimes(existingMap[cntKey]);
+                });
+                // 현재 슬라이더로 선택된 운행대수의 배차시간도 반드시 저장 확정
+                if (!packedByCount[dayKey][curCntKey]) {
+                    packedByCount[dayKey][curCntKey] = packDayTimes(getDraftDayTimesForCount(dayKey, counts[dayKey]));
+                }
+            });
             const timesToSave = {
-                weekday: packDayTimes(draft.weekday),
-                saturday: packDayTimes(draft.saturday),
-                sundayHoliday: packDayTimes(draft.sundayHoliday),
-                vacation: packDayTimes(draft.vacation)
+                weekday: packDayTimes(packedByCount.weekday[String(counts.weekday)]),
+                saturday: packDayTimes(packedByCount.saturday[String(counts.saturday)]),
+                sundayHoliday: packDayTimes(packedByCount.sundayHoliday[String(counts.sundayHoliday)]),
+                vacation: packDayTimes(packedByCount.vacation[String(counts.vacation)]),
+                byCount: packedByCount
             };
             try {
                 localStorage.setItem(DISPATCH_TIME_STORAGE_KEY, JSON.stringify(timesToSave));
@@ -15065,7 +15206,19 @@ function getMonthlyOffAllDriverNames(){
                 var __fromMsg = counts.effectiveFrom
                     ? (String(counts.effectiveFrom).replace(/^(\d{4})-(\d{2})-(\d{2})$/, function(_,yy,mm,dd){ return yy+'년 '+Number(mm)+'월 '+Number(dd)+'일부터'; }))
                     : '전체 기간';
-                showModal('환경설정 저장', '운행차량대수·배차시간이 저장되었습니다.\n적용 시작: ' + __fromMsg + '\n평일 ' + counts.weekday + ' · 토 ' + counts.saturday + ' · 일/공휴 ' + counts.sundayHoliday + ' · 방학 ' + counts.vacation);
+                const fmtSavedList = (dayKey) => {
+                    const arr = Object.keys(packedByCount[dayKey] || {}).map(Number).filter(Number.isFinite).sort((a,b)=>a-b);
+                    return arr.length ? arr.map(n => n + '대').join('·') : (counts[dayKey] + '대');
+                };
+                showModal(
+                    '환경설정 저장',
+                    '운행차량대수 및 대수별 배차시간이 저장되었습니다.\n' +
+                    '적용 시작: ' + __fromMsg + '\n' +
+                    '• 평일: ' + counts.weekday + '대 (저장됨: ' + fmtSavedList('weekday') + ')\n' +
+                    '• 토요일: ' + counts.saturday + '대 (저장됨: ' + fmtSavedList('saturday') + ')\n' +
+                    '• 일/공휴일: ' + counts.sundayHoliday + '대 (저장됨: ' + fmtSavedList('sundayHoliday') + ')\n' +
+                    '• 방학: ' + counts.vacation + '대 (저장됨: ' + fmtSavedList('vacation') + ')'
+                );
             }
             // 환경설정 저장 → 각 탭 화면 새로고침
             try {
@@ -18333,8 +18486,8 @@ function getMonthlyOffAllDriverNames(){
                     }));
                     let dayTimes = null;
                 try {
-                    if (typeof getDispatchTimesForDay === 'function') dayTimes = getDispatchTimesForDay(currentYear, currentMonth, d);
-                    else if (typeof window.getDispatchTimesForDay === 'function') dayTimes = window.getDispatchTimesForDay(currentYear, currentMonth, d);
+                    if (typeof getDispatchTimesForDay === 'function') dayTimes = getDispatchTimesForDay(currentYear, currentMonth, d, opLimit);
+                    else if (typeof window.getDispatchTimesForDay === 'function') dayTimes = window.getDispatchTimesForDay(currentYear, currentMonth, d, opLimit);
                 } catch (e) {}
                 const defaultAmTime = (seq) => {
                     const mins = (4 * 60 + 45) + (Math.max(1, Number(seq) || 1) - 1) * 6;
@@ -22934,14 +23087,25 @@ function getWeeklyScheduleCards() {
             }
         }
 
-        function getDispatchTimesForDay(year, month, day) {
+        function getDispatchTimesForDay(year, month, day, limitOverride) {
             const dayKey = getDispatchTimeDayKeyForDate(year, month, day);
+            let opLimit = (limitOverride != null && Number.isFinite(Number(limitOverride))) ? Number(limitOverride) : null;
+            if (opLimit == null) {
+                try {
+                    if (typeof getOperatingVehicleLimitForDate === 'function') {
+                        opLimit = getOperatingVehicleLimitForDate(year, month, day);
+                    }
+                } catch (e) {}
+            }
             let src = null;
             try {
                 if (typeof getDispatchEnvTimes === 'function') src = getDispatchEnvTimes();
                 else if (window.__dispatchEnvTimes) src = window.__dispatchEnvTimes;
             } catch (e) {}
-            const dayTimes = src && src[dayKey] ? src[dayKey] : null;
+            const byCountMap = (src && src.byCount && src.byCount[dayKey]) ? src.byCount[dayKey] : null;
+            const dayTimes = (byCountMap && opLimit != null && byCountMap[String(opLimit)])
+                ? byCountMap[String(opLimit)]
+                : (src && src[dayKey] ? src[dayKey] : null);
             const morning = (dayTimes && Array.isArray(dayTimes.morning)) ? dayTimes.morning : null;
             const afternoon = (dayTimes && Array.isArray(dayTimes.afternoon)) ? dayTimes.afternoon : null;
             // 기본값 폴백
@@ -22987,11 +23151,14 @@ function getWeeklyScheduleCards() {
                 ? 'linear-gradient(180deg,#fef2f2,#fee2e2)'
                 : (isSat ? 'linear-gradient(180deg,#eff6ff,#dbeafe)' : 'linear-gradient(180deg,#f0fdf4,#dcfce7)');
 
+            try {
+                if (typeof setOpsSelContextYM === 'function') setOpsSelContextYM(currentYear, currentMonth, d);
+            } catch (e) {}
             const dayData = (typeof getDailyAssignment === 'function') ? getDailyAssignment(dateKey) : { busAssignments: [], offList: [] };
-            const times = getDispatchTimesForDay(currentYear, currentMonth, d);
             const opLimit = (typeof getOperatingVehicleLimitForDate === 'function')
                 ? getOperatingVehicleLimitForDate(currentYear, currentMonth, d)
                 : 29;
+            const times = getDispatchTimesForDay(currentYear, currentMonth, d, opLimit);
             const esc = v => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
             const patternOffSet = new Set((dayData.patternOffNames || []).map(n => String(n || '').replace('(S)','').trim()).filter(Boolean));
@@ -23096,16 +23263,20 @@ function getWeeklyScheduleCards() {
             } catch (e) {}
 
             try {
-                if (typeof compareWeeklyJoOrder === 'function' && allBuses.length > 1) {
-                    allBuses.sort(compareWeeklyJoOrder);
-                }
+                const _routesForOrder = (appData && appData.routes) ? appData.routes
+                    : ((window.appData && window.appData.routes) ? window.appData.routes : {});
+                const joList = (typeof getInfoTableJoBusOrder === 'function')
+                    ? getInfoTableJoBusOrder(_routesForOrder)
+                    : [];
+                if (joList && joList.length) allBuses = joList.slice();
+                else if (typeof compareWeeklyJoOrder === 'function' && allBuses.length > 1) allBuses.sort(compareWeeklyJoOrder);
             } catch (e) {}
 
             allBuses.forEach((b, i) => { b.seq = i + 1; });
             const baseUnits = allBuses.map((b, i) => ({
                 line: b.line, busNo: b.busNo, seq: b.seq, slotIndex: i
             }));
-            // 배차흐름: 평일 +6, 토→일 +7
+            // 배차흐름: 평일 +6, 토→일 +7 (주별통합과 동일)
             const __dayIdx = (typeof getVehicleFlowDayIndex === 'function')
                 ? getVehicleFlowDayIndex(currentYear, currentMonth, d) : 0;
             const __shift = (typeof getVehicleFlowShift === 'function')
@@ -23117,9 +23288,17 @@ function getWeeklyScheduleCards() {
                 if (!Array.isArray(list)) return null;
                 const ln = String(line || '').trim();
                 const bn = String(busNo || '').trim();
-                return list.find(x => String(x.line || '').trim() === ln && String(x.busNo || '').trim() === bn)
-                    || list.find(x => String(x.busNo || '').trim() === bn)
-                    || null;
+                const bnCore = bn.replace(/^부산\s*70\s*자/, '').replace(/\s/g, '');
+                let hit = list.find(x => String(x.line || '').trim() === ln && String(x.busNo || '').trim() === bn);
+                if (hit) return hit;
+                return list.find(x => {
+                    const bl = String(x.line || '').trim();
+                    const bb = String(x.busNo || '').trim();
+                    const bbCore = bb.replace(/^부산\s*70\s*자/, '').replace(/\s/g, '');
+                    const lineOk = bl === ln || bl.replace(/번$/, '') === ln.replace(/번$/, '');
+                    const busOk = bb === bn || bbCore === bnCore || (bnCore && (bb.endsWith(bnCore) || bn.endsWith(bbCore)));
+                    return lineOk && busOk;
+                }) || list.find(x => String(x.busNo || '').trim() === bn) || null;
             }
 
             const assignList = dayData.busAssignments || [];
@@ -23130,59 +23309,143 @@ function getWeeklyScheduleCards() {
                 let bMatch = matchBus(assignList, unit.line, unit.busNo);
                 if (!bMatch) bMatch = matchBus(assignList, busItem.line, busItem.busNo);
 
+                const __plateShow = String(unit.busNo || '').replace('부산70자', '').replace(/호\s*$/, '').replace(/\s+/g, '').trim();
                 let m = bMatch ? String(bMatch.morningAssigned || '-').replace('(S)','').trim() : '-';
                 let a = bMatch ? String(bMatch.afternoonAssigned || '-').replace('(S)','').trim() : '-';
-                // N조휴무 → 실제 배차기사(스페어 등) 표시
-                // 쉬는차(운행대수 초과): 정규기사 유지 / 배차 불가
-                // 운행종료·빈값만 N조휴무 라벨로 표시 (실배차된 기사명은 덮지 않음)
-                const normalizeJoOffPlaceholder = (val) => {
-                    if (!val || val === '-') return val;
-                    const s = String(val).trim();
-                    // 실제 기사명이면 그대로 (N조휴무 배차기사 유지)
-                    if (s !== '운행종료' && !s.includes('운행종료') && !/\d*조휴무/.test(s) && s !== '조휴무') {
-                        return s;
-                    }
-                    if (typeof formatJoOffLabel === 'function') {
-                        const lab = formatJoOffLabel(unit.line, unit.busNo, dateKey);
-                        if (lab) return lab;
-                    }
-                    if (/\d+조휴무/.test(s)) return s.match(/\d+조휴무/)[0];
-                    return (s === '운행종료' || s.includes('운행종료')) ? '조휴무' : s;
-                };
-                m = normalizeJoOffPlaceholder(m);
-                a = normalizeJoOffPlaceholder(a);
-
-                const mSpare = (appData.spares || []).some(x => String(x).replace('(S)','').trim() === m);
-                const aSpare = (appData.spares || []).some(x => String(x).replace('(S)','').trim() === a);
-                const mIsJoOff = String(m).includes('조휴무') || m === '운행종료';
-                const aIsJoOff = String(a).includes('조휴무') || a === '운행종료';
-                const mColor = mIsJoOff ? '#dc2626' : (mSpare ? '#2563eb' : '#0f172a');
-                const aColor = aIsJoOff ? '#dc2626' : (aSpare ? '#2563eb' : '#0f172a');
+                let mOffLabel = '';
+                let aOffLabel = '';
                 const overLimit = seq > opLimit;
-                // 쉬는차(운행대수 초과): 파란색 빗금 + 기사명 아래 취소선
+                const __wkPatternOffSet = new Set();
+
+                if (bMatch && !overLimit) {
+                    const __wkOffSet = new Set();
+                    ((dayData && dayData.offList) || []).forEach(n => {
+                        const c = String(n || '').replace('(S)', '').trim();
+                        if (c) __wkOffSet.add(c);
+                    });
+                    ((dayData && dayData.patternOffNames) || []).forEach(n => {
+                        const c = String(n || '').replace('(S)', '').trim();
+                        if (c) { __wkOffSet.add(c); __wkPatternOffSet.add(c); }
+                    });
+                    let __wkTypeMap = {};
+                    try {
+                        if (typeof getOffTypeByDriverMap === 'function') {
+                            __wkTypeMap = getOffTypeByDriverMap(currentYear, currentMonth, d) || {};
+                            Object.keys(__wkTypeMap).forEach(n => {
+                                const c = String(n || '').replace('(S)', '').trim();
+                                if (c) __wkOffSet.add(c);
+                            });
+                        }
+                    } catch (e) {}
+                    const __cleanM = String(m || '').replace('(S)', '').trim();
+                    const __cleanA = String(a || '').replace('(S)', '').trim();
+                    const __ovKeyW = `${dateKey}_${unit.line}_${unit.busNo}`;
+                    const __ovCellW = (typeof manualOverrides === 'object' && manualOverrides && manualOverrides[__ovKeyW]) ? manualOverrides[__ovKeyW] : null;
+                    const __isManM = !!(__ovCellW && (__ovCellW.__manualEdit || __ovCellW.__screenLock) && __ovCellW.morning != null && String(__ovCellW.morning).replace('(S)', '').trim() === __cleanM);
+                    const __isManA = !!(__ovCellW && (__ovCellW.__manualEdit || __ovCellW.__screenLock) && __ovCellW.afternoon != null && String(__ovCellW.afternoon).replace('(S)', '').trim() === __cleanA);
+                    if (__cleanM && !__isManM && __wkOffSet.has(__cleanM)) m = '운행종료';
+                    if (__cleanA && !__isManA && __wkOffSet.has(__cleanA)) a = '운행종료';
+
+                    const __buildOffCellLabel = (assignedVal, regVal, isSlotOff, isJoOffSlot) => {
+                        const av = String(assignedVal || '').replace('(S)', '').trim();
+                        if (!av || !av.includes('운행종료')) return '';
+                        const rn = String(regVal || '').replace('(S)', '').trim();
+                        if (!rn || rn === '미정' || rn === '운행종료') return '';
+                        const isJo = !!isJoOffSlot || __wkPatternOffSet.has(rn);
+                        if (isJo) {
+                            const explicitTyp = __wkTypeMap[rn] ? String(__wkTypeMap[rn]).trim() : '';
+                            if (explicitTyp && explicitTyp !== '휴무') return `${rn}(${formatOffTypeShort(explicitTyp)})`;
+                            return `${rn}(조)`;
+                        }
+                        if (isSlotOff || __wkOffSet.has(rn)) {
+                            const typ = (__wkTypeMap[rn] ? String(__wkTypeMap[rn]).trim() : '') || '휴무';
+                            return `${rn}(${formatOffTypeShort(typ)})`;
+                        }
+                        return '';
+                    };
+                    mOffLabel = __buildOffCellLabel(
+                        m,
+                        bMatch.morningRegular || (typeof getAuthoritativeDriverForVehicle === 'function' ? getAuthoritativeDriverForVehicle(unit.line, unit.busNo, 'morning') : ''),
+                        bMatch.morningIsOff,
+                        bMatch.joOff
+                    );
+                    aOffLabel = __buildOffCellLabel(
+                        a,
+                        bMatch.afternoonRegular || (typeof getAuthoritativeDriverForVehicle === 'function' ? getAuthoritativeDriverForVehicle(unit.line, unit.busNo, 'afternoon') : ''),
+                        bMatch.afternoonIsOff,
+                        bMatch.joOff
+                    );
+                }
+
+                // 주별통합과 동일: 오전=오후 동일 정규 오염 보정
+                if (bMatch) {
+                    const cm = String(m || '').replace('(S)', '').trim();
+                    const ca = String(a || '').replace('(S)', '').trim();
+                    const n1 = String(bMatch.morningRegular || '').replace('(S)', '').trim();
+                    const n2 = String(bMatch.afternoonRegular || '').replace('(S)', '').trim();
+                    const isSpShow = (n) => {
+                        if (!n) return false;
+                        try {
+                            if ((appData.spares || []).some(s => String(s).replace('(S)', '').trim() === n)) return true;
+                            if (typeof getAuthoritativeSpareDriverNames === 'function') {
+                                return getAuthoritativeSpareDriverNames().some(s => String(s).replace('(S)', '').trim() === n);
+                            }
+                        } catch (e) {}
+                        return false;
+                    };
+                    const __ovKey = `${dateKey}_${unit.line}_${unit.busNo}`;
+                    const __ovCell = (typeof manualOverrides === 'object' && manualOverrides && manualOverrides[__ovKey]) ? manualOverrides[__ovKey] : null;
+                    const __isManualCell = !!(__ovCell && (__ovCell.__manualEdit || __ovCell.__screenLock));
+                    if (cm && ca && cm === ca && (isSpShow(cm) || __isManualCell)) {
+                        // 유지
+                    } else if (cm && ca && cm === ca && n1 && n2 && n1 !== n2 && cm !== '운행종료' && !isSpShow(cm)) {
+                        m = n1;
+                        a = n2;
+                    }
+                }
+
+                const isSpDriver = (nm) => (appData.spares || []).some(x => String(x).replace('(S)', '').trim() === nm);
                 const restHatch = 'background-color:#dbeafe;background-image:repeating-linear-gradient(-45deg,#93c5fd 0,#93c5fd 4px,transparent 4px,transparent 10px);';
                 const restBg = overLimit ? restHatch : '';
                 const rowBg = overLimit ? '#dbeafe' : (idx % 2 === 0 ? '#ffffff' : '#f8fafc');
-                // 취소선은 기사명 아래에만 표시
-                const nameCancel = overLimit
-                    ? 'border-bottom:2.5px solid #1e40af;padding-bottom:1px;box-decoration-break:clone;'
-                    : '';
                 const tAm = times.morningAt(seq);
                 const tPm = times.afternoonAt(seq);
                 const isShiftAft = (typeof isAfternoonShiftWork === 'function')
                     ? isAfternoonShiftWork(currentYear, currentMonth, d, seq)
                     : false;
-                // 오후 근무명: 시프트 표시는 S열로 분리 (이름 옆 ☑️ 제거)
-                const aHtml = esc(a);
+
+                const formatPrintDriverHtml = (val, offLbl, isResting) => {
+                    const raw = String(val || '').replace('(S)', '').trim();
+                    if (!raw || raw === '-' || raw === '미정') return '<span style="color:#cbd5e1;">-</span>';
+                    if (raw.includes('운행종료')) {
+                        if (!isResting && offLbl) {
+                            const mOffSplit = String(offLbl).match(/^(.+?)(\([^)]+\))$/);
+                            if (mOffSplit) {
+                                return '<span style="display:inline-flex;flex-direction:column;align-items:center;justify-content:center;color:#15803d;font-weight:900;line-height:1.05;"><span style="font-size:11px;">' + esc(mOffSplit[1]) + '</span><span style="font-size:9px;">' + esc(mOffSplit[2]) + '</span></span>';
+                            }
+                            return '<span style="color:#15803d;font-weight:900;">' + esc(offLbl) + '</span>';
+                        }
+                        const joOffLbl = (typeof formatJoOffLabel === 'function') ? (formatJoOffLabel(unit.line, unit.busNo, dateKey) || '운행종료') : '운행종료';
+                        const joSpan = '<span style="color:#dc2626;font-weight:900;">' + esc(joOffLbl) + '</span>';
+                        return isResting ? ('<span style="border-bottom:2.5px solid #1e3a8a;padding:0 1px;line-height:1.2;">' + joSpan + '</span>') : joSpan;
+                    }
+                    const isSpare = isSpDriver(raw);
+                    const isJoAlt = !isResting && __wkPatternOffSet.has(raw);
+                    const nameColor = isSpare ? '#2563eb' : '#0f172a';
+                    const nameDeco = isSpare ? 'text-decoration:underline;text-decoration-color:#2563eb;' : '';
+                    let inner = '<span style="color:' + nameColor + ';font-weight:800;' + nameDeco + '">' + esc(raw) + '</span>';
+                    if (isResting) {
+                        inner = '<span style="border-bottom:2.5px solid #1e3a8a;padding:0 1px;line-height:1.2;">' + inner + '</span>';
+                    } else if (isJoAlt) {
+                        inner = '<span style="display:inline-flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;">' + inner + '<span style="font-size:9px;font-weight:800;color:#dc2626;">(대체)</span></span>';
+                    }
+                    return inner;
+                };
 
                 const cellBase = 'text-align:center;vertical-align:middle;font-size:11px;font-weight:800;padding:2px 1px;border:1px solid #cbd5e1;';
-                // 기사명 아래 취소선: 이름만 밑줄 처리
-                const mNameHtml = overLimit
-                    ? ('<span style="border-bottom:2.5px solid #1e3a8a;padding:0 1px;line-height:1.2;">' + esc(m) + '</span>')
-                    : esc(m);
-                const aNameHtml = overLimit
-                    ? ('<span style="border-bottom:2.5px solid #1e3a8a;padding:0 1px;line-height:1.2;">' + aHtml + '</span>')
-                    : aHtml;
+                const mNameHtml = formatPrintDriverHtml(m, mOffLabel, overLimit);
+                const aNameHtml = formatPrintDriverHtml(a, aOffLabel, overLimit);
+
                 // 막차: 평일·토=취소차 앞(opLimit), 일·공휴=취소차 위 4칸(opLimit-3)
                 const __makchaSeqD = (typeof getMakchaSeqForDate === 'function')
                     ? getMakchaSeqForDate(currentYear, currentMonth, d, opLimit)
@@ -23204,11 +23467,11 @@ function getWeeklyScheduleCards() {
                     : esc(tPm);
                 rowsHtml += '<tr style="background:' + rowBg + ';">' +
                     '<td style="' + cellBase + 'font-weight:900;color:#0f172a;' + restBg + '">' + seq + '</td>' +
-                    '<td style="' + cellBase + 'color:#0f172a;' + restBg + '">' + esc(unit.busNo) + '</td>' +
+                    '<td style="' + cellBase + 'color:#0f172a;' + restBg + '">' + esc(__plateShow) + '</td>' +
                     '<td style="' + cellBase + 'font-size:10px;color:#b45309;' + (overLimit ? restHatch : 'background:#fffbeb;') + '">' + amTimeHtml + '</td>' +
-                    '<td style="' + cellBase + 'color:' + mColor + ';' + (overLimit ? restBg : '') + '">' + mNameHtml + '</td>' +
+                    '<td style="' + cellBase + (overLimit ? restBg : '') + '">' + mNameHtml + '</td>' +
                     '<td style="' + cellBase + 'font-size:10px;color:#1d4ed8;' + (overLimit ? restHatch : 'background:#eff6ff;') + '">' + pmTimeHtml + '</td>' +
-                    '<td style="' + cellBase + 'color:' + aColor + ';' + (overLimit ? restBg : '') + '">' + aNameHtml + '</td>' +
+                    '<td style="' + cellBase + (overLimit ? restBg : '') + '">' + aNameHtml + '</td>' +
                     '<td style="' + cellBase + 'width:6%;min-width:22px;font-weight:900;' + sBg + '">' + sCellHtml + '</td>' +
                     '</tr>';
             });
