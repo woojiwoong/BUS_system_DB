@@ -2269,6 +2269,32 @@ main{padding-top:18px !important;}
   .envfx-field{ padding-right:7px; }
   .envfx-field select{ font-size:.88rem; padding:0 14px 0 8px; }
 }
+.envfx-card-eq{
+  height:100%; display:flex; flex-direction:column; justify-content:space-between;
+}
+.envfx-sliders-list{
+  margin-top:10px; display:flex; flex-direction:column; gap:10px; flex:1; justify-content:center;
+}
+.envfx-sliders-list .env-slider-row{
+  background:rgba(255,255,255,.06); border-radius:11px; padding:7px 10px 6px !important;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.10);
+}
+.envfx-sliders-list .env-slider-row label{
+  color:rgba(255,255,255,.92) !important; font-size:12.5px !important;
+}
+.envfx-sliders-list .env-slider-val{
+  color:#f3d391 !important; font-size:13.5px !important;
+}
+.envfx-sliders-list .env-slider-val span{
+  color:rgba(255,255,255,.55) !important;
+}
+.envfx-sliders-list .env-progress-slider{
+  height:9px !important;
+  background:linear-gradient(90deg,#f59e0b 0%,#fbbf24 var(--env-pct,50%),rgba(255,255,255,.16) var(--env-pct,50%),rgba(255,255,255,.16) 100%) !important;
+}
+.envfx-sliders-list .env-slider-minmax{
+  color:rgba(255,255,255,.45) !important;
+}
 </style>
 
 
@@ -6190,77 +6216,86 @@ main{padding-top:18px !important;}
                     <span class="inline-block w-1.5 h-4 rounded bg-brand-600"></span>
                     운행차량대수설정
                 </div>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-                <div class="envfx mb-0" id="envVehicleEffectiveCard">
-                    <div class="envfx-head">
-                        <span class="envfx-icon"><i data-lucide="calendar-check" class="w-4 h-4"></i></span>
-                        <span class="envfx-title">적용 시작일</span>
-                        <span class="envfx-weekday" id="envVehicleFromWeekday" aria-live="polite"></span>
-                    </div>
-                    <div class="envfx-date" id="envVehicleFromPreview" aria-live="polite"></div>
-                    <div class="envfx-fields">
-                        <label class="envfx-field envfx-field-year">
-                            <select id="envVehicleFromYear" aria-label="적용 시작 연도" onchange="onEnvVehicleEffectiveDateChange()"></select>
-                            <span class="envfx-unit">년</span>
-                        </label>
-                        <label class="envfx-field">
-                            <select id="envVehicleFromMonth" aria-label="적용 시작 월" onchange="onEnvVehicleEffectiveDateChange()"></select>
-                            <span class="envfx-unit">월</span>
-                        </label>
-                        <label class="envfx-field">
-                            <select id="envVehicleFromDay" aria-label="적용 시작 일" onchange="onEnvVehicleEffectiveDateChange()"></select>
-                            <span class="envfx-unit">일</span>
-                        </label>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+                <div class="envfx envfx-card-eq mb-0" id="envVehicleEffectiveCard">
+                    <div>
+                        <div class="envfx-head">
+                            <span class="envfx-icon"><i data-lucide="calendar-check" class="w-4 h-4"></i></span>
+                            <span class="envfx-title">적용 시작일</span>
+                            <span class="envfx-weekday" id="envVehicleFromWeekday" aria-live="polite"></span>
+                        </div>
+                        <div class="envfx-date" id="envVehicleFromPreview" aria-live="polite"></div>
+                        <div class="envfx-fields">
+                            <label class="envfx-field envfx-field-year">
+                                <select id="envVehicleFromYear" aria-label="적용 시작 연도" onchange="onEnvVehicleEffectiveDateChange()"></select>
+                                <span class="envfx-unit">년</span>
+                            </label>
+                            <label class="envfx-field">
+                                <select id="envVehicleFromMonth" aria-label="적용 시작 월" onchange="onEnvVehicleEffectiveDateChange()"></select>
+                                <span class="envfx-unit">월</span>
+                            </label>
+                            <label class="envfx-field">
+                                <select id="envVehicleFromDay" aria-label="적용 시작 일" onchange="onEnvVehicleEffectiveDateChange()"></select>
+                                <span class="envfx-unit">일</span>
+                            </label>
+                        </div>
                     </div>
                     <div class="envfx-note">
-                        <p>선택한 날짜부터 아래 운행대수가 적용됩니다.</p>
+                        <p>선택한 날짜부터 오른쪽 운행대수가 적용됩니다.</p>
                         <p>그 이전 날짜는 저장 직전의 현재 설정 대수가 그대로 유지됩니다.</p>
                     </div>
                 </div>
-                <div class="space-y-1 env-vehicle-sliders">
-                    <div class="env-slider-row">
-                        <div class="flex items-center justify-between gap-2 mb-1.5">
-                            <label for="envVehicleWeekday" class="text-sm font-bold text-slate-700">평일</label>
-                            <span id="envVehicleWeekdayVal" class="env-slider-val text-sm font-black text-orange-600 tabular-nums">29<span class="text-xs font-bold text-slate-400 ml-0.5">대</span></span>
-                        </div>
-                        <input type="range" id="envVehicleWeekday" min="1" max="30" step="1" value="29"
-                            class="env-progress-slider w-full"
-                            style="--env-pct:96.55%;"
-                            oninput="onEnvVehicleSliderInput(this)" />
-                        <div class="flex justify-between text-[10px] font-semibold text-slate-400 mt-0.5 px-0.5"><span>1</span><span>30</span></div>
+                <div class="envfx envfx-card-eq mb-0" id="envVehicleSlidersCard">
+                    <div class="envfx-head">
+                        <span class="envfx-icon"><i data-lucide="bus" class="w-4 h-4"></i></span>
+                        <span class="envfx-title">요일별 운행대수</span>
+                        <span class="envfx-weekday">최대 30대</span>
                     </div>
-                    <div class="env-slider-row">
-                        <div class="flex items-center justify-between gap-2 mb-1.5">
-                            <label for="envVehicleSaturday" class="text-sm font-bold text-slate-700">토요일</label>
-                            <span id="envVehicleSaturdayVal" class="env-slider-val text-sm font-black text-orange-600 tabular-nums">27<span class="text-xs font-bold text-slate-400 ml-0.5">대</span></span>
+                    <div class="envfx-sliders-list env-vehicle-sliders">
+                        <div class="env-slider-row">
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <label for="envVehicleWeekday" class="font-bold">평일</label>
+                                <span id="envVehicleWeekdayVal" class="env-slider-val font-black tabular-nums">29<span class="text-xs font-bold ml-0.5">대</span></span>
+                            </div>
+                            <input type="range" id="envVehicleWeekday" min="1" max="30" step="1" value="29"
+                                class="env-progress-slider w-full"
+                                style="--env-pct:96.55%;"
+                                oninput="onEnvVehicleSliderInput(this)" />
+                            <div class="env-slider-minmax flex justify-between text-[10px] font-semibold mt-0.5 px-0.5"><span>1</span><span>30</span></div>
                         </div>
-                        <input type="range" id="envVehicleSaturday" min="1" max="30" step="1" value="27"
-                            class="env-progress-slider w-full"
-                            style="--env-pct:89.66%;"
-                            oninput="onEnvVehicleSliderInput(this)" />
-                        <div class="flex justify-between text-[10px] font-semibold text-slate-400 mt-0.5 px-0.5"><span>1</span><span>30</span></div>
-                    </div>
-                    <div class="env-slider-row">
-                        <div class="flex items-center justify-between gap-2 mb-1.5">
-                            <label for="envVehicleSundayHoliday" class="text-sm font-bold text-slate-700">일/공휴일</label>
-                            <span id="envVehicleSundayHolidayVal" class="env-slider-val text-sm font-black text-orange-600 tabular-nums">26<span class="text-xs font-bold text-slate-400 ml-0.5">대</span></span>
+                        <div class="env-slider-row">
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <label for="envVehicleSaturday" class="font-bold">토요일</label>
+                                <span id="envVehicleSaturdayVal" class="env-slider-val font-black tabular-nums">27<span class="text-xs font-bold ml-0.5">대</span></span>
+                            </div>
+                            <input type="range" id="envVehicleSaturday" min="1" max="30" step="1" value="27"
+                                class="env-progress-slider w-full"
+                                style="--env-pct:89.66%;"
+                                oninput="onEnvVehicleSliderInput(this)" />
+                            <div class="env-slider-minmax flex justify-between text-[10px] font-semibold mt-0.5 px-0.5"><span>1</span><span>30</span></div>
                         </div>
-                        <input type="range" id="envVehicleSundayHoliday" min="1" max="30" step="1" value="26"
-                            class="env-progress-slider w-full"
-                            style="--env-pct:86.21%;"
-                            oninput="onEnvVehicleSliderInput(this)" />
-                        <div class="flex justify-between text-[10px] font-semibold text-slate-400 mt-0.5 px-0.5"><span>1</span><span>30</span></div>
-                    </div>
-                    <div class="env-slider-row">
-                        <div class="flex items-center justify-between gap-2 mb-1.5">
-                            <label for="envVehicleVacation" class="text-sm font-bold text-slate-700">방학</label>
-                            <span id="envVehicleVacationVal" class="env-slider-val text-sm font-black text-orange-600 tabular-nums">26<span class="text-xs font-bold text-slate-400 ml-0.5">대</span></span>
+                        <div class="env-slider-row">
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <label for="envVehicleSundayHoliday" class="font-bold">일/공휴일</label>
+                                <span id="envVehicleSundayHolidayVal" class="env-slider-val font-black tabular-nums">26<span class="text-xs font-bold ml-0.5">대</span></span>
+                            </div>
+                            <input type="range" id="envVehicleSundayHoliday" min="1" max="30" step="1" value="26"
+                                class="env-progress-slider w-full"
+                                style="--env-pct:86.21%;"
+                                oninput="onEnvVehicleSliderInput(this)" />
+                            <div class="env-slider-minmax flex justify-between text-[10px] font-semibold mt-0.5 px-0.5"><span>1</span><span>30</span></div>
                         </div>
-                        <input type="range" id="envVehicleVacation" min="1" max="30" step="1" value="26"
-                            class="env-progress-slider w-full"
-                            style="--env-pct:86.21%;"
-                            oninput="onEnvVehicleSliderInput(this)" />
-                        <div class="flex justify-between text-[10px] font-semibold text-slate-400 mt-0.5 px-0.5"><span>1</span><span>30</span></div>
+                        <div class="env-slider-row">
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <label for="envVehicleVacation" class="font-bold">방학</label>
+                                <span id="envVehicleVacationVal" class="env-slider-val font-black tabular-nums">26<span class="text-xs font-bold ml-0.5">대</span></span>
+                            </div>
+                            <input type="range" id="envVehicleVacation" min="1" max="30" step="1" value="26"
+                                class="env-progress-slider w-full"
+                                style="--env-pct:86.21%;"
+                                oninput="onEnvVehicleSliderInput(this)" />
+                            <div class="env-slider-minmax flex justify-between text-[10px] font-semibold mt-0.5 px-0.5"><span>1</span><span>30</span></div>
+                        </div>
                     </div>
                 </div>
                 </div>
@@ -6273,11 +6308,14 @@ main{padding-top:18px !important;}
                     배차시간설정
                 </div>
                 <p class="text-[11px] font-semibold text-slate-500 mb-3 leading-relaxed">오전 1~3회 (04:45[6분] / 07:16 / 10:19[7분]) · 오후 4~6회 (13:07 / 16:02 / 19:14 · 7분 간격) · 순번 1~29</p>
-                <div class="flex flex-wrap gap-1.5 mb-2.5" id="envDispatchTimeDayTabs">
-                    <button type="button" data-day="weekday" onclick="switchEnvDispatchTimeDay('weekday')" class="env-time-day-tab px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition">평일</button>
-                    <button type="button" data-day="saturday" onclick="switchEnvDispatchTimeDay('saturday')" class="env-time-day-tab px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition">토요일</button>
-                    <button type="button" data-day="sundayHoliday" onclick="switchEnvDispatchTimeDay('sundayHoliday')" class="env-time-day-tab px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition">일/공휴일</button>
-                    <button type="button" data-day="vacation" onclick="switchEnvDispatchTimeDay('vacation')" class="env-time-day-tab px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition">방학</button>
+                <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2.5">
+                    <div class="flex flex-wrap gap-1.5" id="envDispatchTimeDayTabs">
+                        <button type="button" data-day="weekday" onclick="switchEnvDispatchTimeDay('weekday')" class="env-time-day-tab px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition">평일</button>
+                        <button type="button" data-day="saturday" onclick="switchEnvDispatchTimeDay('saturday')" class="env-time-day-tab px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition">토요일</button>
+                        <button type="button" data-day="sundayHoliday" onclick="switchEnvDispatchTimeDay('sundayHoliday')" class="env-time-day-tab px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition">일/공휴일</button>
+                        <button type="button" data-day="vacation" onclick="switchEnvDispatchTimeDay('vacation')" class="env-time-day-tab px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition">방학</button>
+                    </div>
+                    <button type="button" onclick="applyDefaultTimesToCurrentDraft()" class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 transition">기본시간(7분간격) 적용</button>
                 </div>
                 <div id="envDispatchTimeStatusBox" class="mb-2.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] space-y-1.5"></div>
                 <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
@@ -14714,9 +14752,42 @@ function getMonthlyOffAllDriverNames(){
                     }
                     day[shift] = arr;
                 });
+                // 구 기본값(07:15/09:45/13:24/15:54/18:24, 6분간격)만 들어있는 경우 새 시작값+7분간격으로 자동 갱신
+                const legacyStarts = {
+                    morning2: '07:15',
+                    morning3: '09:45',
+                    afternoon: '13:24',
+                    afternoon2: '15:54',
+                    afternoon3: '18:24'
+                };
+                Object.keys(legacyStarts).forEach(sh => {
+                    if (Array.isArray(day[sh]) && day[sh][0] === legacyStarts[sh]) {
+                        const baseMin = parseHHMMToMinutes(legacyStarts[sh]);
+                        const isUneditedLegacy = day[sh].every((v, idx) => v === formatMinutesToHHMM(baseMin + idx * 6));
+                        if (isUneditedLegacy) {
+                            day[sh] = buildDefaultDispatchTimes(sh);
+                        }
+                    }
+                });
             }
             return day;
         }
+
+        function applyDefaultTimesToCurrentDraft() {
+            const draft = ensureEnvDispatchTimeDraft();
+            const day = __envDispatchTimeDay;
+            const activeLimit = getEnvModalVehicleCountForDay(day);
+            const cntKey = String(activeLimit);
+            if (!draft.byCount[day]) draft.byCount[day] = {};
+            const cur = cloneDayTimes(getDraftDayTimesForCount(day, activeLimit));
+            ['morning2', 'morning3', 'afternoon', 'afternoon2', 'afternoon3'].forEach(sh => {
+                cur[sh] = buildDefaultDispatchTimes(sh);
+            });
+            draft.byCount[day][cntKey] = cur;
+            draft.dirtyKeys[day + '|' + cntKey] = true;
+            renderEnvDispatchTimeList();
+        }
+        window.applyDefaultTimesToCurrentDraft = applyDefaultTimesToCurrentDraft;
 
         const DISPATCH_TIME_DAY_LABELS = {
             weekday: '평일',
