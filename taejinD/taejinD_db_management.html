@@ -5732,7 +5732,7 @@ main{padding-top:18px !important;}
         payload.vehicleCounts = JSON.parse(JSON.stringify(countsObj));
         payload.vehicleCounts.updatedAtMs = updatedAtMs;
       }
-      await withTimeout(setDoc(ref, payload, { merge: true }), 8000);
+      await withTimeout(setDoc(ref, payload), 8000);
       window.__envSettingsServerSyncedAt = updatedAtMs;
       return { ok: true, updatedAtMs: updatedAtMs };
     } catch (e) {
@@ -5760,10 +5760,12 @@ main{padding-top:18px !important;}
             localTs = Number(lObj && lObj.updatedAtMs) || 0;
           }
         } catch (e) {}
-        if (force || !localStorage.getItem('taejin_dispatch_env_times') || serverTs >= localTs) {
-          const toStore = JSON.parse(JSON.stringify(data.dispatchTimes));
-          if (serverTs && !toStore.updatedAtMs) toStore.updatedAtMs = serverTs;
-          localStorage.setItem('taejin_dispatch_env_times', JSON.stringify(toStore));
+        const toStore = JSON.parse(JSON.stringify(data.dispatchTimes));
+        if (serverTs && !toStore.updatedAtMs) toStore.updatedAtMs = serverTs;
+        const prevRaw = localStorage.getItem('taejin_dispatch_env_times') || '';
+        const nextRaw = JSON.stringify(toStore);
+        if (force || prevRaw !== nextRaw) {
+          localStorage.setItem('taejin_dispatch_env_times', nextRaw);
           if (typeof window.getDispatchEnvTimes === 'function') window.getDispatchEnvTimes();
           else window.__dispatchEnvTimes = toStore;
           changed = true;
@@ -5779,10 +5781,12 @@ main{padding-top:18px !important;}
             localCTs = Number(cObj && cObj.updatedAtMs) || 0;
           }
         } catch (e) {}
-        if (force || !localStorage.getItem('taejin_dispatch_env_vehicle_counts') || serverTs >= localCTs) {
-          const cStore = JSON.parse(JSON.stringify(data.vehicleCounts));
-          if (serverTs && !cStore.updatedAtMs) cStore.updatedAtMs = serverTs;
-          localStorage.setItem('taejin_dispatch_env_vehicle_counts', JSON.stringify(cStore));
+        const cStore = JSON.parse(JSON.stringify(data.vehicleCounts));
+        if (serverTs && !cStore.updatedAtMs) cStore.updatedAtMs = serverTs;
+        const prevCRaw = localStorage.getItem('taejin_dispatch_env_vehicle_counts') || '';
+        const nextCRaw = JSON.stringify(cStore);
+        if (force || prevCRaw !== nextCRaw) {
+          localStorage.setItem('taejin_dispatch_env_vehicle_counts', nextCRaw);
           if (typeof window.getDispatchEnvVehicleCounts === 'function') window.getDispatchEnvVehicleCounts();
           else window.__dispatchEnvVehicleCounts = cStore;
           changed = true;
@@ -15293,7 +15297,7 @@ function getMonthlyOffAllDriverNames(){
             if (typeof lucide !== 'undefined') lucide.createIcons();
             try {
                 if (typeof window.loadDispatchEnvSettingsFromDB === 'function') {
-                    window.loadDispatchEnvSettingsFromDB({ skipRender: true }).then(function (res) {
+                    window.loadDispatchEnvSettingsFromDB({ force: true, skipRender: true }).then(function (res) {
                         if (!res || !res.ok || !res.changed) return;
                         const hasDirty = __envDispatchTimeDraft && __envDispatchTimeDraft.dirtyKeys && Object.keys(__envDispatchTimeDraft.dirtyKeys).length > 0;
                         if (hasDirty) return;
