@@ -5732,21 +5732,27 @@ main{padding-top:18px !important;}
         payload.vehicleCounts = JSON.parse(JSON.stringify(countsObj));
         payload.vehicleCounts.updatedAtMs = updatedAtMs;
       }
-      await withTimeout(setDoc(ref, payload), 8000);
+      await withTimeout(setDoc(ref, payload), 15000);
       window.__envSettingsServerSyncedAt = updatedAtMs;
+      window.__envSettingsSyncState = 'synced';
       return { ok: true, updatedAtMs: updatedAtMs };
     } catch (e) {
       console.warn('[환경설정] 서버 저장 실패:', e && e.message);
+      window.__envSettingsSyncState = 'error';
       return { ok: false, error: e && e.message };
     }
   };
 
   window.loadDispatchEnvSettingsFromDB = async function (options) {
     const force = !!(options && options.force);
+    window.__envSettingsSyncState = 'loading';
     try {
       const ref = doc(db, 'taejinDSchedules', ENV_SETTINGS_DOC_ID);
-      const snap = await withTimeout(getDoc(ref), 6000);
-      if (!snap || !snap.exists()) return { ok: true, empty: true };
+      const snap = await withTimeout(getDoc(ref), 15000);
+      if (!snap || !snap.exists()) {
+        window.__envSettingsSyncState = 'empty';
+        return { ok: true, empty: true };
+      }
       const data = snap.data() || {};
       const serverTs = Number(data.updatedAtMs) || 0;
       let changed = false;
@@ -5794,8 +5800,11 @@ main{padding-top:18px !important;}
       }
 
       window.__envSettingsServerSyncedAt = serverTs || Date.now();
+      window.__envSettingsSyncState = 'synced';
       if (changed && !(options && options.skipRender)) {
         try {
+          window.__forceClearSimCache = true;
+          if (typeof window.clearMonthlySimCache === 'function') window.clearMonthlySimCache();
           if (typeof window.renderAllViews === 'function') window.renderAllViews();
           else {
             if (typeof window.renderAllWeeklyView === 'function') window.renderAllWeeklyView();
@@ -5805,8 +5814,11 @@ main{padding-top:18px !important;}
       }
       return { ok: true, changed: changed, updatedAtMs: serverTs };
     } catch (e) {
-      console.warn('[환경설정] 서버 불러오기 실패:', e && e.message);
-      return { ok: false, error: e && e.message };
+      const errCode = (e && (e.code || e.message)) ? String(e.code || e.message) : 'unknown';
+      console.warn('[환경설정] 서버 불러오기 실패:', errCode);
+      window.__envSettingsSyncState = 'error';
+      window.__envSettingsSyncError = errCode;
+      return { ok: false, error: errCode };
     }
   };
 
@@ -10306,7 +10318,12 @@ main{padding-top:18px !important;}
                     return;
                 }
                 setWelcomeLoadStatus('loading', '문서 적용 중: ' + preloaded.key);
-                const ok = await window.loadCurrentDataFromDB({ silent: true, year: y, month: m, preloaded: preloaded });
+                const [ok] = await Promise.all([
+                    window.loadCurrentDataFromDB({ silent: true, year: y, month: m, preloaded: preloaded }),
+                    (typeof window.loadDispatchEnvSettingsFromDB === 'function')
+                        ? window.loadDispatchEnvSettingsFromDB({ force: true, skipRender: true }).catch(() => null)
+                        : Promise.resolve(null)
+                ]);
                 clearInterval(searchTimer);
 
                 // 년·월 반영 후 전체 탭을 새로고침처럼 재적용
@@ -14901,10 +14918,20 @@ function getMonthlyOffAllDriverNames(){
                 }).join(' ')
                 : '<span class="text-[10px] text-slate-400 font-semibold">없음 (저장 시 현재 대수로 저장됩니다)</span>';
 
+            const syncState = window.__envSettingsSyncState || '';
+            const syncBadge = syncState === 'synced'
+                ? '<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 font-bold text-[10px]">서버 동기화 ✓</span>'
+                : (syncState === 'loading'
+                    ? '<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 font-bold text-[10px]">서버 확인 중…</span>'
+                    : (syncState === 'empty'
+                        ? '<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-50 text-slate-500 border border-slate-200 font-bold text-[10px]">서버 미저장</span>'
+                        : (syncState === 'error'
+                            ? '<button type="button" onclick="retryEnvSettingsSync()" title="' + String(window.__envSettingsSyncError || '다시 시도').replace(/"/g, '&quot;') + '" class="inline-flex items-center px-1.5 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[10px] cursor-pointer">서버 연결 확인' + (window.__envSettingsSyncError ? ' (' + String(window.__envSettingsSyncError).slice(0, 18) + ')' : '') + '</button>'
+                            : '')));
             box.innerHTML =
                 '<div class="flex items-center justify-between gap-2 flex-wrap">' +
                     '<span class="font-black text-slate-800">' + dayLabel + ' · <span class="text-orange-600">' + activeLimit + '대</span> 배차시간</span>' +
-                    statusBadge +
+                    '<span class="inline-flex items-center gap-1 flex-wrap">' + syncBadge + statusBadge + '</span>' +
                 '</div>' +
                 '<div class="flex items-center gap-1.5 flex-wrap pt-1 border-t border-slate-100">' +
                     '<span class="text-[10px] font-bold text-slate-500 shrink-0">저장된 대수:</span>' +
@@ -14954,6 +14981,35 @@ function getMonthlyOffAllDriverNames(){
             renderEnvDispatchTimeStatusBox();
         }
 
+        function retryEnvSettingsSync() {
+            if (typeof window.loadDispatchEnvSettingsFromDB !== 'function') return;
+            window.__envSettingsSyncState = 'loading';
+            window.__envSettingsSyncError = '';
+            renderEnvDispatchTimeStatusBox();
+            window.loadDispatchEnvSettingsFromDB({ force: true, skipRender: true }).then(function (res) {
+                if (res && res.ok) {
+                    const freshCounts = getDispatchEnvVehicleCounts();
+                    const idMap = {
+                        envVehicleWeekday: freshCounts.weekday,
+                        envVehicleSaturday: freshCounts.saturday,
+                        envVehicleSundayHoliday: freshCounts.sundayHoliday,
+                        envVehicleVacation: freshCounts.vacation
+                    };
+                    Object.keys(idMap).forEach(function (id) {
+                        const el = document.getElementById(id);
+                        if (el && idMap[id] != null) {
+                            el.value = idMap[id];
+                            if (typeof onEnvVehicleSliderInput === 'function') onEnvVehicleSliderInput(el);
+                        }
+                    });
+                    __envDispatchTimeDraft = createDispatchTimeDraftFromSaved();
+                    renderEnvDispatchTimeList();
+                } else {
+                    renderEnvDispatchTimeStatusBox();
+                }
+            });
+        }
+        window.retryEnvSettingsSync = retryEnvSettingsSync;
         window.getDispatchEnvTimes = getDispatchEnvTimes;
         window.switchEnvDispatchTimeDay = switchEnvDispatchTimeDay;
         window.stepEnvDispatchTime = stepEnvDispatchTime;
@@ -15298,6 +15354,7 @@ function getMonthlyOffAllDriverNames(){
             try {
                 if (typeof window.loadDispatchEnvSettingsFromDB === 'function') {
                     window.loadDispatchEnvSettingsFromDB({ force: true, skipRender: true }).then(function (res) {
+                        if (typeof renderEnvDispatchTimeStatusBox === 'function') renderEnvDispatchTimeStatusBox();
                         if (!res || !res.ok || !res.changed) return;
                         const hasDirty = __envDispatchTimeDraft && __envDispatchTimeDraft.dirtyKeys && Object.keys(__envDispatchTimeDraft.dirtyKeys).length > 0;
                         if (hasDirty) return;
@@ -15393,7 +15450,11 @@ function getMonthlyOffAllDriverNames(){
             window.__dispatchEnvTimes = timesToSave;
             try {
                 if (typeof window.saveDispatchEnvSettingsToDB === 'function') {
-                    window.saveDispatchEnvSettingsToDB(timesToSave, counts);
+                    window.saveDispatchEnvSettingsToDB(timesToSave, counts).then(function (r) {
+                        if (r && !r.ok && typeof showDailyImageSaveToast === 'function') {
+                            showDailyImageSaveToast('서버 배차시간 저장 실패 (네트워크/권한 확인)');
+                        }
+                    });
                 }
             } catch (e) {}
             closeDispatchEnvSettingsModal();
