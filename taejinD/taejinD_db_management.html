@@ -6756,9 +6756,9 @@ main{padding-top:18px !important;}
                         <div id="monthlyAllOffMonthTitle" class="text-xs sm:text-sm font-bold text-brand-700">2026년 12월</div>
                     </div>
                     <div class="flex items-center gap-2">
-                        <button type="button" onclick="copyMonthlyAllOffToClipboard()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer">
-                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                            <span>엑셀 표 복사</span>
+                        <button type="button" onclick="openMonthlyAllOffInExcel()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer">
+                            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                            <span>엑셀로 보기</span>
                         </button>
                     </div>
                 </div>
@@ -20899,6 +20899,63 @@ function getMonthlyOffAllDriverNames(){
         }
         window.renderMonthlyAllOffView = renderMonthlyAllOffView;
 
+        function openMonthlyAllOffInExcel() {
+            const tbl = document.getElementById('monthlyAllOffTable');
+            if (!tbl) return;
+            const fileName = `월간전체휴무현황표_${currentYear}년_${String(currentMonth).padStart(2, '0')}월.xlsx`;
+            try {
+                if (typeof XLSX !== 'undefined' && XLSX.utils && typeof XLSX.write === 'function') {
+                    const wb = XLSX.utils.table_to_book(tbl, { sheet: `${currentYear}년${currentMonth}월`, raw: false });
+                    const sheetName = wb.SheetNames[0];
+                    const ws = wb.Sheets[sheetName];
+                    if (ws && ws['!ref']) {
+                        const range = XLSX.utils.decode_range(ws['!ref']);
+                        const cols = [];
+                        for (let c = 0; c <= range.e.c; c++) {
+                            if (c === 0) cols.push({ wch: 7 });
+                            else if (c === 1) cols.push({ wch: 9 });
+                            else if (c === 2) cols.push({ wch: 11 });
+                            else if (c === 3) cols.push({ wch: 7 });
+                            else if (c === 4) cols.push({ wch: 8 });
+                            else cols.push({ wch: 5 });
+                        }
+                        ws['!cols'] = cols;
+                    }
+                    const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+                    const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+                    if (typeof downloadFile === 'function') {
+                        downloadFile(blob, fileName);
+                    } else {
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = fileName;
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                        setTimeout(() => URL.revokeObjectURL(url), 1500);
+                    }
+                    if (typeof showToast === 'function') {
+                        showToast(`${currentYear}년 ${currentMonth}월 전체 휴무 현황표를 엑셀 파일로 열었습니다.`, 'success');
+                    }
+                    return;
+                }
+            } catch (e) {
+                console.warn('[엑셀로 보기] XLSX 변환 실패, HTML 엑셀로 폴백:', e);
+            }
+            const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body>${tbl.outerHTML}</body></html>`;
+            const blob = new Blob(['\uFEFF' + html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName.replace(/\.xlsx$/, '.xls');
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+        }
+        window.openMonthlyAllOffInExcel = openMonthlyAllOffInExcel;
+
         function copyMonthlyAllOffToClipboard() {
             const tbl = document.getElementById('monthlyAllOffTable');
             if (!tbl) return;
@@ -21327,15 +21384,15 @@ function getMonthlyOffAllDriverNames(){
 
             statsHead.innerHTML = `<tr class="bg-slate-100 border-b border-slate-200">
                 <th class="sticky left-0 z-10 bg-slate-100 px-2 py-2 min-w-[82px]">기사명</th>
+                <th class="px-1 py-2 min-w-[40px] border-l border-slate-300">오전</th>
+                <th class="px-1 py-2 min-w-[40px] bg-sky-50 text-sky-700">오후</th>
+                <th class="px-1 py-2 min-w-[40px] bg-emerald-50 text-emerald-700">근무</th>
+                <th class="px-1 py-2 min-w-[40px] bg-rose-50 text-rose-700 border-r-2 border-slate-300">휴무</th>
                 ${Array.from({length:totalDays}, (_,i) => {
                     const d=i+1, dow=getDayOfWeekStr(currentYear,currentMonth,d);
                     const cls=dow==='일'?'text-rose-600':dow==='토'?'text-blue-600':'text-slate-500';
                     return `<th class="px-1 py-1 min-w-[44px] border-l border-slate-300 ${d===1?'border-l-0':''}"><div>${currentMonth}.${d}</div><div class="text-[8px] ${cls}">${dow}</div></th>`;
                 }).join('')}
-                <th class="px-1 py-2 min-w-[40px]  ">오전</th>
-                <th class="px-1 py-2 min-w-[40px] bg-sky-50 text-sky-700">오후</th>
-                <th class="px-1 py-2 min-w-[40px] bg-emerald-50 text-emerald-700">근무</th>
-                <th class="px-1 py-2 min-w-[40px] bg-rose-50 text-rose-700">휴무</th>
             </tr>`;
 
             // 정규기사는 가나다순, 스페어는 반드시 스페어 1→2→3… 순번순으로 표시합니다.
@@ -21360,14 +21417,14 @@ function getMonthlyOffAllDriverNames(){
                 totalWork += work;
                 return `<tr class="border-b-2 border-slate-300 hover:bg-slate-50 ${isSpare?'bg-blue-50/20':''}">
                     <td class="sticky left-0 z-10 ${isSpare?'bg-blue-50/60 text-blue-700 blue-underline':'bg-white text-slate-700'} px-2 py-1.5 font-bold whitespace-nowrap border-b-2 border-slate-300">${name}</td>
+                    <td class="px-1 py-1.5 font-extrabold border-l border-b-2 border-slate-300">${morning}</td>
+                    <td class="px-1 py-1.5 font-extrabold text-sky-700 bg-sky-50/50 border-b-2 border-slate-300">${afternoon}</td>
+                    <td class="px-1 py-1.5 font-extrabold text-emerald-700 bg-emerald-50/50 border-b-2 border-slate-300">${work}</td>
+                    <td class="px-1 py-1.5 font-extrabold text-rose-700 bg-rose-50/50 border-r-2 border-b-2 border-slate-300">${off}</td>
                     ${days.map((x,idx) => `<td class="px-0.5 py-1 border-l border-b-2 border-slate-300 ${idx===0?'border-l-0':''}"><div class="flex items-center justify-center gap-0.5">
                         ${x.m ? '<span class="inline-flex items-center justify-center rounded   font-bold w-4 h-4" title="오전">전</span>' : '<span class="w-4 h-4"></span>'}
                         ${x.a ? '<span class="inline-flex items-center justify-center rounded bg-sky-100 text-sky-700 font-bold w-4 h-4" title="오후">후</span>' : '<span class="w-4 h-4"></span>'}
                     </div></td>`).join('')}
-                    <td class="px-1 py-1.5 font-extrabold  /50 border-b-2 border-slate-300">${morning}</td>
-                    <td class="px-1 py-1.5 font-extrabold text-sky-700 bg-sky-50/50 border-b-2 border-slate-300">${afternoon}</td>
-                    <td class="px-1 py-1.5 font-extrabold text-emerald-700 bg-emerald-50/50 border-b-2 border-slate-300">${work}</td>
-                    <td class="px-1 py-1.5 font-extrabold text-rose-700 bg-rose-50/50 border-b-2 border-slate-300">${off}</td>
                 </tr>`;
             }).join('');
 
