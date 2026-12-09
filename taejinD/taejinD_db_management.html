@@ -20362,8 +20362,8 @@ function getMonthlyOffAllDriverNames(){
 
             let totalDays = getDaysInMonth(currentYear, currentMonth);
             let headerHtml = `<tr class="bg-slate-100 border-b border-slate-200 text-center">
-                <th class="px-2 py-0.5 sticky left-0 bg-slate-100 z-20 font-bold text-[10px] min-w-[72px] w-[72px] whitespace-nowrap align-middle text-center">기사명</th>
-                <th class="px-1 py-0.5 sticky z-20 font-bold text-[10px] min-w-[36px] w-[36px] bg-rose-50 text-rose-800 border-r border-slate-200 align-middle text-center" style="left:72px;">휴무</th>`;
+                <th class="px-2 py-0.5 sticky left-0 bg-slate-100 z-20 font-bold text-[10px] min-w-[84px] w-[84px] whitespace-nowrap align-middle text-center">기사명</th>
+                <th class="px-1 py-0.5 sticky z-20 font-bold text-[10px] min-w-[36px] w-[36px] bg-rose-50 text-rose-800 border-r border-slate-200 align-middle text-center" style="left:84px;">휴무</th>`;
 
             for (let d = 1; d <= totalDays; d++) {
                 const dow = getDayOfWeekStr(currentYear, currentMonth, d);
@@ -20377,16 +20377,42 @@ function getMonthlyOffAllDriverNames(){
             }
             el.innerHTML = headerHtml + `</tr>`;
 
-            // 정규기사와 스페어를 완전히 분리: 정규 가나다순 → 스페어 1,2,3... 순번순
-            let drivers = [];
-            getAuthoritativeRegularDriverNames().forEach(name => drivers.push({ name, role: '정규기사', isSpare: false }));
-            getAuthoritativeSpareDriverNames().forEach(name => drivers.push({ name, role: '스페어', isSpare: true }));
+            // 정규기사는 조코드 순서(1조→2조→…), 스페어는 1,2,3... 순번순으로 표시
+            const parseJoSort = (jc) => {
+                const s = String(jc || '').trim();
+                let m = s.match(/^(\d+)\s*-\s*(\d+)$/);
+                if (m) return { g: Number(m[1]), n: Number(m[2]) };
+                m = s.match(/^(\d+)\s*조$/);
+                if (m) return { g: Number(m[1]), n: 999 };
+                return { g: 999, n: 999 };
+            };
+            let regularDrivers = getAuthoritativeRegularDriverNames().map(name => {
+                const cleanName = name.replace('(S)','').trim();
+                const joCode = (typeof getJoCodeForDriverName === 'function')
+                    ? String(getJoCodeForDriverName(cleanName) || '').trim()
+                    : '';
+                return { name, cleanName, joCode, joSort: parseJoSort(joCode), role: '정규기사', isSpare: false };
+            });
+            regularDrivers.sort((a, b) => {
+                if (a.joSort.g !== b.joSort.g) return a.joSort.g - b.joSort.g;
+                if (a.joSort.n !== b.joSort.n) return a.joSort.n - b.joSort.n;
+                return a.cleanName.localeCompare(b.cleanName, 'ko');
+            });
+            let spareDrivers = getAuthoritativeSpareDriverNames().map(name => ({
+                name,
+                cleanName: name.replace('(S)','').trim(),
+                joCode: '',
+                role: '스페어',
+                isSpare: true
+            }));
+            let drivers = [...regularDrivers, ...spareDrivers];
 
             let bodyHtml = '';
             drivers.forEach(drv => {
-                let cleanName = drv.name.replace('(S)','').trim();
+                let cleanName = drv.cleanName || drv.name.replace('(S)','').trim();
                 let isSpare = !!drv.isSpare;
-                let displayName = isSpare ? `<span class="text-blue-600 font-bold blue-underline">${cleanName}</span>` : `<span class="text-slate-950 font-bold">${cleanName}</span>`;
+                let joLabel = (!isSpare && drv.joCode) ? `<span class="text-[9px] font-semibold text-slate-500">(${drv.joCode})</span>` : '';
+                let displayName = isSpare ? `<span class="text-blue-600 font-bold blue-underline">${cleanName}</span>` : `<span class="text-slate-950 font-bold">${cleanName}</span>${joLabel}`;
 
                 let offCount = 0, cells = '';
                 for (let d = 1; d <= totalDays; d++) {
@@ -20420,11 +20446,11 @@ function getMonthlyOffAllDriverNames(){
                     }
                 }
                 
-                let nameStyleClass = "px-2 py-0.5 font-bold text-slate-950 sticky left-0 z-10 bg-white text-center whitespace-nowrap min-w-[72px] w-[72px] align-middle";
+                let nameStyleClass = "px-2 py-0.5 font-bold text-slate-950 sticky left-0 z-10 bg-white text-center whitespace-nowrap min-w-[84px] w-[84px] align-middle";
 
                 bodyHtml += `<tr class="hover:bg-slate-50 border-b border-slate-100 text-[10px] text-center">
                     <td class="${nameStyleClass}">${displayName}</td>
-                    <td class="px-1 py-0 text-center font-bold text-rose-700 bg-rose-50 border-r border-slate-200 align-middle sticky z-10 min-w-[36px] w-[36px]" style="left:72px;">${offCount}</td>
+                    <td class="px-1 py-0 text-center font-bold text-rose-700 bg-rose-50 border-r border-slate-200 align-middle sticky z-10 min-w-[36px] w-[36px]" style="left:84px;">${offCount}</td>
                     ${cells}
                 </tr>`;
             });
