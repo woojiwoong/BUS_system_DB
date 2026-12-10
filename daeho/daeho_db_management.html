@@ -10,7 +10,7 @@
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>태진여객 배차 및 휴무 관리 시스템 - DB Ver 3.2</title>
+    <title>태진여객 배차 및 휴무 관리 시스템 - DB Ver 4.1</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Lucide Icons -->
@@ -2924,7 +2924,7 @@ main{padding-top:18px !important;}
       </div>
       <h1 style="color: white; font-size: 1.25rem; font-weight: 700; margin: 0 0 4px 0;">대호교통</h1>
       <p style="color: rgba(255,255,255,0.8); font-size: 0.875rem; margin: 0;">배차 및 휴무 관리 시스템</p>
-      <p style="color: rgba(255,255,255,0.55); font-size: 0.7rem; margin: 4px 0 0 0; letter-spacing: 0.02em;">DB Ver 3.2</p>
+      <p style="color: rgba(255,255,255,0.55); font-size: 0.7rem; margin: 4px 0 0 0; letter-spacing: 0.02em;">DB Ver 4.1</p>
     </div>
 
     <div style="padding: 28px 24px 24px;">
@@ -2972,7 +2972,7 @@ main{padding-top:18px !important;}
                             <h1 class="text-xl sm:text-2xl font-black tracking-tight text-white">
                                 대호교통
                             </h1>
-                            <span class="text-[10px] sm:text-xs text-brand-300 font-semibold tracking-wide pl-0.5 mt-1">DB Ver 3.2</span>
+                            <span class="text-[10px] sm:text-xs text-brand-300 font-semibold tracking-wide pl-0.5 mt-1">DB Ver 4.1</span>
                         </div>
                         <div class="flex flex-col items-end gap-1">
                             <span class="text-xs sm:text-sm px-3 py-0.5 bg-brand-800 text-gold-400 border border-gold-500/30 rounded-full font-bold shadow-inner">
@@ -3030,7 +3030,7 @@ main{padding-top:18px !important;}
                     <i data-lucide="clipboard-list"></i><span>월간 휴무 대장</span>
                 </button>
                 <button onclick="switchTab('monthlyOffList')" id="tab-monthlyOffList" class="tab-btn premium-tab">
-                    <i data-lucide="list-checks"></i><span>휴무자명단작성</span>
+                    <i data-lucide="list-checks"></i><span>다음달배차등록</span>
                 </button>
                 <button onclick="switchTab('info')" id="tab-info" class="tab-btn premium-tab">
                     <i data-lucide="bus-front"></i><span>정규/스페어 정보</span>
@@ -3348,7 +3348,7 @@ main{padding-top:18px !important;}
                 <div class="rounded-2xl border border-slate-200 bg-white shadow-sm p-3 sm:p-5">
                     <div class="mb-3">
                         <div class="text-sm font-bold text-slate-700">차량별 정규기사 · 스페어</div>
-                        <div class="monthly-off-note mt-1">차량별 정규기사를 콤보박스에서 선택합니다. 스페어는 아래 칸에 입력합니다. 저장은 「휴무자명단작성」 탭 우측 하단의 빨간 「저장」 버튼을 사용하세요.</div>
+                        <div class="monthly-off-note mt-1">차량별 정규기사를 콤보박스에서 선택합니다. 스페어는 아래 칸에 입력합니다. 저장은 「다음달배차등록」 탭 우측 하단의 빨간 「저장」 버튼을 사용하세요.</div>
                     </div>
 
                     <div class="monthly-off-list-wrap">
@@ -3391,7 +3391,7 @@ main{padding-top:18px !important;}
                     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                         <div>
                             <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
-                                <i data-lucide="list-checks" class="w-5 h-5 text-brand-600"></i> 휴무자명단작성
+                                <i data-lucide="list-checks" class="w-5 h-5 text-brand-600"></i> 다음달배차등록
                             </h2>
                             <div id="monthlyOffListMonthTitle" class="text-xs sm:text-sm font-bold text-brand-700 mt-1"></div>
                         </div>
@@ -3576,7 +3576,7 @@ main{padding-top:18px !important;}
     </div>
 
     <!-- 범용 모달 -->
-    <div id="customModal" class="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center hidden p-4">
+    <div id="customModal" class="fixed inset-0 bg-slate-900/50 flex items-center justify-center hidden p-4" style="z-index:90;">
         <div class="bg-white rounded-2xl p-5 max-w-sm w-full shadow-2xl border border-slate-100 text-center">
             <div class="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-3" id="modalIcon">
                 <i data-lucide="download" class="w-6 h-6"></i>
@@ -3625,7 +3625,7 @@ main{padding-top:18px !important;}
                                 <label class="wp-label" for="wpOrient">용지 방향</label>
                                 <select id="wpOrient" class="wp-select" onchange="wpOnOptionChange()">
                                     <option value="auto">자동</option>
-                                    <option value="portrait">세로</option>
+                                    <option value="portrait" selected>세로</option>
                                     <option value="landscape">가로</option>
                                 </select>
                             </div>
@@ -3633,7 +3633,7 @@ main{padding-top:18px !important;}
                                 <label class="wp-label" for="wpMargin">여백</label>
                                 <select id="wpMargin" class="wp-select" onchange="wpOnOptionChange()">
                                     <option value="0">없음</option>
-                                    <option value="5">좁게 (5mm)</option>
+                                    <option value="5" selected>좁게 (5mm)</option>
                                     <option value="10">보통 (10mm)</option>
                                     <option value="15">넓게 (15mm)</option>
                                 </select>
@@ -3686,20 +3686,61 @@ main{padding-top:18px !important;}
     </div>
 
     <!-- 주별 이미지 저장 옵션 모달 -->
-    <div id="weeklyImageSelectModal" class="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center hidden p-4 backdrop-blur-xs">
-        <div class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl border border-slate-100">
-            <div class="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-3">
-                <i data-lucide="image" class="w-6 h-6"></i>
-            </div>
-            <h3 class="text-base font-bold text-slate-800 mb-1 text-center">주별 이미지 저장</h3>
-            <p class="text-xs text-slate-600 mb-4 text-center">저장할 주차를 선택하거나 전체를 ZIP으로 묶어 저장하세요.</p>
-            <div id="weeklyImageListContainer" class="space-y-2 mb-4 max-h-56 overflow-y-auto pr-1"></div>
-            <div class="flex gap-2">
-                <button onclick="closeWeeklyImageSelectModal()" class="flex-1 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold rounded-lg shadow-xs transition-all">취소</button>
-                <button onclick="downloadAllWeeklyImagesAsZip()" class="flex-1 py-2.5 bg-indigo-700 hover:bg-indigo-600 text-white text-xs font-semibold rounded-lg shadow-xs transition-all flex items-center justify-center gap-1.5">
-                    <i data-lucide="archive" class="w-4 h-4"></i>
-                    <span>전체 ZIP 저장</span>
+    <div id="weeklyImageSelectModal" class="fixed inset-0 bg-slate-900/65 z-50 flex items-center justify-center hidden p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200/80 overflow-hidden">
+            <div class="bg-gradient-to-r from-indigo-600 via-blue-600 to-sky-500 px-5 py-4 text-white flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-xs flex items-center justify-center shadow-inner">
+                        <i data-lucide="image" class="w-5 h-5 text-white"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-extrabold tracking-tight">주별 배차표 이미지 저장</h3>
+                        <p id="weeklyImageModalSubtitle" class="text-[11px] text-sky-100 font-medium">216×279mm 세로 표 · 주차별 또는 기간별 저장</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeWeeklyImageSelectModal()" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition-colors" aria-label="닫기">
+                    <i data-lucide="x" class="w-4 h-4 text-white"></i>
                 </button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-extrabold text-slate-700 flex items-center gap-1.5">
+                            <i data-lucide="calendar-range" class="w-3.5 h-3.5 text-indigo-600"></i>
+                            주차별 바로 저장
+                        </span>
+                        <span class="text-[10px] font-semibold text-slate-400">클릭 시 PNG 저장</span>
+                    </div>
+                    <div id="weeklyImageListContainer" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+                </div>
+
+                <div class="rounded-2xl bg-gradient-to-br from-indigo-100 via-blue-100/80 to-indigo-100 border border-indigo-200 p-3.5 shadow-inner">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <span class="text-xs font-extrabold text-indigo-900 flex items-center gap-1.5">
+                            <i data-lucide="calendar-check" class="w-3.5 h-3.5 text-indigo-600"></i>
+                            일자 기간 선택 저장
+                        </span>
+                        <span class="text-[10px] font-bold text-indigo-500 bg-white px-2 py-0.5 rounded-full border border-indigo-100">원하는 날짜 범위</span>
+                    </div>
+                    <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 mb-2.5">
+                        <select id="weeklyRangeStart" class="w-full px-2.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-400"></select>
+                        <span class="text-xs font-extrabold text-slate-400">~</span>
+                        <select id="weeklyRangeEnd" class="w-full px-2.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-400"></select>
+                    </div>
+                    <button type="button" id="weeklyRangeSaveBtn" onclick="saveCustomRangeWeeklyImage()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded-xl shadow-sm transition-all flex items-center justify-center gap-1.5">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span>선택 기간 이미지 저장</span>
+                    </button>
+                </div>
+
+                <div class="flex gap-2 pt-1">
+                    <button type="button" onclick="closeWeeklyImageSelectModal()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-all">닫기</button>
+                    <button type="button" onclick="downloadAllWeeklyImagesAsZip()" class="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold rounded-xl shadow-sm transition-all flex items-center justify-center gap-1.5">
+                        <i data-lucide="archive" class="w-4 h-4"></i>
+                        <span>전체 주차 ZIP 일괄 저장</span>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -6591,7 +6632,9 @@ function getMonthlyOffAllDriverNames(){
         function updateWeeklyDbSaveButton() {
             const printModal = document.getElementById('weeklyPrintModal');
             const printModalOpen = !!(printModal && !printModal.classList.contains('hidden'));
-            const modalOpen = isWelcomeModalOpen() || printModalOpen; // 주별이미지인쇄 모달 중에도 플로트 버튼 숨김
+            const imgSelectModal = document.getElementById('weeklyImageSelectModal');
+            const imgSelectModalOpen = !!(imgSelectModal && !imgSelectModal.classList.contains('hidden'));
+            const modalOpen = isWelcomeModalOpen() || printModalOpen || imgSelectModalOpen; // 주별이미지인쇄·주별이미지저장 모달 중 플로트 버튼 숨김
             const btn = document.getElementById('weeklyDbSaveBtn');
             if (btn) {
                 // 데이타 불러오기 모달 활성 시 비활성(숨김), 주별통합 탭일 때만 표시
@@ -8828,16 +8871,16 @@ function getMonthlyOffAllDriverNames(){
             }
 
             statsHead.innerHTML = `<tr class="bg-slate-100 border-b border-slate-200">
-                <th class="sticky left-0 z-10 bg-slate-100 px-2 py-2 min-w-[82px]">기사명</th>
+                <th class="sticky z-20 bg-slate-100 px-2 py-2 border-r border-slate-200" style="left:0px; width:82px; min-width:82px; max-width:82px;">기사명</th>
+                <th class="sticky z-20 bg-emerald-50 text-emerald-700 px-1 py-2 border-r border-slate-200" style="left:82px; width:40px; min-width:40px; max-width:40px;">근무</th>
+                <th class="sticky z-20 bg-slate-100 text-slate-700 px-1 py-2 border-r border-slate-200" style="left:122px; width:40px; min-width:40px; max-width:40px;">오전</th>
+                <th class="sticky z-20 bg-sky-50 text-sky-700 px-1 py-2 border-r border-slate-200" style="left:162px; width:40px; min-width:40px; max-width:40px;">오후</th>
+                <th class="sticky z-20 bg-rose-50 text-rose-700 px-1 py-2 border-r-2 border-slate-300" style="left:202px; width:40px; min-width:40px; max-width:40px;">휴무</th>
                 ${Array.from({length:totalDays}, (_,i) => {
                     const d=i+1, dow=getDayOfWeekStr(currentYear,currentMonth,d);
                     const cls=dow==='일'?'text-rose-600':dow==='토'?'text-blue-600':'text-slate-500';
                     return `<th class="px-1 py-1 min-w-[44px] border-l border-slate-300 ${d===1?'border-l-0':''}"><div>${currentMonth}.${d}</div><div class="text-[8px] ${cls}">${dow}</div></th>`;
                 }).join('')}
-                <th class="px-1 py-2 min-w-[40px]  ">오전</th>
-                <th class="px-1 py-2 min-w-[40px] bg-sky-50 text-sky-700">오후</th>
-                <th class="px-1 py-2 min-w-[40px] bg-emerald-50 text-emerald-700">근무</th>
-                <th class="px-1 py-2 min-w-[40px] bg-rose-50 text-rose-700">휴무</th>
             </tr>`;
 
             const entries = Object.entries(rows).map(([name, days]) => {
@@ -8854,15 +8897,15 @@ function getMonthlyOffAllDriverNames(){
             statsBody.innerHTML = entries.map(({name,days,morning,afternoon,work,off,isSpare}) => {
                 totalWork += work;
                 return `<tr class="border-b-2 border-slate-300 hover:bg-slate-50 ${isSpare?'bg-blue-50/20':''}">
-                    <td class="sticky left-0 z-10 ${isSpare?'bg-blue-50/60 text-blue-700 blue-underline':'bg-white text-slate-700'} px-2 py-1.5 font-bold whitespace-nowrap border-b-2 border-slate-300">${name}</td>
+                    <td class="sticky z-10 ${isSpare?'bg-blue-50 text-blue-700 blue-underline':'bg-white text-slate-700'} px-2 py-1.5 font-bold whitespace-nowrap border-r border-slate-200 border-b-2 border-b-slate-300" style="left:0px; width:82px; min-width:82px; max-width:82px;">${name}</td>
+                    <td class="sticky z-10 px-1 py-1.5 font-extrabold text-emerald-700 bg-emerald-50 border-r border-slate-200 border-b-2 border-b-slate-300" style="left:82px; width:40px; min-width:40px; max-width:40px;">${work}</td>
+                    <td class="sticky z-10 px-1 py-1.5 font-extrabold text-slate-800 bg-slate-50 border-r border-slate-200 border-b-2 border-b-slate-300" style="left:122px; width:40px; min-width:40px; max-width:40px;">${morning}</td>
+                    <td class="sticky z-10 px-1 py-1.5 font-extrabold text-sky-700 bg-sky-50 border-r border-slate-200 border-b-2 border-b-slate-300" style="left:162px; width:40px; min-width:40px; max-width:40px;">${afternoon}</td>
+                    <td class="sticky z-10 px-1 py-1.5 font-extrabold text-rose-700 bg-rose-50 border-r-2 border-r-slate-300 border-b-2 border-b-slate-300" style="left:202px; width:40px; min-width:40px; max-width:40px;">${off}</td>
                     ${days.map((x,idx) => `<td class="px-0.5 py-1 border-l border-b-2 border-slate-300 ${idx===0?'border-l-0':''}"><div class="flex items-center justify-center gap-0.5">
                         ${x.m ? '<span class="inline-flex items-center justify-center rounded   font-bold w-4 h-4" title="오전">전</span>' : '<span class="w-4 h-4"></span>'}
                         ${x.a ? '<span class="inline-flex items-center justify-center rounded bg-sky-100 text-sky-700 font-bold w-4 h-4" title="오후">후</span>' : '<span class="w-4 h-4"></span>'}
                     </div></td>`).join('')}
-                    <td class="px-1 py-1.5 font-extrabold  /50 border-b-2 border-slate-300">${morning}</td>
-                    <td class="px-1 py-1.5 font-extrabold text-sky-700 bg-sky-50/50 border-b-2 border-slate-300">${afternoon}</td>
-                    <td class="px-1 py-1.5 font-extrabold text-emerald-700 bg-emerald-50/50 border-b-2 border-slate-300">${work}</td>
-                    <td class="px-1 py-1.5 font-extrabold text-rose-700 bg-rose-50/50 border-b-2 border-slate-300">${off}</td>
                 </tr>`;
             }).join('');
 
@@ -10264,21 +10307,41 @@ function getMonthlyOffAllDriverNames(){
             downloadFile(blob, `엑셀저장_배차및휴무통계_${currentYear}년_${currentMonth}월.xlsx`);
         }
 
-        // 이미지 저장용 대한민국 공휴일 판별 (2026년 월력요항 기준)
+        // 대한민국 공휴일 판별 (매년 고정 공휴일 + 2026~2028년 음력/대체공휴일 포함)
         function isKoreanPublicHoliday(year, month, day) {
-            const holidays2026 = new Set([
-                '2026-01-01',
-                '2026-02-16','2026-02-17','2026-02-18',
-                '2026-03-01','2026-03-02',
-                '2026-05-05','2026-05-24','2026-05-25',
-                '2026-06-03','2026-06-06',
-                '2026-08-15','2026-08-17',
-                '2026-09-24','2026-09-25','2026-09-26',
-                '2026-10-03','2026-10-05','2026-10-09',
-                '2026-12-25'
+            const mm = String(month).padStart(2, '0');
+            const dd = String(day).padStart(2, '0');
+            const mmdd = `${mm}-${dd}`;
+            // 매년 고정 양력 공휴일 (신정 1.1, 삼일절 3.1, 어린이날 5.5, 현충일 6.6, 광복절 8.15, 개천절 10.3, 한글날 10.9, 성탄절 12.25)
+            const fixedHolidays = new Set([
+                '01-01', '03-01', '05-05', '06-06', '08-15', '10-03', '10-09', '12-25'
             ]);
-            const key = `${String(year).padStart(4,'0')}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
-            return holidays2026.has(key);
+            if (fixedHolidays.has(mmdd)) return true;
+
+            const variableHolidays = new Set([
+                // 2026년
+                '2026-02-16','2026-02-17','2026-02-18',
+                '2026-03-02',
+                '2026-05-24','2026-05-25',
+                '2026-06-03',
+                '2026-08-17',
+                '2026-09-24','2026-09-25','2026-09-26',
+                '2026-10-05',
+                // 2027년 (설날·대체공휴일·부처님오신날·추석 등)
+                '2027-02-06','2027-02-07','2027-02-08','2027-02-09',
+                '2027-05-13',
+                '2027-08-16',
+                '2027-09-14','2027-09-15','2027-09-16',
+                '2027-10-04','2027-10-11',
+                '2027-12-27',
+                // 2028년
+                '2028-01-26','2028-01-27','2028-01-28',
+                '2028-04-12',
+                '2028-05-02',
+                '2028-10-02','2028-10-03','2028-10-04','2028-10-05'
+            ]);
+            const key = `${String(year).padStart(4,'0')}-${mmdd}`;
+            return variableHolidays.has(key);
         }
 
         // 이미지 전체에 공통 적용: 우측 상단 저장일 + 공휴일 날짜 빨간색
@@ -10343,228 +10406,180 @@ function getMonthlyOffAllDriverNames(){
             });
         }
 
-        // 주간 배차표 카드 1개를 "일자별 배차 카드" 디자인의 이미지 Blob으로 만든다.
-        // (DAEHO·WEEKLY 배지 + 타이틀/부제 + 요일별 컬러 헤더 + 노선/오전/오후 표 + 휴무 목록 + 범례 + 저장일시)
-        // 개별 저장 / ZIP 저장 / 레거시 exportWeeklyImage가 모두 이 함수를 공용으로 사용한다.
+        // 주간 배차표 1개 주차를 카드/셀배경이미지/셀배경색 없는 순수 표 이미지 Blob으로 직접 Canvas에 그린다.
+        // html2canvas의 표 테두리 누락 및 세로 중앙정렬 오차를 없애기 위해 Canvas 2D API로 정밀 렌더링한다.
         async function captureWeeklyCardBlob(source, index) {
             const weekStart = Number(source && source.dataset && source.dataset.weekStart) || 1;
             const weekEnd = Number(source && source.dataset && source.dataset.weekEnd) || weekStart;
             const weekTitle = (source && source.dataset && source.dataset.weekTitle) || `${index + 1}주차`;
-            const dayCount = Math.max(1, weekEnd - weekStart + 1);
 
-            const esc = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
             const isHol = (y, m, d) => (typeof isKoreanPublicHoliday === 'function' && isKoreanPublicHoliday(y, m, d));
             const dowLabels = ['일', '월', '화', '수', '목', '금', '토'];
 
-            const refWidth = Math.max(900, dayCount * 300 + (dayCount - 1) * 10 + 48); // 글자 크기 계산 기준(변경 없음)
-            let targetWidth = refWidth;
-
-            const imageTarget = document.createElement('div');
-            imageTarget.style.width = targetWidth + 'px';
-            imageTarget.style.background = 'linear-gradient(180deg,#f8fafc 0%,#ffffff 120px)';
-            imageTarget.style.boxSizing = 'border-box';
-            imageTarget.style.padding = '28px 24px 22px';
-            imageTarget.style.fontFamily = "'Noto Sans KR', Arial, sans-serif";
-
-            // 우측 상단 저장일시
-            const savedAt = document.createElement('div');
-            const now = new Date();
-            const pad2 = n => String(n).padStart(2, '0');
-            savedAt.textContent = `이미지 저장일: ${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())} ${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
-            savedAt.style.cssText = 'font-size:16px;font-weight:600;color:#64748b;text-align:right;white-space:nowrap;margin:0 0 4px;width:100%;box-sizing:border-box;';
-            imageTarget.appendChild(savedAt);
-
-            // 상단 배지 + 타이틀 + 부제
-            const title = document.createElement('div');
-            title.innerHTML = `
-                <div style="text-align:center;margin-bottom:6px;">
-                    <div style="display:inline-block;padding:6px 16px;border-radius:999px;background:linear-gradient(135deg,#1e3a5f,#2758a0);color:#ffffff;font-size:17px;font-weight:800;letter-spacing:0.06em;">WEEKLY-SCHEDULE</div>
-                </div>
-                <div style="font-size:41px;font-weight:900;text-align:center;color:#0f172a;letter-spacing:-0.03em;line-height:1.2;">${currentYear}년 ${currentMonth}월 ${esc(weekTitle)}</div>
-                <div style="font-size:21px;font-weight:700;text-align:center;color:#64748b;margin:8px 0 20px;">${weekStart}일 ~ ${weekEnd}일 · 일자별 배차 카드</div>`;
-            imageTarget.appendChild(title);
-
-            // 요일별 일자 카드를 가로로 나열
-            const grid = document.createElement('div');
-            grid.style.display = 'grid';
-            grid.style.gridTemplateColumns = `repeat(${dayCount}, 1fr)`;
-            grid.style.gap = '10px';
-            grid.style.padding = '14px';
-            grid.style.background = 'transparent';
-            grid.style.border = '0';
-            grid.style.borderRadius = '0';
-            grid.style.boxSizing = 'border-box';
+            if (document.fonts && document.fonts.ready) {
+                try { await document.fonts.ready; } catch (e) {}
+            }
 
             let allBuses = [];
             getOrderedBusList(appData.routes).forEach(b => allBuses.push({ line: b.line, busNo: b.busNo }));
 
-            // 셀 폭에 맞춰 글자 크기를 자동 조절 (한 줄 표시, 셀 밖으로 넘치지 않게)
-            const cardPx = (refWidth - 48 - 28 - (dayCount - 1) * 10) / dayCount;
-            const tablePx = (cardPx - 12 - 2) * 0.88; // 표 가로 88%
-            const colPx = { line: tablePx * 0.26, shift: tablePx * 0.37 };
-            const fitFont = (text, colWidth, maxPx, minPx) => {
-                const t = String(text || '');
-                let units = 0;
-                for (const ch of t) units += /[\u3131-\uD79D]/.test(ch) ? 1.0 : (/[0-9A-Za-z]/.test(ch) ? 0.58 : 0.45);
-                if (!units) return maxPx;
-                const avail = Math.max(10, colWidth - 8);
-                return Math.max(minPx, Math.min(maxPx, Math.floor(avail / units)));
-            };
-            const ROW_H = 44; // 셀 행 높이 축소
-
-            // 표 가로폭 최소화: 글자 크기는 그대로 두고, 가장 긴 글자가 들어갈 만큼만 열 너비를 잡는다.
-            const unitsOf = t => {
-                let u = 0;
-                for (const ch of String(t || '')) u += /[\u3131-\uD79D]/.test(ch) ? 1.0 : (/[0-9A-Za-z]/.test(ch) ? 0.58 : 0.45);
-                return u;
-            };
-            let needLine = 2 * 18, needShift = 2 * 18; // 머리글(노선/오전/오후) 최소폭
-            for (let dd = weekStart; dd <= weekEnd; dd++) {
-                const dk = `${String(currentYear).substring(2)}-${String(currentMonth).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
-                const dData = getDailyAssignment(dk);
-                allBuses.forEach(bus => {
-                    const bb = (dData.busAssignments || []).find(x => x.line === bus.line && x.busNo === bus.busNo);
-                    const mm = bb ? String(bb.morningAssigned || '-').replace('(S)', '').trim() : '-';
-                    const aa = bb ? String(bb.afternoonAssigned || '-').replace('(S)', '').trim() : '-';
-                    const ln = String(bus.busNo);
-                    needLine = Math.max(needLine, unitsOf(ln) * (fitFont(ln, colPx.line, 28, 16) - 4));
-                    needShift = Math.max(needShift,
-                        unitsOf(mm) * (fitFont(mm, colPx.shift, 31, 17) - 6),
-                        unitsOf(aa) * (fitFont(aa, colPx.shift, 31, 17) - 6));
-                });
-            }
-            const lineW = Math.ceil(needLine) + 8;
-            const shiftW = Math.ceil(needShift) + 8;
-            const spinW = 38;
-
-            // 일자(날짜) · 휴무 영역 가로폭 축소: 카드 폭을 표 폭(회 열 포함) + 여유에 맞춘다.
-            // 날짜 머리글(예: 12월 31일)이 한 줄로 들어가도록 최소 폭을 둔다.
-            const cardW = Math.max(lineW + shiftW * 2 + spinW + 16, 176);
-            targetWidth = Math.max(760, dayCount * cardW + (dayCount - 1) * 10 + 48 + 28);
-            imageTarget.style.width = targetWidth + 'px';
-
-            for (let d = weekStart; d <= weekEnd; d++) {
-                const dateKey = `${String(currentYear).substring(2)}-${String(currentMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-                const dayData = getDailyAssignment(dateKey);
-                const dow = new Date(currentYear, currentMonth - 1, d).getDay();
-                const holiday = isHol(currentYear, currentMonth, d);
-                const isSun = dow === 0;
-                const isSat = dow === 6;
-                const dateColor = (isSun || holiday) ? '#dc2626' : (isSat ? '#2563eb' : '#0f172a');
-                const headBg = (isSun || holiday)
-                    ? 'linear-gradient(180deg,#fef2f2,#fee2e2)'
-                    : (isSat ? 'linear-gradient(180deg,#eff6ff,#dbeafe)' : 'linear-gradient(180deg,#f8fafc,#eef2f7)');
-                const cellBorder = (isSun || holiday) ? '#fecaca' : (isSat ? '#bfdbfe' : '#cbd5e1');
-
-                const cell = document.createElement('div');
-                cell.style.cssText = `background:transparent;border:0;border-radius:0;box-shadow:none;overflow:hidden;box-sizing:border-box;display:flex;flex-direction:column;`;
-
-                const offNames = (dayData.offList || []).map(name => String(name || '').replace('(S)', '').trim()).filter(Boolean);
-                const offText = offNames.length ? offNames.join(', ') : '-';
-
-                // 날짜 헤더
-                let html = `<div style="padding:10px 8px 8px;background:${headBg};border-bottom:1px solid ${cellBorder};text-align:center;">
-                    <div style="font-weight:900;font-size:29px;color:${dateColor};letter-spacing:-0.02em;line-height:1.2;">${currentMonth}월 ${d}일</div>
-                    <div style="margin-top:3px;font-size:22px;font-weight:800;color:${dateColor};opacity:.9;">(${dowLabels[dow]})</div>
-                </div>`;
-
-                // 휴무 목록
-                html += `<div style="padding:7px 8px;background:#f0fdf4;border-bottom:1px solid #bbf7d0;text-align:center !important;">
-                    <div style="font-size:20px;font-weight:900;color:#15803d;letter-spacing:0.02em;margin-bottom:3px;text-align:center;">휴무</div>
-                    <div style="font-size:22px;font-weight:700;color:#16a34a;line-height:1.35;word-break:keep-all;text-align:center;">${esc(offText)}</div>
-                </div>`;
-
-                // 노선 / 오전 / (회) / 오후 배차 표 — 일·공휴일만 회(스피너) 열
+            // 해당 주차 날짜 정보 수집 (기간 직접 선택 시에는 선택한 날짜만 표시, 주차별 저장은 일~토 7일 크기로 맞춤)
+            const isCustomRangeOnly = !!(source && source.dataset && source.dataset.customRangeOnly === '1');
+            const leadingEmptyDays = isCustomRangeOnly ? 0 : new Date(currentYear, currentMonth - 1, weekStart).getDay();
+            const trailingEmptyDays = isCustomRangeOnly ? 0 : (6 - new Date(currentYear, currentMonth - 1, weekEnd).getDay());
+            const buildDayInfo = (dayOffset, isOutMonth) => {
+                const dt = new Date(currentYear, currentMonth - 1, dayOffset);
+                const y = dt.getFullYear();
+                const m = dt.getMonth() + 1;
+                const d = dt.getDate();
+                const dow = dt.getDay();
+                const dateKey = `${String(y).substring(2)}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const holiday = isHol(y, m, d);
                 const isReducedImg = (typeof isReducedServiceDay === 'function')
-                    ? isReducedServiceDay(dateKey, currentYear)
-                    : (isSun || holiday);
-                const colW = isReducedImg
-                    ? { line: lineW + 'px', morning: shiftW + 'px', spin: spinW + 'px', afternoon: shiftW + 'px' }
-                    : { line: lineW + 'px', morning: shiftW + 'px', spin: '0px', afternoon: shiftW + 'px' };
-                const tableW = lineW + shiftW * 2 + (isReducedImg ? spinW : 0);
+                    ? isReducedServiceDay(dateKey, y)
+                    : (dow === 0 || holiday);
+                const span = isReducedImg ? 3 : 2;
+                return { y, m, d, dateKey, dow, holiday, isReducedImg, span, isOutMonth };
+            };
+            const daysInfo = [];
+            for (let i = 0; i < leadingEmptyDays; i++) {
+                daysInfo.push(buildDayInfo(weekStart - leadingEmptyDays + i, true));
+            }
+            for (let d = weekStart; d <= weekEnd; d++) {
+                daysInfo.push(buildDayInfo(d, false));
+            }
+            for (let i = 1; i <= trailingEmptyDays; i++) {
+                daysInfo.push(buildDayInfo(weekEnd + i, true));
+            }
 
-                html += `<div style="padding:8px 6px;flex:1;box-sizing:border-box;">
-                    <table style="width:${tableW}px;max-width:100%;margin:0 auto;border-collapse:collapse;table-layout:fixed;background:transparent !important;background-image:none !important;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;">
-                        <thead>
-                            <tr>
-                                <th style="width:${colW.line};text-align:center !important;vertical-align:middle !important;font-size:18px;font-weight:900;color:#334155;padding:12px 2px;border:1px solid #cbd5e1;background:transparent !important;background-image:none !important;line-height:1.15;">노선</th>
-                                <th style="width:${colW.morning};text-align:center !important;vertical-align:middle !important;font-size:18px;font-weight:900;color:#b45309;padding:12px 2px;border:1px solid #cbd5e1;background:transparent !important;background-image:none !important;line-height:1.15;">오전</th>
-                                ${isReducedImg ? `<th style="width:${colW.spin};text-align:center !important;vertical-align:middle !important;font-size:14px;font-weight:900;color:#be123c;padding:12px 2px;border:1px solid #cbd5e1;background:transparent !important;background-image:none !important;line-height:1.15;">회</th>` : ''}
-                                <th style="width:${colW.afternoon};text-align:center !important;vertical-align:middle !important;font-size:18px;font-weight:900;color:#c2410c;padding:12px 2px;border:1px solid #cbd5e1;background:transparent !important;background-image:none !important;line-height:1.15;">오후</th>
-                            </tr>
-                        </thead>
-                        <tbody>`;
+            // 주별통합 화면과 동일하게 같은 날 같은 교대 중복 제거
+            const weeklyShiftSeen = {};
+            const getWeeklyDisplayDriver = (dateKey, shift, rawAssignment) => {
+                if (!rawAssignment) return rawAssignment;
+                const clean = String(rawAssignment).replace('(S)', '').trim();
+                if (!clean || clean === '운행종료' || clean === '미정') return rawAssignment;
+                if (!weeklyShiftSeen[dateKey]) {
+                    weeklyShiftSeen[dateKey] = { morning: new Set(), afternoon: new Set() };
+                }
+                if (weeklyShiftSeen[dateKey][shift].has(clean)) return '운행종료';
+                weeklyShiftSeen[dateKey][shift].add(clean);
+                return rawAssignment;
+            };
 
-                allBuses.forEach(bus => {
-                    const b = (dayData.busAssignments || []).find(x => x.line === bus.line && x.busNo === bus.busNo);
-                    const m = b ? String(b.morningAssigned || '-').replace('(S)', '').trim() : '-';
-                    const a = b ? String(b.afternoonAssigned || '-').replace('(S)', '').trim() : '-';
-                    const mSpare = b && appData.spares.some(x => x.replace('(S)', '').trim() === m);
-                    const aSpare = b && appData.spares.some(x => x.replace('(S)', '').trim() === a);
-                    const lineColor = bus.line.includes('15') ? '#dc2626' : '#2563eb';
-                    const mColor = m === '운행종료' ? '#dc2626' : (mSpare ? '#2563eb' : '#0f172a');
-                    const aColor = a === '운행종료' ? '#dc2626' : (aSpare ? '#2563eb' : '#0f172a');
-                    const lineText = String(bus.busNo);
-                    const cellBase = `height:${ROW_H}px;text-align:center !important;vertical-align:middle !important;padding:0 2px;border:1px solid #e2e8f0;background:transparent !important;background-image:none !important;white-space:nowrap;overflow:hidden;box-sizing:border-box;line-height:${ROW_H - 2}px;`;
-                    const bothEndedImg = m.includes('운행종료') && a.includes('운행종료');
-                    let spinCell = '';
-                    if (isReducedImg) {
-                        if (bothEndedImg) {
-                            spinCell = `<td style="${cellBase}font-size:12px;font-weight:800;color:#94a3b8;background:transparent !important;background-image:none !important;">-</td>`;
+            // 날짜별 데이터 미리 준비 (열 너비 및 휴무자 행 높이 계산용)
+            const tableRowsData = allBuses.map(bus => {
+                const cellsByDay = daysInfo.map(info => {
+                    if (info.isOutMonth) {
+                        return { m: '', a: '', mSpare: false, aSpare: false, spinText: '', spinEnded: false, isOutMonth: true };
+                    }
+                    const dayData = getDailyAssignment(info.dateKey);
+                    const found = (dayData.busAssignments || []).find(x => x.line === bus.line && x.busNo === bus.busNo);
+                    const rawM = found ? found.morningAssigned : '-';
+                    const rawA = found ? found.afternoonAssigned : '-';
+                    const m = found ? String(getWeeklyDisplayDriver(info.dateKey, 'morning', rawM) || '-').replace('(S)', '').trim() : '-';
+                    const a = found ? String(getWeeklyDisplayDriver(info.dateKey, 'afternoon', rawA) || '-').replace('(S)', '').trim() : '-';
+                    const mSpare = !!(found && (appData.spares || []).some(x => String(x || '').replace('(S)', '').trim() === m));
+                    const aSpare = !!(found && (appData.spares || []).some(x => String(x || '').replace('(S)', '').trim() === a));
+                    let spinText = '';
+                    let spinEnded = false;
+                    if (info.isReducedImg) {
+                        const bothEnded = m.includes('운행종료') && a.includes('운행종료');
+                        if (bothEnded) {
+                            spinText = '-';
+                            spinEnded = true;
                         } else {
-                            const spinN = (typeof getMorningCellSpinner === 'function')
-                                ? getMorningCellSpinner(dateKey, bus.line, bus.busNo)
-                                : 0;
-                            spinCell = `<td style="${cellBase}font-size:18px;font-weight:900;color:#be123c;background:transparent !important;background-image:none !important;">${spinN}</td>`;
+                            spinText = String((typeof getMorningCellSpinner === 'function')
+                                ? getMorningCellSpinner(info.dateKey, bus.line, bus.busNo)
+                                : 0);
                         }
                     }
-                    html += `<tr style="height:${ROW_H}px;">
-                        <td style="${cellBase}font-size:${fitFont(lineText, colPx.line, 28, 16) - 4}px;font-weight:900;color:${lineColor};">${esc(bus.busNo)}</td>
-                        <td style="${cellBase}font-size:${fitFont(m, colPx.shift, 31, 17) - 6}px;font-weight:800;color:${mColor};">${esc(m)}</td>
-                        ${spinCell}
-                        <td style="${cellBase}font-size:${fitFont(a, colPx.shift, 31, 17) - 6}px;font-weight:800;color:${aColor};">${esc(a)}</td>
-                    </tr>`;
+                    return { m, a, mSpare, aSpare, spinText, spinEnded };
                 });
-                html += `</tbody></table></div>`;
-                cell.innerHTML = html;
-                grid.appendChild(cell);
+                return { bus, cellsByDay };
+            });
+
+            // 치수 설정 (논리 px) - 셀/칸은 컴팩트하게 줄이고 글자는 +2px 확대
+            const firstColW = 98;
+            const shiftColW = 88;
+            const spinColW = 40;
+            const headerRow1H = 40;
+            const headerRow2H = 36;
+            const bodyRowH = 44;
+
+            const fontFamily = "'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', Arial, sans-serif";
+            const measureCanvas = document.createElement('canvas');
+            const measureCtx = measureCanvas.getContext('2d');
+            measureCtx.font = `700 19px ${fontFamily}`;
+
+            // 휴무자 행 데이터 준비 (각 날짜 칸 너비를 넘지 않도록 자동 줄바꿈)
+            let maxOffLines = 1;
+            const offLinesByDay = daysInfo.map(info => {
+                if (info.isOutMonth) return [];
+                let offNames = (typeof getOffNamesForDateKey === 'function')
+                    ? getOffNamesForDateKey(info.dateKey)
+                    : (getDailyAssignment(info.dateKey).offList || []).map(name => String(name || '').replace('(S)', '').trim()).filter(Boolean);
+                offNames = offNames.filter((name, idx, arr) => arr.indexOf(name) === idx);
+                if (!offNames.length) return ['-'];
+                const dayW = shiftColW * 2 + (info.isReducedImg ? spinColW : 0);
+                const maxLineW = dayW - 14;
+                const lines = [];
+                let curLine = '';
+                offNames.forEach(name => {
+                    const candidate = curLine ? `${curLine}, ${name}` : name;
+                    if (curLine && measureCtx.measureText(candidate).width > maxLineW) {
+                        lines.push(curLine);
+                        curLine = name;
+                    } else {
+                        curLine = candidate;
+                    }
+                });
+                if (curLine) lines.push(curLine);
+                if (lines.length > maxOffLines) maxOffLines = lines.length;
+                return lines;
+            });
+
+            const offRowH = Math.max(58, maxOffLines * 26 + 18);
+
+            const colWidths = [firstColW];
+            daysInfo.forEach(info => {
+                colWidths.push(shiftColW);
+                if (info.isReducedImg) colWidths.push(spinColW);
+                colWidths.push(shiftColW);
+            });
+            const tableW = colWidths.reduce((s, w) => s + w, 0);
+            const tableH = headerRow1H + headerRow2H + (tableRowsData.length * bodyRowH) + offRowH;
+
+            // 표가 시계방향 90도 회전하여 216mm(가로) x 279mm(세로) 용지 정중앙에 배치됨 (여백 5mm 이상)
+            const padX = 8;
+            const padTop = 8;
+            const savedAtH = 24;
+            const titleH = 42;
+            const subTitleH = 32;
+            const legendH = 34;
+            const padBottom = 8;
+
+            const contentW = Math.max(tableW + padX * 2, 740);
+            const contentH = padTop + savedAtH + titleH + subTitleH + tableH + legendH + padBottom + 4;
+
+            const portraitRatio = 216 / 279; // 용지: 가로 216mm x 세로 279mm
+            // 5일 이하 선택기간 저장 시 5일/3일/2일 페이지 모두 동일한 표 크기(축척)가 되도록 5일 기준 페이지 크기 사용
+            const refTableW = (isCustomRangeOnly && daysInfo.length <= 5)
+                ? (firstColW + 5 * (shiftColW * 2) + spinColW)
+                : tableW;
+            const refContentW = Math.max(contentW, refTableW + padX * 2);
+
+            let pageW = Math.ceil(contentH * (216 / 206)); // 좌우 5mm 여백 확보
+            let pageH = Math.round(pageW / portraitRatio);
+            const minPageH = Math.ceil(refContentW * (279 / 269)); // 상하 5mm 여백 확보
+            if (minPageH > pageH) {
+                pageH = minPageH;
+                pageW = Math.round(pageH * portraitRatio);
             }
 
-            imageTarget.appendChild(grid);
-
-            // 하단 범례
-            const legend = document.createElement('div');
-            legend.innerHTML = `<div style="margin-top:16px;text-align:center;font-size:18px;font-weight:700;color:#475569;line-height:1.6;">
-                <span style="display:inline-block;margin:0 10px;">🟧 오전 · 🟥 오후</span>
-                <span style="display:inline-block;margin:0 10px;color:#be123c;">회 = 일요일/공휴일 회차</span>
-                <span style="display:inline-block;margin:0 10px;color:#2563eb;">파란 글자 = 스페어 대체기사</span>
-                <span style="display:inline-block;margin:0 10px;color:#dc2626;">빨강 날짜 = 일요일/공휴일</span>
-            </div>`;
-            imageTarget.appendChild(legend);
-
-            imageTarget.style.position = 'fixed';
-            imageTarget.style.left = '-100000px';
-            imageTarget.style.top = '0';
-            document.body.appendChild(imageTarget);
-
-            // 브라우저가 새로 만든 DOM의 레이아웃을 먼저 계산하게 한다.
-            await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-
-            const captureWidth = Math.max(imageTarget.scrollWidth, imageTarget.offsetWidth, targetWidth, 1);
-            const captureHeight = Math.max(imageTarget.scrollHeight, imageTarget.offsetHeight, 1);
-
-            // Letter(8.5x11in) 용지 비율 페이지 크기 계산 (가로형이면 11:8.5, 세로형이면 8.5:11)
-            // 표 전체가 잘리거나 비율이 틀어지지 않고 한 장에 들어가도록 여백을 더해 맞춘다.
-            const letterRatio = captureWidth >= captureHeight ? (11 / 8.5) : (8.5 / 11);
-            let pageW = captureWidth, pageH = captureHeight;
-            if (captureWidth / captureHeight > letterRatio) pageH = Math.ceil(captureWidth / letterRatio);
-            else pageW = Math.ceil(captureHeight * letterRatio);
-
-            // iPhone canvas 한계를 고려한 스케일 계산
             const maxCanvasSide = 8192;
             const maxCanvasArea = 26800000;
             let scale = Math.min(
-                3,
+                2.5,
                 maxCanvasSide / pageW,
                 maxCanvasSide / pageH,
                 Math.sqrt(maxCanvasArea / (pageW * pageH))
@@ -10572,43 +10587,262 @@ function getMonthlyOffAllDriverNames(){
             if (!isFinite(scale) || scale <= 0) scale = 1;
             scale = Math.max(0.75, scale);
 
-            let canvas;
-            try {
-                canvas = await html2canvas(imageTarget, {
-                    width: captureWidth,
-                    height: captureHeight,
-                    windowWidth: Math.max(document.documentElement.clientWidth || 0, window.innerWidth || 0, 1),
-                    windowHeight: Math.max(document.documentElement.clientHeight || 0, window.innerHeight || 0, 1),
-                    scale: scale,
-                    useCORS: true,
-                    allowTaint: false,
-                    backgroundColor: '#ffffff',
-                    logging: false,
-                    scrollX: 0,
-                    scrollY: 0,
-                    imageTimeout: 15000,
-                    removeContainer: true
-                });
-            } finally {
-                imageTarget.remove();
-            }
-
-            if (!canvas || !canvas.width || !canvas.height) {
-                throw new Error(`${index + 1}주차 캔버스 생성 실패`);
-            }
-
-            // Letter 비율 흰 바탕 페이지 위에 표를 가운데 배치
             const pageCanvas = document.createElement('canvas');
             pageCanvas.width = Math.round(pageW * scale);
             pageCanvas.height = Math.round(pageH * scale);
-            const pageCtx = pageCanvas.getContext('2d');
-            pageCtx.fillStyle = '#ffffff';
-            pageCtx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
-            pageCtx.drawImage(
-                canvas,
-                Math.round((pageCanvas.width - canvas.width) / 2),
-                Math.round((pageCanvas.height - canvas.height) / 2)
-            );
+            const ctx = pageCanvas.getContext('2d');
+
+            // 전체 흰 배경
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+
+            ctx.save();
+            ctx.scale(scale, scale);
+
+            // 용지 정중앙 기준으로 표 전체를 시계방향 90도 회전 배치 (세로방향 용지에 표가 세로로 꽉 차게 가운데 정렬)
+            ctx.translate(pageW / 2, pageH / 2);
+            ctx.rotate(Math.PI / 2);
+            ctx.translate(-contentW / 2, -contentH / 2);
+            const drawCenterText = (text, cx, cy, font, color, underline = false) => {
+                ctx.font = font;
+                ctx.fillStyle = color;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(text, cx, cy + 1);
+                if (underline) {
+                    const m = ctx.measureText(text);
+                    const fontSizeMatch = font.match(/(\d+(?:\.\d+)?)px/);
+                    const fs = fontSizeMatch ? parseFloat(fontSizeMatch[1]) : 16;
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.moveTo(cx - m.width / 2, cy + fs * 0.56);
+                    ctx.lineTo(cx + m.width / 2, cy + fs * 0.56);
+                    ctx.stroke();
+                }
+            };
+
+            // 1. 우측 상단 저장일시
+            const now = new Date();
+            const pad2 = n => String(n).padStart(2, '0');
+            const savedText = `이미지 저장일: ${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())} ${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+            ctx.font = `600 17px ${fontFamily}`;
+            ctx.fillStyle = '#64748b';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(savedText, contentW - padX, padTop + savedAtH / 2);
+
+            // 2. 제목 & 부제
+            const titleY = padTop + savedAtH;
+            drawCenterText(`${currentYear}년 ${currentMonth}월 ${weekTitle}`, contentW / 2, titleY + titleH / 2, `900 36px ${fontFamily}`, '#0f172a');
+            drawCenterText(`${weekStart}일 ~ ${weekEnd}일 주별 배차표`, contentW / 2, titleY + titleH + subTitleH / 2 - 4, `700 21px ${fontFamily}`, '#475569');
+
+            // 3. 표 시작 좌표 (가로 정중앙)
+            const tx = Math.round((contentW - tableW) / 2);
+            const ty = titleY + titleH + subTitleH + 4;
+
+            // 표 배경 순수 흰색 (셀 바탕색/바탕이미지 없음)
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(tx, ty, tableW, tableH);
+
+            // 4. 표 내부 텍스트 그리기 (모든 셀 상하좌우 정중앙)
+            // 4-1. 노선/차량 헤더 (rowspan=2)
+            const hTotalH = headerRow1H + headerRow2H;
+            drawCenterText('노선', tx + firstColW / 2, ty + hTotalH / 2 - 12, `900 20px ${fontFamily}`, '#0f172a');
+            drawCenterText('차량', tx + firstColW / 2, ty + hTotalH / 2 + 12, `900 20px ${fontFamily}`, '#0f172a');
+
+            // 4-2. 날짜 & 오전/(회)/오후 헤더
+            let curX = tx + firstColW;
+            daysInfo.forEach(info => {
+                const dayW = shiftColW * 2 + (info.isReducedImg ? spinColW : 0);
+                const isSun = info.dow === 0;
+                const isSat = info.dow === 6;
+                const dateColor = info.isOutMonth
+                    ? ((isSun || info.holiday) ? '#f87171' : (isSat ? '#60a5fa' : '#94a3b8'))
+                    : ((isSun || info.holiday) ? '#dc2626' : (isSat ? '#2563eb' : '#0f172a'));
+
+                drawCenterText(`${info.m}.${info.d}(${dowLabels[info.dow]})`, curX + dayW / 2, ty + headerRow1H / 2, `900 21px ${fontFamily}`, dateColor);
+
+                // 오전
+                drawCenterText('오전', curX + shiftColW / 2, ty + headerRow1H + headerRow2H / 2, `800 19px ${fontFamily}`, info.isOutMonth ? '#94a3b8' : '#0f172a');
+                let subX = curX + shiftColW;
+                if (info.isReducedImg) {
+                    drawCenterText('회', subX + spinColW / 2, ty + headerRow1H + headerRow2H / 2, `900 18px ${fontFamily}`, info.isOutMonth ? '#fda4af' : '#be123c');
+                    subX += spinColW;
+                }
+                // 오후
+                drawCenterText('오후', subX + shiftColW / 2, ty + headerRow1H + headerRow2H / 2, `800 19px ${fontFamily}`, info.isOutMonth ? '#94a3b8' : '#16a34a');
+
+                curX += dayW;
+            });
+
+            // 4-3. 차량별 배차 행
+            let curY = ty + hTotalH;
+            tableRowsData.forEach(row => {
+                const cy = curY + bodyRowH / 2;
+                const lineStr = String(row.bus.line).replace('번', '');
+                const busStr = String(row.bus.busNo);
+                const lineColor = String(row.bus.line || '').includes('15') ? '#dc2626' : '#2563eb';
+
+                // 첫 열: "노선 | 차량" 전체 너비 측정 후 가운데 정렬
+                ctx.font = `900 20px ${fontFamily}`;
+                const wLine = ctx.measureText(lineStr).width;
+                ctx.font = `700 19px ${fontFamily}`;
+                const wBar = ctx.measureText(' | ').width;
+                ctx.font = `900 20px ${fontFamily}`;
+                const wBus = ctx.measureText(busStr).width;
+                const totalLabelW = wLine + wBar + wBus;
+                let lx = tx + (firstColW - totalLabelW) / 2;
+
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'middle';
+                ctx.font = `900 20px ${fontFamily}`;
+                ctx.fillStyle = lineColor;
+                ctx.fillText(lineStr, lx, cy + 1);
+                lx += wLine;
+
+                ctx.font = `700 19px ${fontFamily}`;
+                ctx.fillStyle = '#94a3b8';
+                ctx.fillText(' | ', lx, cy + 1);
+                lx += wBar;
+
+                ctx.font = `900 20px ${fontFamily}`;
+                ctx.fillStyle = '#0f172a';
+                ctx.fillText(busStr, lx, cy + 1);
+
+                // 날짜별 셀
+                let cellX = tx + firstColW;
+                daysInfo.forEach((info, di) => {
+                    const cell = row.cellsByDay[di];
+                    if (cell.isOutMonth) {
+                        cellX += shiftColW + (info.isReducedImg ? spinColW : 0) + shiftColW;
+                        return;
+                    }
+                    const mColor = cell.m.includes('운행종료') ? '#dc2626' : (cell.mSpare ? '#2563eb' : '#0f172a');
+                    const aColor = cell.a.includes('운행종료') ? '#dc2626' : (cell.aSpare ? '#2563eb' : '#0f172a');
+
+                    drawCenterText(cell.m, cellX + shiftColW / 2, cy, `800 20px ${fontFamily}`, mColor, cell.mSpare);
+                    cellX += shiftColW;
+
+                    if (info.isReducedImg) {
+                        drawCenterText(
+                            cell.spinText,
+                            cellX + spinColW / 2,
+                            cy,
+                            cell.spinEnded ? `700 18px ${fontFamily}` : `900 20px ${fontFamily}`,
+                            cell.spinEnded ? '#94a3b8' : '#be123c'
+                        );
+                        cellX += spinColW;
+                    }
+
+                    drawCenterText(cell.a, cellX + shiftColW / 2, cy, `800 20px ${fontFamily}`, aColor, cell.aSpare);
+                    cellX += shiftColW;
+                });
+
+                curY += bodyRowH;
+            });
+
+            // 4-4. 휴무자 행
+            const offCy = curY + offRowH / 2;
+            drawCenterText('휴무자', tx + firstColW / 2, offCy, `900 20px ${fontFamily}`, '#15803d');
+
+            let offX = tx + firstColW;
+            daysInfo.forEach((info, di) => {
+                const dayW = shiftColW * 2 + (info.isReducedImg ? spinColW : 0);
+                const lines = offLinesByDay[di];
+                const lineGap = 26;
+                const startY = offCy - ((lines.length - 1) * lineGap) / 2;
+                lines.forEach((lineText, li) => {
+                    drawCenterText(lineText, offX + dayW / 2, startY + li * lineGap, `700 19px ${fontFamily}`, '#15803d');
+                });
+                offX += dayW;
+            });
+
+            // 5. 표의 모든 가로줄 & 세로줄 선명하게 그리기
+            const drawLine = (x1, y1, x2, y2, color = '#475569', width = 1.2) => {
+                ctx.strokeStyle = color;
+                ctx.lineWidth = width;
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.stroke();
+            };
+
+            // 5-1. 가로줄 전체
+            // 헤더 1행 아래선 (노선/차량 rowspan 칸은 제외하고 날짜 열만 그림)
+            drawLine(tx + firstColW, ty + headerRow1H, tx + tableW, ty + headerRow1H, '#475569', 1.2);
+            // 헤더 2행 아래선
+            drawLine(tx, ty + hTotalH, tx + tableW, ty + hTotalH, '#334155', 1.6);
+            // 본문 각 행 아래선
+            for (let r = 1; r <= tableRowsData.length; r++) {
+                const ly = ty + hTotalH + r * bodyRowH;
+                const isLastBody = (r === tableRowsData.length);
+                drawLine(tx, ly, tx + tableW, ly, isLastBody ? '#334155' : '#64748b', isLastBody ? 1.6 : 1.1);
+            }
+
+            // 5-2. 세로줄 전체
+            // 첫 열(노선/차량) 우측 선 (맨 위부터 맨 아래까지)
+            drawLine(tx + firstColW, ty, tx + firstColW, ty + tableH, '#334155', 1.6);
+
+            let vx = tx + firstColW;
+            daysInfo.forEach((info, di) => {
+                // 오전 | (회) 경계선: 헤더 2행 ~ 본문 끝 (헤더1행과 휴무자행은 colspan이므로 제외)
+                drawLine(vx + shiftColW, ty + headerRow1H, vx + shiftColW, ty + tableH - offRowH, '#94a3b8', 1.0);
+                vx += shiftColW;
+
+                if (info.isReducedImg) {
+                    // 회 | 오후 경계선: 헤더 2행 ~ 본문 끝
+                    drawLine(vx + spinColW, ty + headerRow1H, vx + spinColW, ty + tableH - offRowH, '#94a3b8', 1.0);
+                    vx += spinColW;
+                }
+
+                vx += shiftColW;
+                // 날짜와 날짜 사이 경계선: 맨 위부터 맨 아래(휴무자 포함)까지
+                if (di < daysInfo.length - 1) {
+                    drawLine(vx, ty, vx, ty + tableH, '#475569', 1.4);
+                }
+            });
+
+            // 5-3. 표 외곽 테두리 (4면 모두 굵고 선명하게)
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(tx, ty, tableW, tableH);
+
+            // 6. 하단 범례
+            const legendY = ty + tableH + legendH / 2 + 4;
+            const legendParts = [
+                { text: '오전', color: '#0f172a', underline: false },
+                { text: ' · ', color: '#94a3b8', underline: false },
+                { text: '오후', color: '#16a34a', underline: false },
+                { text: '   |   ', color: '#cbd5e1', underline: false },
+                { text: '회 = 일요일/공휴일 회차', color: '#be123c', underline: false },
+                { text: '   |   ', color: '#cbd5e1', underline: false },
+                { text: '파란 글자 = 스페어 대체기사', color: '#2563eb', underline: true },
+                { text: '   |   ', color: '#cbd5e1', underline: false },
+                { text: '빨강 날짜 = 일요일/공휴일', color: '#dc2626', underline: false }
+            ];
+            ctx.font = `700 17px ${fontFamily}`;
+            let totalLegW = 0;
+            legendParts.forEach(p => { totalLegW += ctx.measureText(p.text).width; });
+            let legX = (contentW - totalLegW) / 2;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            legendParts.forEach(p => {
+                const pw = ctx.measureText(p.text).width;
+                ctx.fillStyle = p.color;
+                ctx.fillText(p.text, legX, legendY);
+                if (p.underline) {
+                    ctx.strokeStyle = p.color;
+                    ctx.lineWidth = 1.2;
+                    ctx.beginPath();
+                    ctx.moveTo(legX, legendY + 7.5);
+                    ctx.lineTo(legX + pw, legendY + 7.5);
+                    ctx.stroke();
+                }
+                legX += pw;
+            });
+
+            ctx.restore();
 
             const blob = await new Promise((resolve, reject) => {
                 pageCanvas.toBlob(b => b ? resolve(b) : reject(new Error('이미지 변환 실패')), 'image/png');
@@ -10648,24 +10882,59 @@ function getMonthlyOffAllDriverNames(){
                     return;
                 }
 
+                const subEl = document.getElementById('weeklyImageModalSubtitle');
+                if (subEl) subEl.textContent = `${currentYear}년 ${currentMonth}월 · 216×279mm 세로 표`;
+
                 const listContainer = document.getElementById('weeklyImageListContainer');
                 if (listContainer) {
-                    listContainer.innerHTML = cards.map((_, idx) => `
+                    listContainer.innerHTML = cards.map((card, idx) => {
+                        const ws = Number(card.dataset.weekStart) || 1;
+                        const we = Number(card.dataset.weekEnd) || ws;
+                        const dCount = Math.max(1, we - ws + 1);
+                        return `
                         <button type="button"
                             id="weeklyImageItemBtn_${idx}"
                             onclick="saveOneWeeklyImage(${idx})"
-                            class="w-full flex items-center justify-between gap-2 px-3 py-2.5 bg-slate-50 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-200 rounded-lg transition-all text-left">
-                            <span class="flex items-center gap-2 text-xs font-bold text-slate-700">
-                                <i data-lucide="image" class="w-4 h-4 text-indigo-600"></i>
-                                ${idx + 1}주차 이미지 저장
+                            class="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 bg-white hover:bg-indigo-50/70 border border-slate-200 hover:border-indigo-300 rounded-xl shadow-2xs transition-all text-left group">
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-700 font-extrabold text-xs flex items-center justify-center group-hover:bg-indigo-600 group-hover:text-white transition-colors">${idx + 1}</span>
+                                <div>
+                                    <div class="text-xs font-extrabold text-slate-800">${idx + 1}주차 이미지 저장</div>
+                                    <div class="text-[11px] font-semibold text-slate-500">${currentMonth}월 ${ws}일 ~ ${we}일 (${dCount}일)</div>
+                                </div>
+                            </div>
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 group-hover:bg-indigo-600 text-slate-600 group-hover:text-white text-[11px] font-bold transition-colors">
+                                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                                저장
                             </span>
-                            <i data-lucide="download" class="w-4 h-4 text-slate-400"></i>
-                        </button>
-                    `).join('');
-                    if (typeof lucide !== 'undefined') lucide.createIcons();
+                        </button>`;
+                    }).join('');
                 }
 
+                // 일자 기간 선택 드롭다운 채우기
+                const totalDays = (typeof getDaysInMonth === 'function')
+                    ? getDaysInMonth(currentYear, currentMonth)
+                    : new Date(currentYear, currentMonth, 0).getDate();
+                const dowNames = ['일', '월', '화', '수', '목', '금', '토'];
+                const dayOpts = Array.from({ length: totalDays }, (_, i) => {
+                    const d = i + 1;
+                    const dow = dowNames[new Date(currentYear, currentMonth - 1, d).getDay()];
+                    return `<option value="${d}">${currentMonth}월 ${d}일 (${dow})</option>`;
+                }).join('');
+                const startSel = document.getElementById('weeklyRangeStart');
+                const endSel = document.getElementById('weeklyRangeEnd');
+                if (startSel && endSel) {
+                    startSel.innerHTML = dayOpts;
+                    endSel.innerHTML = dayOpts;
+                    const firstWStart = Number(cards[0]?.dataset?.weekStart) || 1;
+                    const firstWEnd = Number(cards[0]?.dataset?.weekEnd) || Math.min(7, totalDays);
+                    startSel.value = String(firstWStart);
+                    endSel.value = String(firstWEnd);
+                }
+
+                if (typeof lucide !== 'undefined') lucide.createIcons();
                 document.getElementById('weeklyImageSelectModal').classList.remove('hidden');
+                if (typeof updateWeeklyDbSaveButton === 'function') updateWeeklyDbSaveButton();
             } catch (e) {
                 console.error('주별이미지 선택 모달 오류:', e);
                 showModal('오류', '주별 이미지 목록을 불러오는 중 문제가 발생했습니다.', true);
@@ -10675,6 +10944,7 @@ function getMonthlyOffAllDriverNames(){
         function closeWeeklyImageSelectModal() {
             const modal = document.getElementById('weeklyImageSelectModal');
             if (modal) modal.classList.add('hidden');
+            if (typeof updateWeeklyDbSaveButton === 'function') updateWeeklyDbSaveButton();
         }
 
         // 선택 모달에서 특정 주차 하나만 이미지로 저장한다.
@@ -10691,9 +10961,77 @@ function getMonthlyOffAllDriverNames(){
                 const blob = await captureWeeklyCardBlob(source, idx);
                 const fileName = `주간배차표_${currentYear}_${currentMonth}월_${idx + 1}주차.png`;
                 await downloadFile(blob, fileName);
+                showModal('저장 완료', `${currentYear}년 ${currentMonth}월 ${idx + 1}주차 이미지를 저장했습니다.
+(${fileName})`);
             } catch (e) {
                 console.error('주차별 이미지 저장 오류:', e);
                 showModal('오류', '이미지 저장 중 문제가 발생했습니다. 다시 시도해 주세요.', true);
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        // 선택 모달에서 사용자가 지정한 시작일~종료일 기간을 5일 단위로 페이지 분할하여 이미지로 저장한다.
+        async function saveCustomRangeWeeklyImage() {
+            const startSel = document.getElementById('weeklyRangeStart');
+            const endSel = document.getElementById('weeklyRangeEnd');
+            const btn = document.getElementById('weeklyRangeSaveBtn');
+            let startDay = Number(startSel && startSel.value) || 1;
+            let endDay = Number(endSel && endSel.value) || startDay;
+            if (startDay > endDay) {
+                showModal('입력 확인', '시작일이 종료일보다 늦습니다. 기간을 다시 선택해 주세요.', true);
+                return;
+            }
+            if (btn) btn.disabled = true;
+            try {
+                const chunks = [];
+                for (let s = startDay; s <= endDay; s += 5) {
+                    chunks.push({ start: s, end: Math.min(endDay, s + 4) });
+                }
+
+                const files = [];
+                for (let i = 0; i < chunks.length; i++) {
+                    const ch = chunks[i];
+                    const fakeSource = {
+                        dataset: {
+                            weekStart: String(ch.start),
+                            weekEnd: String(ch.end),
+                            weekTitle: chunks.length > 1
+                                ? `${ch.start}일~${ch.end}일 (${i + 1}/${chunks.length})`
+                                : `${ch.start}일~${ch.end}일`,
+                            customRangeOnly: '1'
+                        }
+                    };
+                    const blob = await captureWeeklyCardBlob(fakeSource, i);
+                    const fileName = `주간배차표_${currentYear}_${currentMonth}월_${ch.start}일-${ch.end}일.png`;
+                    files.push({ blob, fileName });
+                }
+
+                if (files.length > 1 && /iphone|ipad|ipod/i.test(navigator.userAgent) && navigator.share && navigator.canShare) {
+                    const shareFiles = files.map(item => new File([item.blob], item.fileName, { type: 'image/png' }));
+                    if (navigator.canShare({ files: shareFiles })) {
+                        await navigator.share({
+                            files: shareFiles,
+                            title: `${currentYear}년 ${currentMonth}월 ${startDay}일~${endDay}일 배차표`
+                        });
+                        showModal('저장 완료', `${currentYear}년 ${currentMonth}월 ${startDay}일 ~ ${endDay}일 (5일 단위 ${files.length}페이지) 이미지를 저장했습니다.`);
+                        return;
+                    }
+                }
+
+                for (let i = 0; i < files.length; i++) {
+                    await downloadFile(files[i].blob, files[i].fileName);
+                    if (i < files.length - 1) await new Promise(r => setTimeout(r, 350));
+                }
+
+                const namesSummary = files.map(f => f.fileName).join('\n');
+                showModal(
+                    '저장 완료',
+                    `${currentYear}년 ${currentMonth}월 ${startDay}일 ~ ${endDay}일 (5일 단위 ${files.length}페이지) 이미지를 저장했습니다.\n${namesSummary}`
+                );
+            } catch (e) {
+                console.error('기간별 이미지 저장 오류:', e);
+                showModal('오류', '선택 기간 이미지 저장 중 문제가 발생했습니다. 다시 시도해 주세요.', true);
             } finally {
                 if (btn) btn.disabled = false;
             }
@@ -10717,6 +11055,8 @@ function getMonthlyOffAllDriverNames(){
                 const zipFileName = `주간배차표_${currentYear}_${currentMonth}월_전체.zip`;
                 closeWeeklyImageSelectModal();
                 await downloadFile(zipBlob, zipFileName);
+                showModal('저장 완료', `${currentYear}년 ${currentMonth}월 전체 ${cards.length}개 주차 이미지를 ZIP으로 저장했습니다.
+(${zipFileName})`);
             } catch (e) {
                 console.error('주별이미지 ZIP 저장 오류:', e);
                 showModal('오류', 'ZIP 저장 중 문제가 발생했습니다. 다시 시도해 주세요.', true);
@@ -11658,7 +11998,7 @@ fit();window.addEventListener('resize',fit);
                     'view-drivers': '기사별근무통계',
                     'view-driverGraph': '기사별근무일수그래프',
                     'view-info': '정규/스페어정보',
-                    'view-monthlyOffList': '휴무자명단작성'
+                    'view-monthlyOffList': '다음달배차등록'
                 };
                 const tabName = tabNameMap[active.id] || '배차현황';
                 const filePrefix = `이미지_${tabName}`;
