@@ -10408,7 +10408,7 @@ function getMonthlyOffAllDriverNames(){
 
         // 주간 배차표 1개 주차를 카드/셀배경이미지/셀배경색 없는 순수 표 이미지 Blob으로 직접 Canvas에 그린다.
         // html2canvas의 표 테두리 누락 및 세로 중앙정렬 오차를 없애기 위해 Canvas 2D API로 정밀 렌더링한다.
-        async function captureWeeklyCardBlob(source, index) {
+        async function captureWeeklyCardBlob(source, index, opts = {}) {
             const weekStart = Number(source && source.dataset && source.dataset.weekStart) || 1;
             const weekEnd = Number(source && source.dataset && source.dataset.weekEnd) || weekStart;
             const weekTitle = (source && source.dataset && source.dataset.weekTitle) || `${index + 1}주차`;
@@ -10568,12 +10568,19 @@ function getMonthlyOffAllDriverNames(){
                 : tableW;
             const refContentW = Math.max(contentW, refTableW + padX * 2);
 
-            let pageW = Math.ceil(contentH * (216 / 206)); // 좌우 5mm 여백 확보
-            let pageH = Math.round(pageW / portraitRatio);
-            const minPageH = Math.ceil(refContentW * (279 / 269)); // 상하 5mm 여백 확보
-            if (minPageH > pageH) {
-                pageH = minPageH;
-                pageW = Math.round(pageH * portraitRatio);
+            let pageW, pageH;
+            if (opts && opts.tight) {
+                // 2주차/장 인쇄용: 여백 없이 회전된 표 크기에 딱 맞춤 (좌우 배치 시 잘림·축소 방지)
+                pageW = contentH;
+                pageH = contentW;
+            } else {
+                pageW = Math.ceil(contentH * (216 / 206)); // 좌우 5mm 여백 확보
+                pageH = Math.round(pageW / portraitRatio);
+                const minPageH = Math.ceil(refContentW * (279 / 269)); // 상하 5mm 여백 확보
+                if (minPageH > pageH) {
+                    pageH = minPageH;
+                    pageW = Math.round(pageH * portraitRatio);
+                }
             }
 
             const maxCanvasSide = 8192;
@@ -11187,7 +11194,7 @@ function getMonthlyOffAllDriverNames(){
             const ph = orient === 'landscape' ? Math.min(base[0], base[1]) : Math.max(base[0], base[1]);
             wpLastInfo = { orient, pw, ph };
             const sheetH = +(ph - 0.5).toFixed(2); // 반올림 오차로 빈 페이지가 생기지 않도록 살짝 줄임
-            const dir = orient === 'landscape' ? 'row' : 'column';
+            const dir = (opt.perPage === 2 || orient === 'landscape') ? 'row' : 'column';
             const pos = opt.align === 'top' ? 'center top' : 'center center';
             const gray = opt.color === 'gray' ? 'filter:grayscale(1);' : '';
 
@@ -11195,7 +11202,14 @@ function getMonthlyOffAllDriverNames(){
             for (let i = 0; i < items.length; i += opt.perPage) groups.push(items.slice(i, i + opt.perPage));
 
             const pages = groups.map((g, gi) => {
-                const cells = g.map(it => `<div class="cell"><img src="${it.url}" alt="${it.label}"></div>`).join('');
+                // 한 장에 2주차일 때 앞선 주차가 우측(좌: 다음 주차, 우: 앞선 주차)에 오도록 배치
+                const ordered = (opt.perPage === 2)
+                    ? (g.length === 2 ? [g[1], g[0]] : [null, g[0]])
+                    : g;
+                const cells = ordered.map(it => it
+                    ? `<div class="cell"><img src="${it.url}" alt="${it.label}"></div>`
+                    : `<div class="cell empty"></div>`
+                ).join('');
                 const lbl = `${gi + 1} / ${groups.length}쪽 · ${g.map(it => it.label).join(', ')}`;
                 return `<div class="lbl">${lbl}</div><div class="wrap${gi === groups.length - 1 ? ' last' : ''}"><div class="sheet">${cells}</div></div>`;
             }).join('');
@@ -11246,15 +11260,26 @@ fit();window.addEventListener('resize',fit);
                 return;
             }
 
+            const opt = {
+                paper: document.getElementById('wpPaper').value,
+                orient: document.getElementById('wpOrient').value,
+                margin: Number(document.getElementById('wpMargin').value) || 0,
+                perPage: Number(document.getElementById('wpPerPage').value) === 2 ? 2 : 1,
+                align: document.getElementById('wpAlign').value,
+                color: document.getElementById('wpColor').value
+            };
+            const isTight = opt.perPage === 2;
+            const cacheKeyFor = i => `${isTight ? 'tight' : 'full'}_${i}`;
+
             const cards = getWeeklyScheduleCards();
-            const missing = sel.filter(i => !wpCache[i]);
+            const missing = sel.filter(i => !wpCache[cacheKeyFor(i)]);
             let done = 0;
             for (const idx of missing) {
                 if (token !== wpToken) return;
                 wpSetStatus(`이미지 생성 중… (${done + 1}/${missing.length})`);
                 try {
                     if (!cards[idx]) throw new Error('card missing');
-                    const blob = await captureWeeklyCardBlob(cards[idx], idx);
+                    const blob = await captureWeeklyCardBlob(cards[idx], idx, { tight: isTight });
                     const url = URL.createObjectURL(blob);
                     const dim = await new Promise(res => {
                         const im = new Image();
@@ -11262,7 +11287,7 @@ fit();window.addEventListener('resize',fit);
                         im.onerror = () => res({ w: 1, h: 1 });
                         im.src = url;
                     });
-                    wpCache[idx] = { url, w: dim.w, h: dim.h };
+                    wpCache[cacheKeyFor(idx)] = { url, w: dim.w, h: dim.h };
                 } catch (e) {
                     console.error(`${idx + 1}주차 인쇄 이미지 생성 오류:`, e);
                     wpSetStatus(`${idx + 1}주차 이미지를 만들지 못했습니다. 다시 시도해 주세요.`);
@@ -11272,15 +11297,10 @@ fit();window.addEventListener('resize',fit);
             }
             if (token !== wpToken) return;
 
-            const opt = {
-                paper: document.getElementById('wpPaper').value,
-                orient: document.getElementById('wpOrient').value,
-                margin: Number(document.getElementById('wpMargin').value) || 0,
-                perPage: Number(document.getElementById('wpPerPage').value) === 2 ? 2 : 1,
-                align: document.getElementById('wpAlign').value,
-                color: document.getElementById('wpColor').value
-            };
-            const items = sel.map(i => ({ url: wpCache[i].url, w: wpCache[i].w, h: wpCache[i].h, label: `${i + 1}주차` }));
+            const items = sel.map(i => {
+                const c = wpCache[cacheKeyFor(i)];
+                return { url: c.url, w: c.w, h: c.h, label: `${i + 1}주차` };
+            });
             frame.onload = () => {
                 if (token !== wpToken) return;
                 wpSetStatus('');
