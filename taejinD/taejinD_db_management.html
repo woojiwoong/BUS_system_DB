@@ -6526,7 +6526,7 @@ main{padding-top:18px !important;}
                     <i data-lucide="clipboard-list"></i><span>월간 휴무 대장</span>
                 </button>
                 <button onclick="switchTab('monthlyOffList')" id="tab-monthlyOffList" class="tab-btn premium-tab">
-                    <i data-lucide="list-checks"></i><span>휴무자명단작성</span>
+                    <i data-lucide="list-checks"></i><span>다음달배차등록</span>
                 </button>
                 <button onclick="switchTab('info')" id="tab-info" class="tab-btn premium-tab">
                     <i data-lucide="bus-front"></i><span>정규/스페어 정보</span>
@@ -6676,6 +6676,14 @@ main{padding-top:18px !important;}
                     <div class="weekly-export-text">
                         <div class="weekly-export-title">일일배차표 인쇄</div>
                         <div class="weekly-export-desc">인쇄 미리보기 · 용지/방향/여백 선택 · 바로 인쇄</div>
+                    </div>
+                    <i data-lucide="chevron-right" class="weekly-export-arrow"></i>
+                </div>
+                <div class="weekly-export-card daily-export-card susi-print-card no-print" onclick="openSusiPrintModal()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ') openSusiPrintModal();">
+                    <div class="weekly-export-icon susi-export-icon"><i data-lucide="file-spreadsheet"></i></div>
+                    <div class="weekly-export-text">
+                        <div class="weekly-export-title">수시배차표인쇄</div>
+                        <div class="weekly-export-desc">노선·순번·차량·1~7회 출발시간표 · A4 가로 고급 인쇄</div>
                     </div>
                     <i data-lucide="chevron-right" class="weekly-export-arrow"></i>
                 </div>
@@ -7015,7 +7023,7 @@ main{padding-top:18px !important;}
                     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                         <div>
                             <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
-                                <i data-lucide="list-checks" class="w-5 h-5 text-brand-600"></i> 휴무자명단작성
+                                <i data-lucide="list-checks" class="w-5 h-5 text-brand-600"></i> 다음달배차등록
                             </h2>
                             <div id="monthlyOffListMonthTitle" class="text-xs sm:text-sm font-bold text-brand-700 mt-1"></div>
                         </div>
@@ -7389,6 +7397,12 @@ main{padding-top:18px !important;}
 .daily-print-card:hover{border-color:#475569!important}
 .daily-print-card .weekly-export-icon{background:linear-gradient(135deg,#0f172a,#475569)!important;box-shadow:0 4px 10px rgba(15,23,42,.25)!important}
 .daily-print-card .weekly-export-title{color:#0f172a!important}
+.susi-print-card{background:linear-gradient(135deg,#0f172a 0%,#1e293b 55%,#1e3a8a 100%)!important;border-color:rgba(251,191,36,.55)!important;box-shadow:0 8px 20px rgba(15,23,42,.18)!important}
+.susi-print-card:hover{border-color:#fbbf24!important;transform:translateY(-1px);box-shadow:0 12px 26px rgba(15,23,42,.28)!important}
+.susi-print-card .susi-export-icon{background:linear-gradient(135deg,#f59e0b,#d97706)!important;color:#fff!important;box-shadow:0 4px 10px rgba(217,119,6,.35)!important}
+.susi-print-card .weekly-export-title{color:#ffffff!important;font-weight:900!important;letter-spacing:.02em}
+.susi-print-card .weekly-export-desc{color:#cbd5e1!important}
+.susi-print-card .weekly-export-arrow{color:#fbbf24!important}
 
 .dp-overlay{position:fixed;inset:0;z-index:9000;display:none;align-items:center;justify-content:center;padding:14px;background:rgba(15,23,42,.62);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);font-family:'Noto Sans KR',sans-serif}
 .dp-overlay.dp-open{display:flex}
@@ -12936,7 +12950,7 @@ main{padding-top:18px !important;}
                 if (infoResult && infoResult.liveSaved) {
                     infoLine = '\n현재 정규·스페어 정보(배차시작 미체크)를 휴무일자 월(' + infoMonthLabel + ') 문서에 DB 저장했습니다. (키 ' + (infoResult.keyCount || '') + '개)\n현재 배차 화면에는 적용하지 않습니다.';
                 } else if (infoDirty) {
-                    infoLine = '\n정규·스페어 정보·변경 이력은 휴무자명단작성 월(' + infoMonthLabel + ') 문서에만 저장했습니다.';
+                    infoLine = '\n정규·스페어 정보·변경 이력은 다음달배차등록 월(' + infoMonthLabel + ') 문서에만 저장했습니다.';
                 }
                 showModal('저장 완료', leaveResult.y + '년 ' + leaveResult.m + '월 휴무자명단·휴무 데이터를 저장했습니다.' + infoLine + '\n' + archiveText);
             } catch(e) {
@@ -15653,7 +15667,7 @@ function getMonthlyOffAllDriverNames(){
             return !!(m && !m.classList.contains('hidden'));
         }
         function updateWeeklyDbSaveButton() {
-            const modalOpen = isWelcomeModalOpen() || isDriverSelectModalOpen();
+            const modalOpen = isWelcomeModalOpen() || isDriverSelectModalOpen() || !!(document.getElementById('susiPrintModal') && document.getElementById('susiPrintModal').classList.contains('dp-open')) || !!(document.getElementById('dailyPrintModal') && document.getElementById('dailyPrintModal').classList.contains('dp-open'));
             const btn = document.getElementById('weeklyDbSaveBtn');
             if (btn) {
                 // 데이타 불러오기/기사변경 모달 활성 시 숨김, 주별통합 탭일 때만 표시
@@ -23625,6 +23639,244 @@ function getWeeklyScheduleCards() {
         }
         try { window.getDispatchTimesForDay = getDispatchTimesForDay; window.getDispatchTimeDayKeyForDate = getDispatchTimeDayKeyForDate; } catch (e) {}
 
+        // 수시배차표 인쇄용 일자 데이터 생성 (주별통합 테이블과 100% 동기화)
+        window.buildSusiDayDataFromWeekly = function (day) {
+            const y = Number(currentYear) || new Date().getFullYear();
+            const m = Number(currentMonth) || (new Date().getMonth() + 1);
+            const d = Number(day);
+            const yyStr = String(y).slice(-2);
+            const mStr = String(m).padStart(2, '0');
+            const dStr = String(d).padStart(2, '0');
+            const dateKey = yyStr + '-' + mStr + '-' + dStr;
+            const dow = (typeof getDayOfWeekStr === 'function')
+                ? getDayOfWeekStr(y, m, d)
+                : ['일','월','화','수','목','금','토'][new Date(y, m - 1, d).getDay()];
+            const isHol = (typeof isKoreanPublicHoliday === 'function') && isKoreanPublicHoliday(y, m, d);
+            const isSun = dow === '일';
+            const isSat = dow === '토';
+
+            try { if (typeof setOpsSelContextYM === 'function') setOpsSelContextYM(y, m, d); } catch (e) {}
+
+            const dayData = (typeof getDailyAssignment === 'function')
+                ? (getDailyAssignment(dateKey) || { busAssignments: [], offList: [], patternOffNames: [] })
+                : { busAssignments: [], offList: [], patternOffNames: [] };
+            const opLimit = (typeof getOperatingVehicleLimitForDate === 'function')
+                ? (getOperatingVehicleLimitForDate(y, m, d) || 29)
+                : 29;
+            const times = (typeof getDispatchTimesForDay === 'function')
+                ? getDispatchTimesForDay(y, m, d, opLimit)
+                : null;
+
+            // 주별통합 테이블과 동일한 조코드 소트 + 일일 배차흐름 회전 적용
+            let baseBuses = [];
+            try {
+                const _routes = (appData && appData.routes) ? appData.routes
+                    : ((window.appData && window.appData.routes) ? window.appData.routes : {});
+                const joList = (typeof getInfoTableJoBusOrder === 'function')
+                    ? (getInfoTableJoBusOrder(_routes, true) || getInfoTableJoBusOrder(_routes) || [])
+                    : [];
+                if (joList && joList.length) {
+                    baseBuses = joList.map((b, i) => ({ line: b.line, busNo: b.busNo, seq: i + 1, slotIndex: i }));
+                } else {
+                    const rawList = (typeof getOrderedBusList === 'function') ? getOrderedBusList(_routes) : [];
+                    (rawList || []).forEach(b => {
+                        if (!b || String(b.line || '').includes('169')) return;
+                        baseBuses.push({ line: b.line, busNo: b.busNo });
+                    });
+                    if (!baseBuses.length && rawList && rawList.length) {
+                        rawList.forEach(b => { if (b) baseBuses.push({ line: b.line, busNo: b.busNo }); });
+                    }
+                    if (typeof compareWeeklyJoOrder === 'function' && baseBuses.length > 1) {
+                        baseBuses.sort(compareWeeklyJoOrder);
+                    }
+                    baseBuses.forEach((b, i) => { b.seq = i + 1; b.slotIndex = i; });
+                }
+            } catch (e) {}
+            let ordered = baseBuses.slice();
+            try {
+                if (ordered.length && typeof getVehicleFlowDayIndex === 'function' && typeof getVehicleFlowShift === 'function' && typeof rotateRight === 'function') {
+                    const __shift = Number(getVehicleFlowShift(getVehicleFlowDayIndex(y, m, d))) || 0;
+                    if (__shift) ordered = rotateRight(baseBuses, __shift);
+                } else if (!ordered.length && typeof getWeeklyTableDisplayBusOrder === 'function') {
+                    ordered = getWeeklyTableDisplayBusOrder(y, m, d) || [];
+                }
+            } catch (e) {}
+            const assignList = Array.isArray(dayData.busAssignments) ? dayData.busAssignments : [];
+            if (!ordered.length && assignList.length) {
+                ordered = assignList.map((b, i) => ({ line: b.line, busNo: b.busNo, seq: i + 1, slotIndex: i }));
+                if (typeof compareWeeklyJoOrder === 'function' && ordered.length > 1) ordered.sort(compareWeeklyJoOrder);
+            }
+
+            const matchBus = (list, line, busNo) => {
+                if (!Array.isArray(list)) return null;
+                const ln = String(line || '').trim();
+                const bn = String(busNo || '').trim();
+                const bnCore = bn.replace(/^부산\s*70\s*자/, '').replace(/\s/g, '');
+                let hit = list.find(x => String(x.line || '').trim() === ln && String(x.busNo || '').trim() === bn);
+                if (hit) return hit;
+                return list.find(x => {
+                    const bl = String(x.line || '').trim();
+                    const bb = String(x.busNo || '').trim();
+                    const bbCore = bb.replace(/^부산\s*70\s*자/, '').replace(/\s/g, '');
+                    const lineOk = bl === ln || bl.replace(/번$/, '') === ln.replace(/번$/, '');
+                    const busOk = bb === bn || bbCore === bnCore || (bnCore && (bb.endsWith(bnCore) || bn.endsWith(bbCore)));
+                    return lineOk && busOk;
+                }) || list.find(x => String(x.busNo || '').trim() === bn) || null;
+            };
+
+            const __wkOffSet = new Set();
+            const __wkPatternOffSet = new Set();
+            (dayData.offList || []).forEach(n => {
+                const c = String(n || '').replace('(S)', '').trim();
+                if (c) __wkOffSet.add(c);
+            });
+            (dayData.patternOffNames || []).forEach(n => {
+                const c = String(n || '').replace('(S)', '').trim();
+                if (c) { __wkOffSet.add(c); __wkPatternOffSet.add(c); }
+            });
+            let __wkTypeMap = {};
+            try {
+                if (typeof getOffTypeByDriverMap === 'function') {
+                    __wkTypeMap = getOffTypeByDriverMap(y, m, d) || {};
+                    Object.keys(__wkTypeMap).forEach(n => {
+                        const c = String(n || '').replace('(S)', '').trim();
+                        if (c) __wkOffSet.add(c);
+                    });
+                }
+            } catch (e) {}
+
+            const isSpShow = (n) => {
+                if (!n) return false;
+                try {
+                    if ((appData.spares || []).some(s => String(s).replace('(S)', '').trim() === n)) return true;
+                    if (typeof getAuthoritativeSpareDriverNames === 'function') {
+                        return getAuthoritativeSpareDriverNames().some(s => String(s).replace('(S)', '').trim() === n);
+                    }
+                } catch (e) {}
+                return false;
+            };
+
+            const splitHHMM = (hhmm) => {
+                const mt = String(hhmm || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+                if (!mt) return { h: '', m: '' };
+                return { h: String(parseInt(mt[1], 10)), m: String(parseInt(mt[2], 10)) };
+            };
+
+            const routeCounts = {};
+            ordered.forEach(b => {
+                let rl = String(b.line || '169번').trim();
+                if (rl && !rl.endsWith('번')) rl += '번';
+                routeCounts[rl] = (routeCounts[rl] || 0) + 1;
+            });
+            const mainRoute = Object.keys(routeCounts).sort((a, b) => routeCounts[b] - routeCounts[a])[0] || '169번';
+
+            let totalTrips = 0;
+            const rows = ordered.map((unit, idx) => {
+                const seq = idx + 1;
+                const overLimit = seq > opLimit;
+                const bMatch = matchBus(assignList, unit.line, unit.busNo);
+                let plate = String(unit.busNo || '').trim();
+                if (plate && !plate.startsWith('부산')) plate = '부산70자' + plate;
+
+                let mName = bMatch ? String(bMatch.morningAssigned || '-').replace('(S)', '').trim() : '-';
+                let aName = bMatch ? String(bMatch.afternoonAssigned || '-').replace('(S)', '').trim() : '-';
+                if (!bMatch && unit.morningAssigned != null) {
+                    mName = String(unit.morningAssigned || '-').replace('(S)', '').trim();
+                    aName = String(unit.afternoonAssigned || '-').replace('(S)', '').trim();
+                }
+
+                let mOffLabel = '';
+                let aOffLabel = '';
+                const ovKey = dateKey + '_' + unit.line + '_' + unit.busNo;
+                const ovCell = (typeof manualOverrides === 'object' && manualOverrides && manualOverrides[ovKey]) ? manualOverrides[ovKey] : null;
+                const isManM = !!(ovCell && (ovCell.__manualEdit || ovCell.__screenLock) && ovCell.morning != null && String(ovCell.morning).replace('(S)', '').trim() === mName);
+                const isManA = !!(ovCell && (ovCell.__manualEdit || ovCell.__screenLock) && ovCell.afternoon != null && String(ovCell.afternoon).replace('(S)', '').trim() === aName);
+
+                if (bMatch && !overLimit) {
+                    if (mName && !isManM && __wkOffSet.has(mName)) mName = '운행종료';
+                    if (aName && !isManA && __wkOffSet.has(aName)) aName = '운행종료';
+
+                    const buildOffLbl = (assignedVal, regVal, isSlotOff, isJoOffSlot) => {
+                        const av = String(assignedVal || '').replace('(S)', '').trim();
+                        if (!av || !av.includes('운행종료')) return '';
+                        const rn = String(regVal || '').replace('(S)', '').trim();
+                        if (!rn || rn === '미정' || rn === '운행종료') return '';
+                        const isJo = !!isJoOffSlot || __wkPatternOffSet.has(rn);
+                        if (isJo) {
+                            const explicitTyp = __wkTypeMap[rn] ? String(__wkTypeMap[rn]).trim() : '';
+                            if (explicitTyp && explicitTyp !== '휴무') return rn + '(' + formatOffTypeShort(explicitTyp) + ')';
+                            return rn + '(조)';
+                        }
+                        if (isSlotOff || __wkOffSet.has(rn)) {
+                            const typ = (__wkTypeMap[rn] ? String(__wkTypeMap[rn]).trim() : '') || '휴무';
+                            return rn + '(' + formatOffTypeShort(typ) + ')';
+                        }
+                        return '';
+                    };
+                    mOffLabel = buildOffLbl(
+                        mName,
+                        bMatch.morningRegular || (typeof getAuthoritativeDriverForVehicle === 'function' ? getAuthoritativeDriverForVehicle(unit.line, unit.busNo, 'morning') : ''),
+                        bMatch.morningIsOff,
+                        bMatch.joOff
+                    );
+                    aOffLabel = buildOffLbl(
+                        aName,
+                        bMatch.afternoonRegular || (typeof getAuthoritativeDriverForVehicle === 'function' ? getAuthoritativeDriverForVehicle(unit.line, unit.busNo, 'afternoon') : ''),
+                        bMatch.afternoonIsOff,
+                        bMatch.joOff
+                    );
+
+                    // 오전=오후 동일 정규 오염 보정 (주별통합과 동일)
+                    const n1 = String(bMatch.morningRegular || '').replace('(S)', '').trim();
+                    const n2 = String(bMatch.afternoonRegular || '').replace('(S)', '').trim();
+                    const isManCell = !!(ovCell && (ovCell.__manualEdit || ovCell.__screenLock));
+                    if (mName && aName && mName === aName && (isSpShow(mName) || isManCell)) {
+                        // 유지
+                    } else if (mName && aName && mName === aName && n1 && n2 && n1 !== n2 && mName !== '운행종료' && !isSpShow(mName)) {
+                        mName = n1;
+                        aName = n2;
+                    }
+                }
+
+                if (mName === '-' || mName === '미정') mName = '';
+                if (aName === '-' || aName === '미정') aName = '';
+                if (mName.includes('운행종료') && mOffLabel) mName = mOffLabel;
+                else if (mName.includes('운행종료') && typeof formatJoOffLabel === 'function') {
+                    mName = formatJoOffLabel(unit.line, unit.busNo, dateKey) || '운행종료';
+                }
+                if (aName.includes('운행종료') && aOffLabel) aName = aOffLabel;
+                else if (aName.includes('운행종료') && typeof formatJoOffLabel === 'function') {
+                    aName = formatJoOffLabel(unit.line, unit.busNo, dateKey) || '운행종료';
+                }
+
+                const isShiftAft = (typeof isAfternoonShiftWork === 'function') ? isAfternoonShiftWork(y, m, d, seq) : false;
+                const t1 = (!overLimit && times) ? splitHHMM(times.morningAt(seq, 1)) : { h: '', m: '' };
+                const t2 = (!overLimit && times) ? splitHHMM(times.morningAt(seq, 2)) : { h: '', m: '' };
+                const t3 = (!overLimit && times) ? splitHHMM(times.morningAt(seq, 3)) : { h: '', m: '' };
+                const t4 = (!overLimit && times) ? splitHHMM(times.afternoonAt(seq, 1)) : { h: '', m: '' };
+                const t5 = (!overLimit && times) ? splitHHMM(times.afternoonAt(seq, 2)) : { h: '', m: '' };
+                const t6 = (!overLimit && times) ? splitHHMM(times.afternoonAt(seq, 3)) : { h: '', m: '' };
+                if (!overLimit) totalTrips += 6;
+
+                return {
+                    seq: seq,
+                    plate: plate,
+                    mName: overLimit ? '' : mName,
+                    aName: overLimit ? '' : aName,
+                    mIsSpare: !overLimit && isSpShow(mName),
+                    aIsSpare: !overLimit && isSpShow(aName),
+                    overLimit: overLimit,
+                    isShiftAft: isShiftAft,
+                    t1: t1, t2: t2, t3: t3, t4: t4, t5: t5, t6: t6
+                };
+            });
+
+            return {
+                y: y, m: m, d: d, dow: dow, isHol: isHol, isSun: isSun, isSat: isSat,
+                mainRoute: mainRoute, opLimit: opLimit, totalTrips: totalTrips, rows: rows
+            };
+        };
+
         // 하루분 패널 HTML 생성 (주별통합 화면 순번 순서)
         function buildDailyDayPanelHtml(day) {
             const d = Number(day);
@@ -25296,7 +25548,7 @@ function getWeeklyScheduleCards() {
                     'view-drivers': '기사별근무통계',
                     'view-driverGraph': '기사별근무일수그래프',
                     'view-info': '정규/스페어정보',
-                    'view-monthlyOffList': '휴무자명단작성',
+                    'view-monthlyOffList': '다음달배차등록',
                     'view-monthlyShift': '월시프트현황'
                 };
                 const tabName = tabNameMap[active.id] || '배차현황';
@@ -26220,6 +26472,762 @@ tr:has(.weekly-offday-name) td {
   } else {
     initTabDragReorder();
   }
+})();
+</script>
+
+
+<!-- ===== 수시배차표 인쇄 (A4 가로 시간표 · 미리보기 · 인쇄) ===== -->
+<div id="susiPrintModal" class="dp-overlay" role="dialog" aria-modal="true" aria-labelledby="spTitle">
+  <div class="dp-dialog">
+    <div class="dp-head" style="background:linear-gradient(135deg,#0f172a 0%,#1e293b 55%,#1e3a8a 100%);border-bottom:2px solid rgba(251,191,36,.45);">
+      <div class="dp-head-icon" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;"><i data-lucide="file-spreadsheet"></i></div>
+      <div class="dp-head-text">
+        <div class="dp-title" id="spTitle" style="color:#fff;">수시배차표 인쇄</div>
+        <div class="dp-sub" id="spSummary" style="color:#cbd5e1;">-</div>
+      </div>
+      <button type="button" class="dp-x" onclick="closeSusiPrintModal()" aria-label="닫기" style="color:#e2e8f0;"><i data-lucide="x"></i></button>
+    </div>
+
+    <div class="dp-tabs">
+      <button type="button" data-sp-tab="settings"><i data-lucide="sliders-horizontal"></i>인쇄 설정</button>
+      <button type="button" data-sp-tab="preview" class="on"><i data-lucide="eye"></i>미리보기</button>
+    </div>
+
+    <div class="dp-main dp-m-preview" id="spMain">
+      <aside class="dp-side">
+        <div class="dp-side-h"><i data-lucide="sliders-horizontal"></i>인쇄 설정</div>
+        <div class="dp-sec">
+          <div class="dp-sec-t"><i></i>인쇄 기간</div>
+          <div class="dp-dates">
+            <input type="date" id="spDateFrom" class="dp-date">
+            <span>~</span>
+            <input type="date" id="spDateTo" class="dp-date">
+          </div>
+          <div class="dp-chips">
+            <button type="button" class="dp-chip" data-sp-range="today">오늘</button>
+            <button type="button" class="dp-chip" data-sp-range="week">오늘부터 7일</button>
+            <button type="button" class="dp-chip" data-sp-range="rest">오늘~말일</button>
+            <button type="button" class="dp-chip" data-sp-range="all">이번 달 전체</button>
+          </div>
+          <div class="dp-chips dp-wchips" id="spWeekChips"></div>
+          <div class="dp-hint" id="spRangeHint"></div>
+        </div>
+
+        <div class="dp-sec">
+          <div class="dp-sec-t"><i></i>용지 크기</div>
+          <div class="dp-seg dp-grid3" id="spPaperSeg">
+            <button type="button" data-sp="paper" data-val="A4">A4<small>210×297</small></button>
+            <button type="button" data-sp="paper" data-val="A3">A3<small>297×420</small></button>
+            <button type="button" data-sp="paper" data-val="B4">B4<small>250×353</small></button>
+            <button type="button" data-sp="paper" data-val="A5">A5<small>148×210</small></button>
+            <button type="button" data-sp="paper" data-val="Letter">Letter<small>216×279</small></button>
+            <button type="button" data-sp="paper" data-val="Legal">Legal<small>216×356</small></button>
+          </div>
+        </div>
+
+        <div class="dp-sec">
+          <div class="dp-sec-t"><i></i>용지 방향</div>
+          <div class="dp-seg">
+            <button type="button" data-sp="orient" data-val="landscape">가로<small>권장</small></button>
+            <button type="button" data-sp="orient" data-val="portrait">세로</button>
+          </div>
+        </div>
+
+        <div class="dp-sec">
+          <div class="dp-sec-t"><i></i>여백</div>
+          <div class="dp-seg">
+            <button type="button" data-sp="margin" data-val="6">좁게<small>6mm</small></button>
+            <button type="button" data-sp="margin" data-val="8">보통<small>8mm</small></button>
+            <button type="button" data-sp="margin" data-val="14">넓게<small>14mm</small></button>
+          </div>
+        </div>
+
+        <div class="dp-sec">
+          <div class="dp-sec-t"><i></i>배율 (용지 맞춤 기준)</div>
+          <div class="dp-range-row">
+            <input type="range" class="dp-range" id="spScale" min="70" max="100" step="2" value="100">
+            <span class="dp-range-val" id="spScaleVal">100%</span>
+          </div>
+        </div>
+
+        <div class="dp-sec">
+          <div class="dp-sec-t"><i></i>색상 스타일</div>
+          <div class="dp-seg">
+            <button type="button" data-sp="color" data-val="color">고급 컬러</button>
+            <button type="button" data-sp="color" data-val="gray">흑백</button>
+            <button type="button" data-sp="color" data-val="ink">잉크절약</button>
+          </div>
+        </div>
+
+        <div class="dp-sec">
+          <div class="dp-sec-t"><i></i>표시 옵션</div>
+          <label class="dp-switch"><span>상단 회사·노선 헤더</span><input type="checkbox" id="spHead"><span class="tr"></span></label>
+          <label class="dp-switch"><span>하단 쪽 번호</span><input type="checkbox" id="spPageNo"><span class="tr"></span></label>
+        </div>
+
+        <div class="dp-note">수시배차표는 <b>가로(A4 Landscape)</b> 1장 기준에 최적화되어 있습니다. 인쇄 창에서 “여백: 없음/기본”, “배경 그래픽: 켜짐”을 권장합니다.</div>
+      </aside>
+
+      <section class="dp-preview-wrap">
+        <div class="dp-pbar">
+          <div class="dp-prow">
+            <span class="dp-badge" id="spBadge">미리보기</span>
+            <div class="dp-zoom">
+              <button type="button" id="spZoomOut" aria-label="축소">−</button>
+              <span class="dp-zv" id="spZoomVal">맞춤</span>
+              <button type="button" id="spZoomIn" aria-label="확대">+</button>
+              <button type="button" id="spZoomFit">맞춤</button>
+            </div>
+          </div>
+          <div class="dp-weeks" id="spWeeks"></div>
+        </div>
+        <div class="dp-pscroll" id="spPreviewScroll">
+          <div class="dp-stage" id="spStage"><iframe id="spFrame" title="수시배차표 인쇄 미리보기" scrolling="no"></iframe></div>
+          <div class="dp-empty" id="spEmpty" style="display:none">인쇄할 기간을 선택해 주세요.</div>
+        </div>
+      </section>
+    </div>
+
+    <div class="dp-foot">
+      <div class="dp-info" id="spFootInfo"></div>
+      <button type="button" class="dp-btn" onclick="closeSusiPrintModal()">닫기</button>
+      <button type="button" class="dp-btn dp-primary" id="spPrintBtn" onclick="printSusiSchedule()" style="background:linear-gradient(135deg,#0f172a,#1e3a8a);"><i data-lucide="printer"></i><span>인쇄하기</span></button>
+    </div>
+  </div>
+</div>
+
+<script id="susi-print-script">
+(function () {
+    'use strict';
+    var KEY = 'susiPrintSettings_v1';
+    var PAPERS = {
+        A4: { w: 210, h: 297 },
+        A3: { w: 297, h: 420 },
+        B4: { w: 250, h: 353 },
+        A5: { w: 148, h: 210 },
+        Letter: { w: 215.9, h: 279.4 },
+        Legal: { w: 215.9, h: 355.6 }
+    };
+    var S = { paper: 'A4', orient: 'landscape', margin: 8, scale: 100, color: 'color', head: true, pageno: true };
+    var meta = { sheets: [], weeks: [] };
+    var zoom = 1;
+    var frameW = 0, frameH = 0, previewTimer = null, printFrame = null;
+    var MM = 96 / 25.4;
+
+    function $(id) { return document.getElementById(id); }
+    function pad2(n) { return String(n).padStart(2, '0'); }
+    function esc(v) {
+        return String(v == null ? '' : v)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function ymNow() {
+        var y = Number(window.currentYear) || new Date().getFullYear();
+        var m = Number(window.currentMonth) || (new Date().getMonth() + 1);
+        return { y: y, m: m, last: new Date(y, m, 0).getDate() };
+    }
+    function dowOf(y, m, d) {
+        return (typeof window.getDayOfWeekStr === 'function')
+            ? window.getDayOfWeekStr(y, m, d)
+            : ['일', '월', '화', '수', '목', '금', '토'][new Date(y, m - 1, d).getDay()];
+    }
+    function weekRanges(y, m) {
+        var last = new Date(y, m, 0).getDate();
+        if (typeof window.getMonthWeekRanges === 'function') {
+            var r = window.getMonthWeekRanges(y, m);
+            if (Array.isArray(r) && r.length) {
+                return r.map(function (w, i) { return { n: i + 1, a: w.startDay, b: w.endDay }; });
+            }
+        }
+        var out = [], a = 1, n = 1;
+        while (a <= last) {
+            var dw = new Date(y, m - 1, a).getDay();
+            var b = Math.min(last, a + (dw === 0 ? 0 : 7 - dw));
+            out.push({ n: n++, a: a, b: b });
+            a = b + 1;
+        }
+        return out;
+    }
+    function loadS() {
+        try {
+            var raw = localStorage.getItem(KEY);
+            if (raw) {
+                var p = JSON.parse(raw);
+                if (p && typeof p === 'object') Object.keys(S).forEach(function (k) { if (p[k] !== undefined) S[k] = p[k]; });
+            }
+        } catch (e) {}
+    }
+    function saveS() {
+        try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+    }
+    function pageDims() {
+        var p = PAPERS[S.paper] || PAPERS.A4;
+        return S.orient === 'landscape' ? { w: p.h, h: p.w } : { w: p.w, h: p.h };
+    }
+
+    function splitHHMM(hhmm) {
+        var m = String(hhmm || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+        if (!m) return { h: '', m: '' };
+        return { h: String(parseInt(m[1], 10)), m: String(parseInt(m[2], 10)) };
+    }
+
+    function buildSusiDayData(day) {
+        var ym = ymNow();
+        var y = ym.y, m = ym.m, d = Number(day);
+        var yyStr = String(y).slice(-2);
+        var mStr = pad2(m);
+        var dStr = pad2(d);
+        var dateKey = yyStr + '-' + mStr + '-' + dStr;
+        var dow = dowOf(y, m, d);
+        var isHol = (typeof window.isKoreanPublicHoliday === 'function') && window.isKoreanPublicHoliday(y, m, d);
+        var isSun = dow === '일';
+        var isSat = dow === '토';
+
+        try { if (typeof window.setOpsSelContextYM === 'function') window.setOpsSelContextYM(y, m, d); } catch (e) {}
+        var dayData = (typeof window.getDailyAssignment === 'function') ? window.getDailyAssignment(dateKey) : { busAssignments: [], offList: [] };
+        var opLimit = (typeof window.getOperatingVehicleLimitForDate === 'function')
+            ? window.getOperatingVehicleLimitForDate(y, m, d) : 29;
+        var times = (typeof window.getDispatchTimesForDay === 'function')
+            ? window.getDispatchTimesForDay(y, m, d, opLimit)
+            : null;
+
+        var _routes = (window.appData && window.appData.routes) ? window.appData.routes : {};
+        var allBuses = [];
+        try {
+            var joList = (typeof window.getInfoTableJoBusOrder === 'function') ? window.getInfoTableJoBusOrder(_routes) : [];
+            if (joList && joList.length) allBuses = joList.slice();
+            else if (typeof window.getOrderedBusList === 'function') {
+                window.getOrderedBusList(_routes).forEach(function (b) { if (b) allBuses.push({ line: b.line, busNo: b.busNo }); });
+            }
+        } catch (e) {}
+        if (!allBuses.length && _routes && typeof _routes === 'object') {
+            Object.keys(_routes).forEach(function (rn) {
+                (_routes[rn] || []).forEach(function (bus) { if (bus && bus.busNo) allBuses.push({ line: rn, busNo: bus.busNo }); });
+            });
+        }
+        allBuses.forEach(function (b, i) { b.seq = i + 1; });
+
+        var baseUnits = allBuses.map(function (b, i) { return { line: b.line, busNo: b.busNo, seq: b.seq, slotIndex: i }; });
+        var dayIdx = (typeof window.getVehicleFlowDayIndex === 'function') ? window.getVehicleFlowDayIndex(y, m, d) : 0;
+        var shift = (typeof window.getVehicleFlowShift === 'function') ? window.getVehicleFlowShift(dayIdx) : 0;
+        var rotated = (typeof window.rotateRight === 'function' && shift) ? window.rotateRight(baseUnits, shift) : baseUnits.slice();
+
+        var assignList = dayData.busAssignments || [];
+        function matchBus(list, line, busNo) {
+            if (!Array.isArray(list)) return null;
+            var ln = String(line || '').trim();
+            var bn = String(busNo || '').trim();
+            var bnCore = bn.replace(/^부산\s*70\s*자/, '').replace(/\s/g, '');
+            var hit = list.find(function (x) { return String(x.line || '').trim() === ln && String(x.busNo || '').trim() === bn; });
+            if (hit) return hit;
+            return list.find(function (x) {
+                var bl = String(x.line || '').trim();
+                var bb = String(x.busNo || '').trim();
+                var bbCore = bb.replace(/^부산\s*70\s*자/, '').replace(/\s/g, '');
+                var lineOk = bl === ln || bl.replace(/번$/, '') === ln.replace(/번$/, '');
+                var busOk = bb === bn || bbCore === bnCore || (bnCore && (bb.endsWith(bnCore) || bn.endsWith(bbCore)));
+                return lineOk && busOk;
+            }) || list.find(function (x) { return String(x.busNo || '').trim() === bn; }) || null;
+        }
+
+        var offSet = new Set();
+        ((dayData && dayData.offList) || []).forEach(function (n) {
+            var c = String(n || '').replace('(S)', '').trim();
+            if (c) offSet.add(c);
+        });
+        ((dayData && dayData.patternOffNames) || []).forEach(function (n) {
+            var c = String(n || '').replace('(S)', '').trim();
+            if (c) offSet.add(c);
+        });
+        try {
+            if (typeof window.getOffTypeByDriverMap === 'function') {
+                var tm = window.getOffTypeByDriverMap(y, m, d) || {};
+                Object.keys(tm).forEach(function (n) {
+                    var c = String(n || '').replace('(S)', '').trim();
+                    if (c) offSet.add(c);
+                });
+            }
+        } catch (e) {}
+
+        var routeCounts = {};
+        allBuses.forEach(function (b) {
+            var rl = String(b.line || '169번').trim();
+            if (rl && !rl.endsWith('번')) rl += '번';
+            routeCounts[rl] = (routeCounts[rl] || 0) + 1;
+        });
+        var mainRoute = Object.keys(routeCounts).sort(function (a, b) { return routeCounts[b] - routeCounts[a]; })[0] || '169번';
+
+        var totalTrips = 0;
+        var rows = allBuses.map(function (busItem, idx) {
+            var seq = busItem.seq;
+            var unit = rotated[idx] || busItem;
+            var bMatch = matchBus(assignList, unit.line, unit.busNo) || matchBus(assignList, busItem.line, busItem.busNo);
+            var plate = String(unit.busNo || busItem.busNo || '').trim();
+            if (plate && !plate.startsWith('부산')) plate = '부산70자' + plate;
+            var overLimit = seq > opLimit;
+
+            var mName = bMatch ? String(bMatch.morningAssigned || '').replace('(S)', '').trim() : '';
+            var aName = bMatch ? String(bMatch.afternoonAssigned || '').replace('(S)', '').trim() : '';
+            var ovKey = dateKey + '_' + unit.line + '_' + unit.busNo;
+            var ovCell = (typeof window.manualOverrides === 'object' && window.manualOverrides && window.manualOverrides[ovKey]) ? window.manualOverrides[ovKey] : null;
+            var isManM = !!(ovCell && (ovCell.__manualEdit || ovCell.__screenLock) && ovCell.morning != null && String(ovCell.morning).replace('(S)', '').trim() === mName);
+            var isManA = !!(ovCell && (ovCell.__manualEdit || ovCell.__screenLock) && ovCell.afternoon != null && String(ovCell.afternoon).replace('(S)', '').trim() === aName);
+            if (mName && !isManM && offSet.has(mName)) mName = '운행종료';
+            if (aName && !isManA && offSet.has(aName)) aName = '운행종료';
+            if (mName === '-' || mName === '미정') mName = '';
+            if (aName === '-' || aName === '미정') aName = '';
+
+            var isShiftAft = (typeof window.isAfternoonShiftWork === 'function') ? window.isAfternoonShiftWork(y, m, d, seq) : false;
+
+            var t1 = (!overLimit && times) ? splitHHMM(times.morningAt(seq, 1)) : { h: '', m: '' };
+            var t2 = (!overLimit && times) ? splitHHMM(times.morningAt(seq, 2)) : { h: '', m: '' };
+            var t3 = (!overLimit && times) ? splitHHMM(times.morningAt(seq, 3)) : { h: '', m: '' };
+            var t4 = (!overLimit && times) ? splitHHMM(times.afternoonAt(seq, 1)) : { h: '', m: '' };
+            var t5 = (!overLimit && times) ? splitHHMM(times.afternoonAt(seq, 2)) : { h: '', m: '' };
+            var t6 = (!overLimit && times) ? splitHHMM(times.afternoonAt(seq, 3)) : { h: '', m: '' };
+
+            if (!overLimit) totalTrips += 6;
+
+            return {
+                seq: seq,
+                plate: plate,
+                mName: overLimit ? '' : mName,
+                aName: overLimit ? '' : aName,
+                overLimit: overLimit,
+                isShiftAft: isShiftAft,
+                t1: t1, t2: t2, t3: t3, t4: t4, t5: t5, t6: t6
+            };
+        });
+
+        return {
+            y: y, m: m, d: d, dow: dow, isHol: isHol, isSun: isSun, isSat: isSat,
+            mainRoute: mainRoute, opLimit: opLimit, totalTrips: totalTrips, rows: rows
+        };
+    }
+
+    function renderSusiSheetHtml(data, idx, total, nowTxt) {
+        var dateColor = (data.isSun || data.isHol) ? '#b91c1c' : (data.isSat ? '#1d4ed8' : '#0f172a');
+        var dowLabel = data.dow + '요일';
+        var dateTitle = data.y + '년 &nbsp;&nbsp; ' + pad2(data.m) + '월 ' + pad2(data.d) + '일 &nbsp;&nbsp; ' + dowLabel;
+        var rowCount = data.rows.length || 1;
+
+        var headHtml = S.head
+            ? '<div class="sp-top-bar">' +
+              '<div class="sp-brand"><span class="sp-co">태진여객</span><span class="sp-doc-tag">수시배차표</span><span class="sp-route-pill">' + esc(data.mainRoute) + '</span></div>' +
+              '<div class="sp-date-main" style="color:' + dateColor + ';">' + dateTitle + '</div>' +
+              '<div class="sp-meta-r"><span>운행 ' + data.opLimit + '대 · 총 ' + data.totalTrips + '회</span><span class="sp-now">출력 ' + esc(nowTxt) + '</span></div>' +
+              '</div>'
+            : '<div class="sp-top-bar sp-top-simple"><div class="sp-date-main" style="color:' + dateColor + ';">' + dateTitle + '</div></div>';
+
+        function tripHeader(label) {
+            return '<th colspan="3" class="th-trip">' + label + '</th>';
+        }
+        function tripSubHeader() {
+            return '<th colspan="2" class="th-sub">출발</th><th class="th-sub th-time-gap">시간</th>';
+        }
+        function timeCells(t, isShift, shiftSlot) {
+            if (isShift && shiftSlot) {
+                return '<td class="td-s" colspan="2"><span class="s-badge">S</span></td><td class="td-gap"></td>';
+            }
+            return '<td class="td-hr">' + esc(t.h) + '</td><td class="td-min">' + esc(t.m) + '</td><td class="td-gap"></td>';
+        }
+        function driverHtml(name, isSpare) {
+            if (!name) return '';
+            if (/\([^)]+\)$/.test(name)) return '<span class="drv-jo-green">' + esc(name) + '</span>';
+            if (name.indexOf('운행종료') !== -1) return '<span class="drv-off">' + esc(name) + '</span>';
+            if (isSpare) return '<span style="text-decoration:underline;text-underline-offset:2px;color:#2563eb;">' + esc(name) + '</span>';
+            return esc(name);
+        }
+
+        var tbodyRows = data.rows.map(function (r, idxRow) {
+            var isLast = idxRow === rowCount - 1;
+            var trCls = r.overLimit ? 'row-rest' : (idxRow % 2 === 1 ? 'row-alt' : '');
+            var routeTd = idxRow === 0
+                ? '<td rowspan="' + rowCount + '" class="td-route"><div class="route-v">' + esc(data.mainRoute) + '</div></td>'
+                : '';
+
+            var t7Cells = '';
+            if (isLast) {
+                t7Cells = '<td class="td-total-trips" colspan="3">' + data.totalTrips + '회</td>';
+            } else if (r.isShiftAft && !r.overLimit) {
+                t7Cells = '<td class="td-s" colspan="2"><span class="s-badge">S</span></td><td class="td-gap"></td>';
+            } else {
+                t7Cells = '<td class="td-hr"></td><td class="td-min"></td><td class="td-gap"></td>';
+            }
+
+            return '<tr class="' + trCls + '">' +
+                routeTd +
+                '<td class="td-no">' + r.seq + '</td>' +
+                '<td class="td-plate">' + esc(r.plate) + '</td>' +
+                '<td class="td-drv">' + driverHtml(r.mName, r.mIsSpare) + '</td>' +
+                timeCells(r.t1, false, false) +
+                timeCells(r.t2, false, false) +
+                timeCells(r.t3, false, false) +
+                '<td class="td-no td-pm-start">' + r.seq + '</td>' +
+                '<td class="td-plate">' + esc(r.plate) + '</td>' +
+                '<td class="td-drv">' + driverHtml(r.aName, r.aIsSpare) + '</td>' +
+                timeCells(r.t4, r.isShiftAft && r.seq !== 18, true) +
+                timeCells(r.t5, false, false) +
+                timeCells(r.t6, r.isShiftAft && r.seq === 18, true) +
+                t7Cells +
+                '</tr>';
+        }).join('');
+
+        var tableHtml =
+            '<table class="susi-tbl">' +
+            '<thead>' +
+              '<tr class="th-r1">' +
+                '<th rowspan="2" class="th-route-h">노선</th>' +
+                '<th rowspan="2" class="th-no">NO</th>' +
+                '<th rowspan="2" class="th-plate">차량번호</th>' +
+                '<th rowspan="2" class="th-drv th-am">오전</th>' +
+                tripHeader('1회') + tripHeader('2회') + tripHeader('3회') +
+                '<th rowspan="2" class="th-no th-pm-start">오후<br>순번</th>' +
+                '<th rowspan="2" class="th-plate">차량번호</th>' +
+                '<th rowspan="2" class="th-drv th-pm">오후</th>' +
+                tripHeader('4회') + tripHeader('5회') + tripHeader('6회') + '<th colspan="3" class="th-trip">&nbsp;</th>' +
+              '</tr>' +
+              '<tr class="th-r2">' +
+                tripSubHeader() + tripSubHeader() + tripSubHeader() +
+                tripSubHeader() + tripSubHeader() + tripSubHeader() + '<th colspan="2" class="th-sub">&nbsp;</th><th class="th-sub th-time-gap">&nbsp;</th>' +
+              '</tr>' +
+            '</thead>' +
+            '<tbody>' + tbodyRows + '</tbody>' +
+            '</table>';
+
+        var footHtml = S.pageno
+            ? '<div class="sh-foot">' + esc(data.y + '년 ' + data.m + '월 ' + data.d + '일 (' + data.dow + ')') + ' &nbsp;·&nbsp; ' + (idx + 1) + ' / ' + total + '</div>'
+            : '';
+
+        return '<div class="sheet">' + headHtml + '<div class="sh-body"><div class="sh-inner">' + tableHtml + '</div></div>' + footHtml + '</div>';
+    }
+
+    function getRange() {
+        var ym = ymNow();
+        var aEl = $('spDateFrom'), bEl = $('spDateTo');
+        var a = aEl && aEl.value ? aEl.value : '', b = bEl && bEl.value ? bEl.value : '';
+        if (!a || !b) return { ok: false };
+        if (a > b) { var t = a; a = b; b = t; }
+        var pfx = ym.y + '-' + pad2(ym.m) + '-';
+        if (a.indexOf(pfx) !== 0 || b.indexOf(pfx) !== 0) return { ok: false, out: true };
+        return { ok: true, y: ym.y, m: ym.m, a: Number(a.slice(8)), b: Number(b.slice(8)) };
+    }
+
+    function buildDoc(mode) {
+        var r = getRange();
+        if (!r.ok) return null;
+        var items = [];
+        for (var d = r.a; d <= r.b; d++) {
+            items.push(typeof window.buildSusiDayDataFromWeekly === 'function' ? window.buildSusiDayDataFromWeekly(d) : buildSusiDayData(d));
+        }
+        if (!items.length) return null;
+
+        var dim = pageDims();
+        var W = dim.w, H = dim.h, M = S.margin;
+        var now = new Date();
+        var nowTxt = now.getFullYear() + '.' + pad2(now.getMonth() + 1) + '.' + pad2(now.getDate()) + ' (' + ['일','월','화','수','목','금','토'][now.getDay()] + ') ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+        var total = items.length;
+        var wr = weekRanges(r.y, r.m);
+        function weekNo(dd) { for (var q = 0; q < wr.length; q++) if (dd >= wr[q].a && dd <= wr[q].b) return wr[q].n; return 1; }
+        meta = { sheets: items.map(function (it) { return weekNo(it.d); }), weeks: [] };
+        items.forEach(function (it, idx) {
+            var w = weekNo(it.d);
+            var f = null;
+            meta.weeks.forEach(function (x) { if (x.n === w) f = x; });
+            if (!f) meta.weeks.push({ n: w, a: it.d, b: it.d, first: idx });
+            else { f.a = Math.min(f.a, it.d); f.b = Math.max(f.b, it.d); }
+        });
+
+        var isPrev = mode === 'preview';
+        var sheetsHtml = items.map(function (it, idx) { return renderSusiSheetHtml(it, idx, total, nowTxt); }).join('');
+
+        var css =
+            '@page{size:' + W + 'mm ' + H + 'mm;margin:0}' +
+            '*{box-sizing:border-box}' +
+            'html,body{margin:0;padding:0;background:#fff}' +
+            'body{font-family:"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",Arial,sans-serif;color:#0f172a;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+            '.sheet{position:relative;width:' + W + 'mm;height:' + (isPrev ? H : (H - 0.5)) + 'mm;padding:' + M + 'mm;display:flex;flex-direction:column;background:#fff;overflow:hidden;page-break-after:always;break-after:page}' +
+            '.sheet:last-of-type{page-break-after:auto;break-after:auto}' +
+            '.sp-top-bar{flex:0 0 auto;display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:10px;padding-bottom:6px;margin-bottom:6px;border-bottom:2.2px solid #0f172a;position:relative}' +
+            '.sp-top-bar::after{content:"";position:absolute;left:0;right:0;bottom:-5px;border-bottom:.7px solid #94a3b8}' +
+            '.sp-top-simple{grid-template-columns:1fr;justify-items:center}' +
+            '.sp-brand{display:flex;align-items:center;gap:6px}' +
+            '.sp-co{font-size:10px;font-weight:900;letter-spacing:.12em;color:#0f172a}' +
+            '.sp-doc-tag{font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:999px;background:#0f172a;color:#fff}' +
+            '.sp-route-pill{font-size:10px;font-weight:900;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #f59e0b}' +
+            '.sp-date-main{font-size:17px;font-weight:900;letter-spacing:.04em;text-align:center;white-space:nowrap}' +
+            '.sp-meta-r{display:flex;flex-direction:column;align-items:flex-end;font-size:9px;font-weight:700;color:#334155;line-height:1.35}' +
+            '.sp-now{font-size:8px;color:#64748b;font-weight:600}' +
+            '.sh-body{position:relative;flex:1 1 auto;min-height:0;margin-top:4px}' +
+            '.sh-inner{position:absolute;top:0;left:0;transform-origin:top left}' +
+            '.sh-foot{flex:0 0 auto;text-align:center;font-size:8.5px;font-weight:700;color:#64748b;padding-top:4px}' +
+            '.susi-tbl{border-collapse:collapse;table-layout:fixed;width:1060px;border:2px solid #0f172a;background:#fff}' +
+            '.susi-tbl th,.susi-tbl td{border:1px solid #64748b;text-align:center;vertical-align:middle;padding:1.5px 2px;line-height:1.15;white-space:nowrap;overflow:hidden}' +
+            '.susi-tbl thead th{background:#1e293b;color:#fff;font-weight:800;font-size:10px;border-color:#475569;padding:3px 2px}' +
+            '.susi-tbl thead th.th-am{background:#78350f;color:#fef3c7}' +
+            '.susi-tbl thead th.th-pm{background:#1e3a8a;color:#dbeafe}' +
+            '.susi-tbl thead th.th-sub{background:#f1f5f9;color:#0f172a;font-size:9px;font-weight:800;padding:2px 1px;border-color:#64748b}' +
+            '.susi-tbl .th-route-h{width:34px}' +
+            '.susi-tbl .th-no{width:24px}' +
+            '.susi-tbl .th-plate{width:76px}' +
+            '.susi-tbl .th-drv{width:54px}' +
+            '.susi-tbl .th-trip{width:64px}' +
+            '.susi-tbl .td-route{background:#f8fafc;border-right:1.6px solid #0f172a;font-weight:900;font-size:13px;color:#0f172a}' +
+            '.susi-tbl .route-v{writing-mode:horizontal-tb;letter-spacing:-.02em}' +
+            '.susi-tbl .td-no{font-weight:900;font-size:10.5px;color:#0f172a;background:#f8fafc}' +
+            '.susi-tbl .td-plate{font-size:9.8px;font-weight:700;color:#1e293b;letter-spacing:-.02em}' +
+            '.susi-tbl .td-drv{font-size:10.8px;font-weight:900;color:#0f172a}' +
+            '.susi-tbl .drv-off{font-size:8.5px;font-weight:800;color:#dc2626;background:#fef2f2;padding:1px 3px;border-radius:4px}' +
+            '.susi-tbl .drv-jo-green{font-size:9.8px;font-weight:900;color:#15803d}' +
+            '.susi-tbl .td-hr{width:19px;font-size:10px;font-weight:700;color:#0f172a;border-right-color:#cbd5e1}' +
+            '.susi-tbl .td-min{width:21px;font-size:10px;font-weight:700;color:#0f172a}' +
+            '.susi-tbl .td-gap{width:24px;background:#fcfcfd}' +
+            '.susi-tbl .th-pm-start,.susi-tbl .td-pm-start{border-left:2.2px solid #0f172a!important}' +
+            '.susi-tbl tbody tr.row-alt{background:#f8fafc}' +
+            '.susi-tbl tbody tr.row-rest{background:#f1f5f9;color:#94a3b8}' +
+            '.susi-tbl tbody tr.row-rest td{color:#94a3b8}' +
+            '.susi-tbl .td-s{background:#fef3c7;font-weight:900}' +
+            '.susi-tbl .s-badge{display:inline-block;padding:0 5px;border-radius:4px;background:#0f172a;color:#fbbf24;font-size:9.5px;font-weight:900}' +
+            '.susi-tbl .td-total-trips{background:#0f172a;color:#fbbf24;font-size:11px;font-weight:900;letter-spacing:.03em}' +
+            '.gray .sheet{filter:grayscale(1) contrast(1.1)}' +
+            '.ink .susi-tbl thead th{background:#fff!important;color:#000!important;border-color:#333!important}' +
+            '.ink .susi-tbl .td-no,.ink .susi-tbl .td-route,.ink .susi-tbl .td-gap,.ink .susi-tbl tbody tr.row-alt,.ink .susi-tbl .td-s,.ink .susi-tbl .td-total-trips{background:#fff!important;color:#000!important}' +
+            '.ink .susi-tbl .s-badge,.ink .sp-doc-tag,.ink .sp-route-pill{background:#fff!important;color:#000!important;border:1px solid #333!important}' +
+            (isPrev ? 'html,body{background:#cbd5e1;overflow:hidden}body{display:flex;flex-direction:row;align-items:flex-start;gap:18px;padding:14px;width:max-content}.sheet{flex:0 0 auto;box-shadow:0 8px 28px rgba(15,23,42,.3);height:' + H + 'mm}' : '');
+
+        var js =
+            '(function(){var USER=' + S.scale + ';' +
+            'function each(l,f){for(var i=0;i<l.length;i++)f(l[i],i);}' +
+            'function layout(){each(document.querySelectorAll(".sheet"),function(sh){' +
+            'var body=sh.querySelector(".sh-body"),inner=sh.querySelector(".sh-inner"),tbl=sh.querySelector(".susi-tbl");' +
+            'if(!body||!inner||!tbl)return;' +
+            'inner.style.transform="none";' +
+            'var aw=body.clientWidth,ah=body.clientHeight;' +
+            'var rows=tbl.querySelectorAll("tbody tr");' +
+            'each(rows,function(tr){tr.style.height="auto";});' +
+            'var cw=tbl.offsetWidth,ch=tbl.offsetHeight;' +
+            'var s=Math.min(aw/cw,ah/ch)*(USER/100);' +
+            'if(rows.length&&ch*s<ah){var extra=(ah/s-ch)/rows.length;if(extra>0.5){each(rows,function(tr){tr.style.height=(tr.offsetHeight+extra)+"px";});}}' +
+            'ch=tbl.offsetHeight;s=Math.min(aw/cw,ah/ch)*(USER/100);' +
+            'inner.style.transform="scale("+s+")";' +
+            'inner.style.left=Math.max(0,(aw-cw*s)/2)+"px";' +
+            'inner.style.top=Math.max(0,(ah-ch*s)/2)+"px";' +
+            '});}' +
+            'if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",layout);else layout();' +
+            'window.addEventListener("load",layout);})();';
+
+        var cls = S.color === 'gray' ? ' class="gray"' : (S.color === 'ink' ? ' class="ink"' : '');
+        var html = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>' + css + '</style></head><body' + cls + '>' + sheetsHtml + '<script>' + js + '<\/script></body></html>';
+        return { html: html, total: total, dim: dim };
+    }
+
+    function fitZoom() {
+        var box = $('spPreviewScroll'), stage = $('spStage');
+        if (!box || !stage || !frameW || !frameH) return;
+        var cw = Math.max(160, box.clientWidth - 28), ch = Math.max(160, box.clientHeight - 28);
+        var base = Math.min(cw / frameW, ch / frameH, 1.35);
+        var sc = Math.max(0.18, base * zoom);
+        stage.style.width = Math.round(frameW * sc) + 'px';
+        stage.style.height = Math.round(frameH * sc) + 'px';
+        var fr = $('spFrame');
+        if (fr) fr.style.transform = 'scale(' + sc + ')';
+        var zv = $('spZoomVal');
+        if (zv) zv.textContent = zoom === 1 ? '맞춤' : Math.round(zoom * 100) + '%';
+    }
+
+    function renderPreview() {
+        var doc = buildDoc('preview');
+        var empty = $('spEmpty'), stage = $('spStage'), fr = $('spFrame');
+        if (!doc) {
+            if (empty) empty.style.display = 'flex';
+            if (stage) stage.style.display = 'none';
+            if ($('spBadge')) $('spBadge').textContent = '0쪽';
+            if ($('spFootInfo')) $('spFootInfo').textContent = '기간을 선택해 주세요.';
+            if ($('spPrintBtn')) $('spPrintBtn').disabled = true;
+            return;
+        }
+        if (empty) empty.style.display = 'none';
+        if (stage) stage.style.display = 'block';
+        if ($('spPrintBtn')) $('spPrintBtn').disabled = false;
+
+        var gapPx = 18, padPx = 28;
+        var wPx = doc.dim.w * MM, hPx = doc.dim.h * MM;
+        frameW = Math.ceil(doc.total * wPx + Math.max(0, doc.total - 1) * gapPx + padPx);
+        frameH = Math.ceil(hPx + padPx);
+        fr.style.width = frameW + 'px';
+        fr.style.height = frameH + 'px';
+        fr.onload = fitZoom;
+        fr.srcdoc = doc.html;
+        fitZoom();
+
+        var oLbl = S.orient === 'landscape' ? '가로' : '세로';
+        if ($('spBadge')) $('spBadge').textContent = doc.total + '쪽';
+        if ($('spFootInfo')) $('spFootInfo').textContent = S.paper + ' ' + oLbl + ' · 1일 1장 · 총 ' + doc.total + '장';
+        var r = getRange();
+        if (r.ok && $('spSummary')) $('spSummary').textContent = r.y + '년 ' + r.m + '월 ' + r.a + '~' + r.b + '일 (' + doc.total + '장)';
+
+        var wkBox = $('spWeeks');
+        if (wkBox) {
+            wkBox.innerHTML = meta.weeks.map(function (w, i) {
+                return '<button type="button" class="dp-wk' + (i === 0 ? ' on' : '') + '" data-first="' + w.first + '">' + w.n + '주 (' + w.a + '~' + w.b + '일)</button>';
+            }).join('');
+        }
+    }
+
+    function schedulePreview() {
+        clearTimeout(previewTimer);
+        previewTimer = setTimeout(renderPreview, 60);
+    }
+
+    function setQuickRange(kind, arg) {
+        var ym = ymNow(), pfx = ym.y + '-' + pad2(ym.m) + '-', a = 1, b = ym.last;
+        var now = new Date(), inThis = (now.getFullYear() === ym.y && now.getMonth() + 1 === ym.m);
+        var td = inThis ? now.getDate() : 1;
+        if (kind === 'today') { a = b = td; }
+        else if (kind === 'week') { a = td; b = Math.min(ym.last, td + 6); }
+        else if (kind === 'rest') { a = td; b = ym.last; }
+        else if (kind === 'all') { a = 1; b = ym.last; }
+        else if (kind === 'wk') { a = arg.a; b = arg.b; }
+        if ($('spDateFrom')) $('spDateFrom').value = pfx + pad2(a);
+        if ($('spDateTo')) $('spDateTo').value = pfx + pad2(b);
+        document.querySelectorAll('[data-sp-range]').forEach(function (el) { el.classList.toggle('on', el.dataset.spRange === kind); });
+        document.querySelectorAll('[data-sp-wk]').forEach(function (el) { el.classList.toggle('on', kind === 'wk' && Number(el.dataset.spWk) === arg.n); });
+        if ($('spRangeHint')) $('spRangeHint').textContent = ym.m + '월 ' + a + '일 ~ ' + b + '일 (' + (b - a + 1) + '일)';
+        schedulePreview();
+    }
+
+    function syncControls() {
+        document.querySelectorAll('[data-sp]').forEach(function (el) {
+            var k = el.dataset.sp, v = el.dataset.val;
+            el.classList.toggle('on', String(S[k]) === String(v));
+        });
+        if ($('spScale')) $('spScale').value = S.scale;
+        if ($('spScaleVal')) $('spScaleVal').textContent = S.scale + '%';
+        if ($('spHead')) $('spHead').checked = !!S.head;
+        if ($('spPageNo')) $('spPageNo').checked = !!S.pageno;
+    }
+
+    function bindOnce() {
+        var modal = $('susiPrintModal');
+        if (!modal || modal._bound) return;
+        modal._bound = true;
+
+        modal.addEventListener('click', function (e) { if (e.target === modal) window.closeSusiPrintModal(); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && modal.classList.contains('dp-open')) window.closeSusiPrintModal(); });
+        window.addEventListener('resize', function () { if (modal.classList.contains('dp-open')) fitZoom(); });
+
+        modal.querySelectorAll('[data-sp-tab]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                modal.querySelectorAll('[data-sp-tab]').forEach(function (b) { b.classList.toggle('on', b === btn); });
+                var m = $('spMain');
+                if (m) m.className = 'dp-main ' + (btn.dataset.spTab === 'settings' ? 'dp-m-settings' : 'dp-m-preview');
+                if (btn.dataset.spTab === 'preview') setTimeout(fitZoom, 30);
+            });
+        });
+
+        modal.querySelectorAll('[data-sp]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var k = btn.dataset.sp, v = btn.dataset.val;
+                S[k] = k === 'margin' ? Number(v) : v;
+                saveS(); syncControls(); schedulePreview();
+            });
+        });
+        if ($('spScale')) $('spScale').addEventListener('input', function () {
+            S.scale = Number(this.value) || 100;
+            if ($('spScaleVal')) $('spScaleVal').textContent = S.scale + '%';
+            saveS(); schedulePreview();
+        });
+        if ($('spHead')) $('spHead').addEventListener('change', function () { S.head = this.checked; saveS(); schedulePreview(); });
+        if ($('spPageNo')) $('spPageNo').addEventListener('change', function () { S.pageno = this.checked; saveS(); schedulePreview(); });
+
+        modal.querySelectorAll('[data-sp-range]').forEach(function (btn) {
+            btn.addEventListener('click', function () { setQuickRange(btn.dataset.spRange); });
+        });
+        ['spDateFrom', 'spDateTo'].forEach(function (id) {
+            if ($(id)) $(id).addEventListener('change', function () {
+                document.querySelectorAll('[data-sp-range],[data-sp-wk]').forEach(function (b) { b.classList.remove('on'); });
+                schedulePreview();
+            });
+        });
+        if ($('spZoomIn')) $('spZoomIn').addEventListener('click', function () { zoom = Math.min(2.5, +(zoom + 0.15).toFixed(2)); fitZoom(); });
+        if ($('spZoomOut')) $('spZoomOut').addEventListener('click', function () { zoom = Math.max(0.4, +(zoom - 0.15).toFixed(2)); fitZoom(); });
+        if ($('spZoomFit')) $('spZoomFit').addEventListener('click', function () { zoom = 1; fitZoom(); });
+        if ($('spWeeks')) $('spWeeks').addEventListener('click', function (e) {
+            var b = e.target.closest('.dp-wk');
+            if (!b) return;
+            $('spWeeks').querySelectorAll('.dp-wk').forEach(function (x) { x.classList.toggle('on', x === b); });
+            var first = Number(b.dataset.first) || 0;
+            var box = $('spPreviewScroll');
+            var dim = pageDims();
+            var sc = parseFloat(($('spStage').style.width || '0')) / (frameW || 1);
+            if (box && sc) box.scrollTo({ left: Math.max(0, first * (dim.w * MM + 18) * sc), behavior: 'smooth' });
+        });
+    }
+
+    window.openSusiPrintModal = function () {
+        loadS();
+        bindOnce();
+        var ym = ymNow();
+        var pfx = ym.y + '-' + pad2(ym.m) + '-';
+        if ($('spDateFrom')) { $('spDateFrom').min = pfx + '01'; $('spDateFrom').max = pfx + pad2(ym.last); }
+        if ($('spDateTo')) { $('spDateTo').min = pfx + '01'; $('spDateTo').max = pfx + pad2(ym.last); }
+        var wc = $('spWeekChips');
+        if (wc) {
+            var wr = weekRanges(ym.y, ym.m);
+            wc.innerHTML = wr.map(function (w) {
+                return '<button type="button" class="dp-chip" data-sp-wk="' + w.n + '" data-a="' + w.a + '" data-b="' + w.b + '">' + w.n + '주</button>';
+            }).join('');
+            wc.querySelectorAll('[data-sp-wk]').forEach(function (b) {
+                b.addEventListener('click', function () {
+                    setQuickRange('wk', { n: Number(b.dataset.spWk), a: Number(b.dataset.a), b: Number(b.dataset.b) });
+                });
+            });
+        }
+        zoom = 1;
+        syncControls();
+        setQuickRange('today');
+        var modal = $('susiPrintModal');
+        if (modal) modal.classList.add('dp-open');
+        try {
+            var dbBtn = document.getElementById('weeklyDbSaveBtn');
+            if (dbBtn) { dbBtn.dataset.prevDisplay = dbBtn.style.display || ''; dbBtn.style.display = 'none'; }
+            var rsBtn = document.getElementById('weeklyRestorePreviousInfoBtn');
+            if (rsBtn) { rsBtn.dataset.prevDisplay = rsBtn.style.display || ''; rsBtn.style.display = 'none'; }
+            if (typeof updateWeeklyDbSaveButton === 'function') updateWeeklyDbSaveButton();
+        } catch (e) {}
+        if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+    };
+
+    window.closeSusiPrintModal = function () {
+        var modal = $('susiPrintModal');
+        if (modal) modal.classList.remove('dp-open');
+        try {
+            if (typeof updateWeeklyDbSaveButton === 'function') {
+                updateWeeklyDbSaveButton();
+            } else {
+                var dbBtn = document.getElementById('weeklyDbSaveBtn');
+                if (dbBtn && typeof currentTab !== 'undefined' && currentTab === 'weekly') {
+                    dbBtn.style.display = dbBtn.dataset.prevDisplay || 'block';
+                }
+            }
+        } catch (e) {}
+    };
+
+    window.printSusiSchedule = function () {
+        var doc = buildDoc('print');
+        if (!doc) return;
+        if (printFrame && printFrame.parentNode) printFrame.parentNode.removeChild(printFrame);
+        printFrame = document.createElement('iframe');
+        printFrame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
+        document.body.appendChild(printFrame);
+        var cw = printFrame.contentWindow;
+        cw.document.open();
+        cw.document.write(doc.html);
+        cw.document.close();
+        setTimeout(function () {
+            try { cw.focus(); cw.print(); } catch (e) { window.print(); }
+        }, 280);
+    };
 })();
 </script>
 
