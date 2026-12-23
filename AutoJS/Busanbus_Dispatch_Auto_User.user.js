@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         태진여객_자동배차_자동실행
 // @namespace    https://gateapp.busanbus.or.kr/
-// @version      1.14.5
+// @version      1.14.6
 // @description  gateapp.busanbus.or.kr 자동배차 화면이 열리면 클릭 없이 자동으로 깔끔한 배차표를 띄우고 3초 실시간 자동갱신·즉시 반영·검색·시간간격·다음출발(본인) 표시·노선 선택·Light/Dark 화면 선택을 제공합니다.
 // @match        https://gateapp.busanbus.or.kr/*
 // @run-at       document-idle
@@ -19,7 +19,7 @@
   "use strict";
 
   const OVERLAY_ID = "bm-dispatch-overlay";
-  const SCRIPT_VER = "1.14.5";
+  const SCRIPT_VER = "1.14.6";
   const getScriptVersion = () => {
     try {
       if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) {
@@ -504,7 +504,7 @@
             <div style="padding:10px 2px;">출발시간</div>
             <div style="padding:10px 2px;">차량번호</div>
             <div style="padding:10px 2px;">승무원</div>
-            <div class="bm-h-stop" style="padding:10px 2px;">정류소</div>
+            <div class="bm-h-stop" style="padding:10px 2px;white-space:nowrap;">현재버스위치</div>
           </div>
           <div id="bm-list" style="flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;"></div>
         </div>
