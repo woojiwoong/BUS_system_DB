@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>태진여객 자동배차 스크립트 설치 (AutoSetup)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      background: #0b1220;
+      color: #f1f5f9;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 16px;
+      padding: 28px 22px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      text-align: center;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #1e3a8a;
+      color: #bfdbfe;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 20px;
+      line-height: 1.3;
+    }
+    p {
+      margin: 0 0 20px;
+      font-size: 14px;
+      line-height: 1.55;
+      color: #cbd5e1;
+    }
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 14px 18px;
+      border: none;
+      border-radius: 10px;
+      background: #0052cc;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      text-decoration: none;
+      margin-bottom: 10px;
+      cursor: pointer;
+    }
+    .btn-sub {
+      background: #1f2937;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .btn-copy {
+      margin-top: 8px;
+      padding: 10px 14px;
+      background: #0f172a;
+      color: #93c5fd;
+      border: 1px solid #334155;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .guide {
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid #1f2937;
+      text-align: left;
+      font-size: 13px;
+      line-height: 1.65;
+      color: #94a3b8;
+    }
+    .guide ol {
+      margin: 8px 0 0;
+      padding-left: 18px;
+    }
+    .url {
+      margin-top: 12px;
+      padding: 10px;
+      border-radius: 8px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      font-size: 11.5px;
+      color: #93c5fd;
+      word-break: break-all;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .back {
+      display: inline-block;
+      margin-top: 16px;
+      font-size: 12.5px;
+      color: #94a3b8;
+      text-decoration: none;
+    }
+    .foot {
+      margin-top: 12px;
+      font-size: 11.5px;
+      color: #64748b;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="badge">Ver 1.14.5 · AutoSetup</div>
+    <h1>스크립트 설치 / 업데이트</h1>
+    <p>gateapp.busanbus.or.kr 자동배차 화면 자동실행 및<br>3초 실시간 갱신·검색·시간간격·지도 위치 지원</p>
+
+    <a class="btn" href="./Busanbus_Dispatch_Auto_User.user.js">스크립트 설치 / 업데이트</a>
+    <a class="btn btn-sub" href="https://gateapp.busanbus.or.kr/" target="_blank" rel="noopener noreferrer">배차 사이트 열기</a>
+
+    <section class="guide">
+      <strong>기기별 설치 방법</strong>
+      <ol>
+        <li><strong>PC (Chrome·Edge)</strong>: Tampermonkey 설치 후 위 설치 버튼 클릭</li>
+        <li><strong>아이폰 (Safari)</strong>: App Store에서 Userscripts 설치·허용 → Safari로 아래 주소 열기 → 확장 아이콘 → Userscripts → Install</li>
+        <li><strong>안드로이드</strong>: Edge 모바일 또는 Firefox에서 Tampermonkey 설치 후 진행</li>
+      </ol>
+      <div class="url" id="script-url">https://woojiwoong.github.io/BUS_system_DB/AutoJS/Busanbus_Dispatch_Auto_User.user.js</div>
+      <button class="btn btn-copy" type="button" id="copy-btn">설치 주소 복사</button>
+    </section>
+
+    <a class="back" href="./index.html">← 메인으로 돌아가기</a>
+    <div class="foot">Program by 우지웅</div>
+  </main>
+
+  <script>
+    (function () {
+      const btn = document.getElementById("copy-btn");
+      const urlText = document.getElementById("script-url").textContent.trim();
+      btn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(urlText);
+          btn.textContent = "주소가 복사되었습니다";
+        } catch (e) {
+          const ta = document.createElement("textarea");
+          ta.value = urlText;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+          btn.textContent = "주소가 복사되었습니다";
+        }
+        setTimeout(() => {
+          btn.textContent = "설치 주소 복사";
+        }, 1800);
+      });
+    })();
+  </script>
+</body>
+</html>
