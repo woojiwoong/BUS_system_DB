@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         태진여객_자동배차_자동실행
 // @namespace    https://gateapp.busanbus.or.kr/
-// @version      1.14.7
+// @version      1.14.8
 // @description  gateapp.busanbus.or.kr 자동배차 화면이 열리면 클릭 없이 자동으로 깔끔한 배차표를 띄우고 3초 실시간 자동갱신·즉시 반영·검색·시간간격·다음출발(본인) 표시·노선 선택·Light/Dark 화면 선택을 제공합니다.
 // @match        https://gateapp.busanbus.or.kr/*
 // @run-at       document-idle
@@ -19,7 +19,7 @@
   "use strict";
 
   const OVERLAY_ID = "bm-dispatch-overlay";
-  const SCRIPT_VER = "1.14.7";
+  const SCRIPT_VER = "1.14.8";
   const getScriptVersion = () => {
     try {
       if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) {
@@ -324,7 +324,7 @@
           height: 34px;
           padding: 0 clamp(8px, 2.5vw, 11px);
           border-radius: 8px;
-          font-size: clamp(11.5px, 3.1vw, 12.5px);
+          font-size: clamp(12.5px, 3.1vw, 13.5px);
           font-weight: 600;
           cursor: pointer;
           flex-shrink: 0;
@@ -334,6 +334,9 @@
           border: 1px solid #cbd5e1;
           background: #fff;
           color: #dc2626;
+        }
+        #${OVERLAY_ID} #bm-jump {
+          display: none !important;
         }
         #${OVERLAY_ID} #bm-jump,
         #${OVERLAY_ID} #bm-map {
@@ -493,7 +496,7 @@
             <input id="bm-q" type="text" placeholder="회차·시간·차량·승무원·정류소 검색">
             <button id="bm-only" type="button">시간간격</button>
             <button id="bm-jump" type="button">다음출발</button>
-            <button id="bm-map" type="button">지도</button>
+            <button id="bm-map" type="button">버스위치</button>
           </div>
         </div>
       </div>
