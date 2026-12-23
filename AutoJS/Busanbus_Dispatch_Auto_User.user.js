@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         태진여객_자동배차_자동실행
 // @namespace    https://gateapp.busanbus.or.kr/
-// @version      1.14.9
+// @version      1.14.10
 // @description  gateapp.busanbus.or.kr 자동배차 화면이 열리면 클릭 없이 자동으로 깔끔한 배차표를 띄우고 3초 실시간 자동갱신·즉시 반영·검색·시간간격·다음출발(본인) 표시·노선 선택·Light/Dark 화면 선택을 제공합니다.
 // @match        https://gateapp.busanbus.or.kr/*
 // @run-at       document-idle
@@ -19,7 +19,7 @@
   "use strict";
 
   const OVERLAY_ID = "bm-dispatch-overlay";
-  const SCRIPT_VER = "1.14.9";
+  const SCRIPT_VER = "1.14.10";
   const getScriptVersion = () => {
     try {
       if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) {
@@ -325,7 +325,7 @@
           padding: 0 clamp(8px, 2.5vw, 11px);
           border-radius: 8px;
           font-size: clamp(13.5px, 3.1vw, 14.5px);
-          font-weight: 600;
+          font-weight: 800;
           cursor: pointer;
           flex-shrink: 0;
           white-space: nowrap;
@@ -502,7 +502,7 @@
       </div>
       <div class="bm-body">
         <div class="bm-card" style="flex:1 1 auto;min-height:0;display:flex;flex-direction:column;background:#fff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
-          <div class="bm-grid-cols" style="flex:0 0 auto;background:#bae6fd;border-bottom:1px solid #7dd3fc;font-weight:700;font-size:13px;color:#000;text-align:center;">
+          <div class="bm-grid-cols" style="flex:0 0 auto;background:#bae6fd;border-bottom:1px solid #7dd3fc;font-weight:800;font-size:14px;color:#000;text-align:center;">
             <div style="padding:10px 2px;">회차</div>
             <div style="padding:10px 2px;">출발시간</div>
             <div style="padding:10px 2px;">차량번호</div>
