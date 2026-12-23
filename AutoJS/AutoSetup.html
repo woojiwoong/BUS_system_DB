@@ -91,6 +91,33 @@
       margin: 8px 0 0;
       padding-left: 18px;
     }
+    .android-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #0f172a;
+      border: 1px solid #1f2937;
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: #cbd5e1;
+    }
+    .android-box .method-title {
+      color: #93c5fd;
+      font-weight: 700;
+      margin-top: 6px;
+    }
+    .android-box .method-title:first-child {
+      margin-top: 0;
+    }
+    .android-box ul {
+      margin: 4px 0 6px;
+      padding-left: 18px;
+    }
+    .android-box .warn {
+      margin-top: 6px;
+      font-size: 11.5px;
+      color: #fbbf24;
+    }
     .url {
       margin-top: 12px;
       padding: 10px;
@@ -118,9 +145,9 @@
 </head>
 <body>
   <main class="card">
-    <div class="badge">Ver 1.14.5 · AutoSetup</div>
+    <div class="badge">Ver 1.14.10 · AutoSetup</div>
     <h1>스크립트 설치 / 업데이트</h1>
-    <p>gateapp.busanbus.or.kr 자동배차 화면 자동실행 및<br>3초 실시간 갱신·검색·시간간격·지도 위치 지원</p>
+    <p>gateapp.busanbus.or.kr 자동배차 화면 자동실행 및<br>3초 실시간 갱신·검색·시간간격·버스위치 지원</p>
 
     <a class="btn" href="./Busanbus_Dispatch_Auto_User.user.js">스크립트 설치 / 업데이트</a>
     <a class="btn btn-sub" href="https://gateapp.busanbus.or.kr/" target="_blank" rel="noopener noreferrer">배차 사이트 열기</a>
@@ -130,7 +157,24 @@
       <ol>
         <li><strong>PC (Chrome·Edge)</strong>: Tampermonkey 설치 후 위 설치 버튼 클릭</li>
         <li><strong>아이폰 (Safari)</strong>: App Store에서 Userscripts 설치·허용 → Safari로 아래 주소 열기 → 확장 아이콘 → Userscripts → Install</li>
-        <li><strong>안드로이드</strong>: Edge 모바일 또는 Firefox에서 Tampermonkey 설치 후 진행</li>
+        <li>
+          <strong>안드로이드</strong>: 기본 Chrome·삼성 인터넷은 확장을 지원하지 않아 텍스트만 표시됩니다. 아래 방법 중 하나로 설치하세요.
+          <div class="android-box">
+            <div class="method-title">방법 1: Microsoft Edge (추천)</div>
+            <ul>
+              <li>Play 스토어에서 <strong>Microsoft Edge</strong> 설치</li>
+              <li>하단 메뉴(<strong>≡</strong>) → <strong>확장</strong> → <strong>Tampermonkey</strong> 설치·켜기</li>
+              <li>Edge에서 이 페이지를 열고 위 <strong>스크립트 설치 / 업데이트</strong> 버튼 클릭</li>
+            </ul>
+            <div class="method-title">방법 2: Firefox</div>
+            <ul>
+              <li>Play 스토어에서 <strong>Firefox</strong> 설치</li>
+              <li>메뉴(<strong>⋮</strong>) → <strong>부가 기능</strong> → <strong>Tampermonkey</strong> 또는 <strong>Violentmonkey</strong> 설치</li>
+              <li>Firefox에서 이 페이지를 열고 위 <strong>스크립트 설치 / 업데이트</strong> 버튼 클릭</li>
+            </ul>
+            <div class="warn">※ 설치 후 배차 사이트(gateapp.busanbus.or.kr)도 반드시 Edge(또는 Firefox)에서 접속해야 자동 실행됩니다.</div>
+          </div>
+        </li>
       </ol>
       <div class="url" id="script-url">https://woojiwoong.github.io/BUS_system_DB/AutoJS/Busanbus_Dispatch_Auto_User.user.js</div>
       <button class="btn btn-copy" type="button" id="copy-btn">설치 주소 복사</button>
