@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         태진여객_자동배차_자동실행
 // @namespace    https://gateapp.busanbus.or.kr/
-// @version      1.14.6
+// @version      1.14.7
 // @description  gateapp.busanbus.or.kr 자동배차 화면이 열리면 클릭 없이 자동으로 깔끔한 배차표를 띄우고 3초 실시간 자동갱신·즉시 반영·검색·시간간격·다음출발(본인) 표시·노선 선택·Light/Dark 화면 선택을 제공합니다.
 // @match        https://gateapp.busanbus.or.kr/*
 // @run-at       document-idle
@@ -19,7 +19,7 @@
   "use strict";
 
   const OVERLAY_ID = "bm-dispatch-overlay";
-  const SCRIPT_VER = "1.14.6";
+  const SCRIPT_VER = "1.14.7";
   const getScriptVersion = () => {
     try {
       if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) {
@@ -333,7 +333,7 @@
         #${OVERLAY_ID} #bm-only {
           border: 1px solid #cbd5e1;
           background: #fff;
-          color: #334155;
+          color: #dc2626;
         }
         #${OVERLAY_ID} #bm-jump,
         #${OVERLAY_ID} #bm-map {
@@ -1255,7 +1255,7 @@
       const dk = theme === "dark";
       onlyEl.style.background = onlyHl ? (dk ? "#1e3a8a" : "#e8f0fe") : dk ? "#1f2937" : "#fff";
       onlyEl.style.borderColor = onlyHl ? (dk ? "#60a5fa" : "#0052cc") : dk ? "#374151" : "#cbd5e1";
-      onlyEl.style.color = onlyHl ? (dk ? "#bfdbfe" : "#0052cc") : dk ? "#cbd5e1" : "#000";
+      onlyEl.style.color = dk ? "#ef4444" : "#dc2626";
       const createRowEl = () => {
         const rowEl = document.createElement("div");
         rowEl.className = "bm-row bm-grid-cols";
