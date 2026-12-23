@@ -1,5 +1,5 @@
 // ==UserScript==
-// @name         부산버스 자동배차 자동실행
+// @name         태진여객_자동배차_자동실행
 // @namespace    https://gateapp.busanbus.or.kr/
 // @version      1.14.5
 // @description  gateapp.busanbus.or.kr 자동배차 화면이 열리면 클릭 없이 자동으로 깔끔한 배차표를 띄우고 3초 실시간 자동갱신·즉시 반영·검색·시간간격·다음출발(본인) 표시·노선 선택·Light/Dark 화면 선택을 제공합니다.
