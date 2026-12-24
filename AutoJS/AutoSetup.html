@@ -230,6 +230,150 @@
       color: #fff;
       margin-bottom: 0;
     }
+    .btn-android {
+      background: linear-gradient(135deg, #ea580c, #c2410c);
+      color: #fff;
+      border: 1px solid #fb923c;
+    }
+    .btn-android:hover {
+      filter: brightness(1.06);
+    }
+    .btn-iphone {
+      background: linear-gradient(135deg, #334155, #1e293b);
+      color: #f8fafc;
+      border: 1px solid #64748b;
+    }
+    .btn-iphone:hover {
+      filter: brightness(1.08);
+    }
+    .step-btn.iphone-primary-step {
+      border-color: #60a5fa;
+      background: rgba(59, 130, 246, 0.14);
+    }
+    .step-btn.iphone-primary-step .step-num {
+      background: #2563eb;
+      color: #fff;
+    }
+    .inline-howto {
+      display: none;
+      margin: 2px 0 4px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #020617;
+      border: 1px solid #334155;
+      font-size: 12px;
+      line-height: 1.55;
+      color: #cbd5e1;
+      text-align: left;
+    }
+    .inline-howto.open {
+      display: block;
+    }
+    .inline-howto ol {
+      margin: 0;
+      padding-left: 16px;
+    }
+    .android-env-badge {
+      display: inline-block;
+      margin-bottom: 12px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #93c5fd;
+      font-size: 11.5px;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+    .android-env-badge.ready {
+      background: rgba(22, 163, 74, 0.16);
+      border-color: #22c55e;
+      color: #86efac;
+    }
+    .step-list {
+      text-align: left;
+      margin: 0 0 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .step-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #f1f5f9;
+      font-size: 13.5px;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+    }
+    .step-btn:hover {
+      border-color: #60a5fa;
+      background: #172033;
+    }
+    .step-btn.primary-step {
+      border-color: #f97316;
+      background: rgba(234, 88, 12, 0.15);
+    }
+    .step-btn.done-step {
+      border-color: #22c55e;
+      background: rgba(22, 163, 74, 0.14);
+    }
+    .step-num {
+      flex: 0 0 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: #1e3a8a;
+      color: #bfdbfe;
+      font-size: 12px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .step-btn.primary-step .step-num {
+      background: #ea580c;
+      color: #fff;
+    }
+    .step-btn.done-step .step-num {
+      background: #16a34a;
+      color: #fff;
+    }
+    .step-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .step-desc {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #94a3b8;
+      line-height: 1.35;
+    }
+    .android-note {
+      margin: 0 0 14px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: rgba(251, 191, 36, 0.1);
+      border: 1px solid rgba(251, 191, 36, 0.3);
+      color: #fde68a;
+      font-size: 11.5px;
+      line-height: 1.45;
+      text-align: left;
+    }
+    .android-status-msg {
+      min-height: 16px;
+      margin: -4px 0 12px;
+      font-size: 12px;
+      color: #93c5fd;
+      line-height: 1.4;
+    }
   </style>
 </head>
 <body>
@@ -239,6 +383,8 @@
     <p>gateapp.busanbus.or.kr 자동배차 화면 자동실행 및<br>3초 실시간 갱신·검색·시간간격·버스위치 지원</p>
 
     <button class="btn" type="button" id="install-btn">스크립트 설치 / 업데이트</button>
+    <button class="btn btn-android" type="button" id="android-install-btn">안드로이드 설치 (Firefox · Tampermonkey)</button>
+    <button class="btn btn-iphone" type="button" id="iphone-install-btn">아이폰 설치 (Safari · Userscripts)</button>
     <a class="btn btn-sub" href="https://gateapp.busanbus.or.kr/" target="_blank" rel="noopener noreferrer">배차 사이트 열기</a>
 
     <section class="guide">
@@ -290,6 +436,102 @@
       <div class="modal-actions">
         <button class="btn btn-sub" type="button" id="auth-cancel-btn">닫기</button>
         <button class="btn" type="button" id="auth-confirm-btn">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="android-modal" role="dialog" aria-modal="true" aria-labelledby="android-modal-title">
+    <div class="modal-box">
+      <h2 id="android-modal-title">안드로이드 설치 도우미</h2>
+      <div class="android-env-badge" id="android-env-badge">기기 환경 확인 중…</div>
+      <div class="android-note">
+        보안 정책상 웹페이지가 앱·확장을 완전히 몰래 설치할 수는 없습니다. 아래 <strong>1 → 2 → 3</strong> 버튼을 누르면 해당 설치 화면이 자동으로 열립니다.
+      </div>
+      <div class="step-list">
+        <button class="step-btn" type="button" id="step-firefox-btn">
+          <span class="step-num">1</span>
+          <span class="step-meta">
+            <span>Firefox 설치 / Play 스토어 열기</span>
+            <span class="step-desc">아직 Firefox가 없다면 먼저 설치하세요</span>
+          </span>
+        </button>
+        <button class="step-btn primary-step" type="button" id="step-tm-btn">
+          <span class="step-num">2</span>
+          <span class="step-meta">
+            <span>Firefox에서 Tampermonkey 자동 열기</span>
+            <span class="step-desc">열린 화면에서 [Firefox에 추가]만 누르면 됩니다</span>
+          </span>
+        </button>
+        <button class="step-btn" type="button" id="step-open-fx-btn">
+          <span class="step-num">3</span>
+          <span class="step-meta">
+            <span>Firefox에서 이 설치 페이지 열기</span>
+            <span class="step-desc">Tampermonkey 설치 후 Firefox로 돌아옵니다</span>
+          </span>
+        </button>
+        <button class="step-btn done-step" type="button" id="step-script-btn">
+          <span class="step-num">✓</span>
+          <span class="step-meta">
+            <span>이미 Firefox예요 · 스크립트 설치하기</span>
+            <span class="step-desc">보안 코드 확인 후 자동배차 스크립트를 설치합니다</span>
+          </span>
+        </button>
+      </div>
+      <div class="android-status-msg" id="android-status-msg"></div>
+      <div class="modal-actions">
+        <button class="btn btn-sub" type="button" id="android-close-btn">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="iphone-modal" role="dialog" aria-modal="true" aria-labelledby="iphone-modal-title">
+    <div class="modal-box">
+      <h2 id="iphone-modal-title">아이폰 설치 도우미</h2>
+      <div class="android-env-badge" id="iphone-env-badge">기기 환경 확인 중…</div>
+      <div class="android-note">
+        보안 정책상 웹페이지가 App Store 앱을 자동 설치하거나 Safari 확장을 직접 켤 수는 없습니다. 아래 순서대로 진행하면 빠르게 설정할 수 있습니다.
+      </div>
+      <div class="step-list">
+        <button class="step-btn iphone-primary-step" type="button" id="iphone-step-appstore-btn">
+          <span class="step-num">1</span>
+          <span class="step-meta">
+            <span>App Store에서 Userscripts 설치</span>
+            <span class="step-desc">무료 오픈소스 Safari 스크립트 확장 앱</span>
+          </span>
+        </button>
+        <button class="step-btn" type="button" id="iphone-step-guide-btn" aria-expanded="false">
+          <span class="step-num">2</span>
+          <span class="step-meta">
+            <span>Safari 확장 허용 방법 보기</span>
+            <span class="step-desc">설치 후 Userscripts 앱 실행 및 권한 켜기</span>
+          </span>
+        </button>
+        <div class="inline-howto" id="iphone-inline-howto">
+          <ol>
+            <li>설치한 <strong>Userscripts</strong> 앱을 한 번 실행하세요.</li>
+            <li>iPhone <strong>설정</strong> → <strong>Safari</strong>(또는 앱 → Safari) → <strong>확장 프로그램</strong> → <strong>Userscripts</strong> 켜기</li>
+            <li><strong>모든 웹사이트</strong> 권한을 <strong>허용</strong>으로 변경하세요.</li>
+            <li>Safari 주소창 왼쪽(퍼즐/aA) 아이콘 → <strong>Userscripts</strong> → <strong>Install</strong> 클릭</li>
+          </ol>
+        </div>
+        <button class="step-btn" type="button" id="iphone-step-copy-btn">
+          <span class="step-num">3</span>
+          <span class="step-meta">
+            <span>Safari용 설치 주소 복사</span>
+            <span class="step-desc">카톡·네이버 앱에서 열었다면 Safari에 붙여넣기</span>
+          </span>
+        </button>
+        <button class="step-btn done-step" type="button" id="iphone-step-script-btn">
+          <span class="step-num">✓</span>
+          <span class="step-meta">
+            <span>허용 완료 · 스크립트 설치하기</span>
+            <span class="step-desc">보안 코드 확인 후 Safari에서 바로 설치</span>
+          </span>
+        </button>
+      </div>
+      <div class="android-status-msg" id="iphone-status-msg"></div>
+      <div class="modal-actions">
+        <button class="btn btn-sub" type="button" id="iphone-close-btn">닫기</button>
       </div>
     </div>
   </div>
@@ -506,6 +748,206 @@
         clearTimeout(redirectTimer);
         window.location.href = SCRIPT_INSTALL_URL;
       });
+      const FIREFOX_PLAY_URL = "https://play.google.com/store/apps/details?id=org.mozilla.firefox";
+      const FIREFOX_MARKET_URL = "market://details?id=org.mozilla.firefox";
+      const TAMPERMONKEY_AMO_URL = "https://addons.mozilla.org/ko/firefox/addon/tampermonkey/";
+      const FALLBACK_AUTOSETUP_URL = "https://woojiwoong.github.io/BUS_system_DB/AutoJS/AutoSetup.html";
+
+      const androidInstallBtn = document.getElementById("android-install-btn");
+      const androidModal = document.getElementById("android-modal");
+      const androidCloseBtn = document.getElementById("android-close-btn");
+      const androidEnvBadge = document.getElementById("android-env-badge");
+      const androidStatusMsg = document.getElementById("android-status-msg");
+      const stepFirefoxBtn = document.getElementById("step-firefox-btn");
+      const stepTmBtn = document.getElementById("step-tm-btn");
+      const stepOpenFxBtn = document.getElementById("step-open-fx-btn");
+      const stepScriptBtn = document.getElementById("step-script-btn");
+
+      const ua = navigator.userAgent || "";
+      const isAndroid = /Android/i.test(ua);
+      const isFirefox = /Firefox|FxiOS/i.test(ua);
+
+      const getCurrentHttpUrl = () => {
+        if (/^https?:\/\//i.test(window.location.href)) {
+          return window.location.href;
+        }
+        return FALLBACK_AUTOSETUP_URL;
+      };
+
+      const buildFirefoxIntent = (targetUrl, fallbackUrl) => {
+        const isHttps = /^https:\/\//i.test(targetUrl);
+        const scheme = isHttps ? "https" : "http";
+        const withoutScheme = targetUrl.replace(/^https?:\/\//i, "");
+        return (
+          "intent://" +
+          withoutScheme +
+          "#Intent;scheme=" +
+          scheme +
+          ";package=org.mozilla.firefox;S.browser_fallback_url=" +
+          encodeURIComponent(fallbackUrl) +
+          ";end"
+        );
+      };
+
+      const openAndroidModal = () => {
+        androidStatusMsg.textContent = "";
+        if (isAndroid && isFirefox) {
+          androidEnvBadge.textContent = "✓ Android Firefox 접속 중 · 2단계 후 바로 스크립트 설치";
+          androidEnvBadge.classList.add("ready");
+        } else if (isAndroid) {
+          androidEnvBadge.textContent = "Android 일반 브라우저 감지 · 1 → 2 → 3 순서로 진행하세요";
+          androidEnvBadge.classList.remove("ready");
+        } else {
+          androidEnvBadge.textContent = "PC/기타 환경 · 안드로이드에서 누르면 앱이 자동으로 열립니다";
+          androidEnvBadge.classList.remove("ready");
+        }
+        androidModal.classList.add("open");
+      };
+
+      const closeAndroidModal = () => {
+        androidModal.classList.remove("open");
+        androidStatusMsg.textContent = "";
+      };
+
+      stepFirefoxBtn.addEventListener("click", () => {
+        if (isAndroid) {
+          androidStatusMsg.textContent = "Play 스토어의 Firefox 설치 화면을 여는 중…";
+          window.location.href = FIREFOX_MARKET_URL;
+          setTimeout(() => {
+            if (!document.hidden) {
+              window.open(FIREFOX_PLAY_URL, "_blank", "noopener,noreferrer");
+            }
+          }, 900);
+        } else {
+          androidStatusMsg.textContent = "새 탭에서 Firefox Play 스토어 페이지를 열었습니다.";
+          window.open(FIREFOX_PLAY_URL, "_blank", "noopener,noreferrer");
+        }
+      });
+
+      stepTmBtn.addEventListener("click", () => {
+        if (isAndroid && isFirefox) {
+          androidStatusMsg.textContent = "Tampermonkey 설치 페이지로 이동합니다…";
+          window.open(TAMPERMONKEY_AMO_URL, "_blank", "noopener,noreferrer");
+        } else if (isAndroid) {
+          androidStatusMsg.textContent = "Firefox에서 Tampermonkey 설치 화면을 여는 중…";
+          window.location.href = buildFirefoxIntent(TAMPERMONKEY_AMO_URL, FIREFOX_PLAY_URL);
+        } else {
+          androidStatusMsg.textContent = "새 탭에서 Firefox용 Tampermonkey 페이지를 열었습니다.";
+          window.open(TAMPERMONKEY_AMO_URL, "_blank", "noopener,noreferrer");
+        }
+      });
+
+      stepOpenFxBtn.addEventListener("click", () => {
+        const target = getCurrentHttpUrl();
+        if (isAndroid && isFirefox) {
+          androidStatusMsg.textContent = "이미 Firefox입니다! 아래 [✓ 스크립트 설치하기]를 누르세요.";
+          return;
+        }
+        if (isAndroid) {
+          androidStatusMsg.textContent = "Firefox에서 이 설치 페이지를 여는 중…";
+          window.location.href = buildFirefoxIntent(target, FIREFOX_PLAY_URL);
+        } else {
+          androidStatusMsg.textContent = "안드로이드 기기에서 열면 Firefox로 자동 전환됩니다.";
+          window.open(target, "_blank", "noopener,noreferrer");
+        }
+      });
+
+      stepScriptBtn.addEventListener("click", () => {
+        closeAndroidModal();
+        openAuthModal();
+      });
+
+      androidInstallBtn.addEventListener("click", openAndroidModal);
+      androidCloseBtn.addEventListener("click", closeAndroidModal);
+      androidModal.addEventListener("click", (e) => {
+        if (e.target === androidModal) closeAndroidModal();
+      });
+
+      const USERSCRIPTS_APPSTORE_URL = "https://apps.apple.com/kr/app/userscripts/id1463298887";
+
+      const iphoneInstallBtn = document.getElementById("iphone-install-btn");
+      const iphoneModal = document.getElementById("iphone-modal");
+      const iphoneCloseBtn = document.getElementById("iphone-close-btn");
+      const iphoneEnvBadge = document.getElementById("iphone-env-badge");
+      const iphoneStatusMsg = document.getElementById("iphone-status-msg");
+      const iphoneStepAppstoreBtn = document.getElementById("iphone-step-appstore-btn");
+      const iphoneStepGuideBtn = document.getElementById("iphone-step-guide-btn");
+      const iphoneInlineHowto = document.getElementById("iphone-inline-howto");
+      const iphoneStepCopyBtn = document.getElementById("iphone-step-copy-btn");
+      const iphoneStepScriptBtn = document.getElementById("iphone-step-script-btn");
+
+      const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      const isOtherIOSBrowser = /CriOS|FxiOS|EdgiOS|OPiOS|KAKAOTALK|NAVER|Line\//i.test(ua);
+      const isIOSSafari = isIOS && /Safari/i.test(ua) && !isOtherIOSBrowser;
+
+      const copyTextSafe = async (text) => {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (e) {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          const ok = document.execCommand("copy");
+          ta.remove();
+          return ok;
+        }
+      };
+
+      const openIphoneModal = () => {
+        iphoneStatusMsg.textContent = "";
+        if (isIOSSafari) {
+          iphoneEnvBadge.textContent = "✓ iPhone Safari 접속 중 · 1 → 2단계 후 바로 설치하세요";
+          iphoneEnvBadge.classList.add("ready");
+        } else if (isIOS) {
+          iphoneEnvBadge.textContent = "iPhone 다른 브라우저 감지 · Safari로 열어야 확장이 동작합니다";
+          iphoneEnvBadge.classList.remove("ready");
+        } else {
+          iphoneEnvBadge.textContent = "PC/Android 환경 · 아이폰에서 누르면 App Store가 바로 열립니다";
+          iphoneEnvBadge.classList.remove("ready");
+        }
+        iphoneModal.classList.add("open");
+      };
+
+      const closeIphoneModal = () => {
+        iphoneModal.classList.remove("open");
+        iphoneStatusMsg.textContent = "";
+      };
+
+      iphoneStepAppstoreBtn.addEventListener("click", () => {
+        if (isIOS) {
+          iphoneStatusMsg.textContent = "App Store의 Userscripts 페이지를 여는 중…";
+          window.location.href = USERSCRIPTS_APPSTORE_URL;
+        } else {
+          iphoneStatusMsg.textContent = "새 탭에서 App Store Userscripts 페이지를 열었습니다.";
+          window.open(USERSCRIPTS_APPSTORE_URL, "_blank", "noopener,noreferrer");
+        }
+      });
+
+      iphoneStepGuideBtn.addEventListener("click", () => {
+        const opened = iphoneInlineHowto.classList.toggle("open");
+        iphoneStepGuideBtn.setAttribute("aria-expanded", opened ? "true" : "false");
+        iphoneStatusMsg.textContent = opened ? "아래 순서대로 Safari 확장을 켜 주세요." : "";
+      });
+
+      iphoneStepCopyBtn.addEventListener("click", async () => {
+        const scriptUrl = document.getElementById("script-url").textContent.trim();
+        await copyTextSafe(scriptUrl);
+        iphoneStatusMsg.textContent = "설치 주소가 복사되었습니다. Safari 주소창에 붙여넣으세요.";
+      });
+
+      iphoneStepScriptBtn.addEventListener("click", () => {
+        closeIphoneModal();
+        openAuthModal();
+      });
+
+      iphoneInstallBtn.addEventListener("click", openIphoneModal);
+      iphoneCloseBtn.addEventListener("click", closeIphoneModal);
+      iphoneModal.addEventListener("click", (e) => {
+        if (e.target === iphoneModal) closeIphoneModal();
+      });
+
       installBtn.addEventListener("click", openAuthModal);
       authCancelBtn.addEventListener("click", closeAuthModal);
       authConfirmBtn.addEventListener("click", verifySecretCode);
