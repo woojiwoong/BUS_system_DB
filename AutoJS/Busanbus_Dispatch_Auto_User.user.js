@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         태진여객_자동배차_자동실행
 // @namespace    https://gateapp.busanbus.or.kr/
-// @version      1.14.12
+// @version      1.14.13
 // @description  gateapp.busanbus.or.kr 자동배차 화면이 열리면 클릭 없이 자동으로 깔끔한 배차표를 띄우고 3초 실시간 자동갱신·즉시 반영·검색·시간간격·다음출발(본인) 표시·노선 선택·Light/Dark 화면 선택을 제공합니다.
 // @match        https://gateapp.busanbus.or.kr/*
 // @run-at       document-idle
@@ -11,6 +11,8 @@
 // @connect      apis.data.go.kr
 // @connect      cdn.jsdelivr.net
 // @connect      unpkg.com
+// @connect      script.google.com
+// @connect      script.googleusercontent.com
 // @updateURL    https://woojiwoong.github.io/BUS_system_DB/AutoJS/Busanbus_Dispatch_Auto_User.user.js
 // @downloadURL  https://woojiwoong.github.io/BUS_system_DB/AutoJS/Busanbus_Dispatch_Auto_User.user.js
 // ==/UserScript==
@@ -19,7 +21,7 @@
   "use strict";
 
   const OVERLAY_ID = "bm-dispatch-overlay";
-  const SCRIPT_VER = "1.14.12";
+  const SCRIPT_VER = "1.14.13";
   const getScriptVersion = () => {
     try {
       if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) {
@@ -774,6 +776,35 @@
         }
       });
 
+    const gmPostText = (url, bodyObj) =>
+      new Promise((resolve, reject) => {
+        const dataStr = JSON.stringify(bodyObj);
+        if (typeof GM_xmlhttpRequest === "function") {
+          GM_xmlhttpRequest({
+            method: "POST",
+            url,
+            data: dataStr,
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            timeout: 8000,
+            onload: (res) => {
+              if (res.status >= 200 && res.status < 300) resolve(res.responseText);
+              else reject(new Error(`HTTP ${res.status}`));
+            },
+            onerror: () => reject(new Error("네트워크 오류")),
+            ontimeout: () => reject(new Error("요청 시간 초과")),
+          });
+        } else {
+          fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: dataStr,
+          })
+            .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))))
+            .then(resolve)
+            .catch(reject);
+        }
+      });
+
     const xmlText = (el, tags) => {
       const lowers = tags.map((t) => t.toLowerCase());
       const children = el.getElementsByTagName("*");
@@ -1468,7 +1499,7 @@
       if (liveRows && liveRows.length) {
         const hlRow = liveRows.find((r) => r.hl && (r.note || "").trim());
         if (hlRow) {
-          const id = extractIdCandidate(hlRow.note) || hlRow.note.trim();
+          const id = extractIdCandidate(hlRow.note);
           if (id) {
             lastKnownLoginId = id;
             saveSessionLoginId(id);
@@ -1529,7 +1560,31 @@
       } catch (e) {}
     };
 
-    const recordCurrentPresence = () => {
+    const PRESENCE_SYNC_INTERVAL_MS = 15000; // 서버 전송 최소 간격(15초)
+    let lastPresenceSentMs = 0;
+    let lastPresenceSig = "";
+
+    const syncPresenceRemote = async (entry, force = false) => {
+      if (!PRESENCE_API_URL || !entry || !entry.id) return;
+      const sig = `${entry.id}|${entry.route}|${entry.bus}`;
+      const nowMs = Date.now();
+      if (!force && sig === lastPresenceSig && nowMs - lastPresenceSentMs < PRESENCE_SYNC_INTERVAL_MS) {
+        return;
+      }
+      lastPresenceSig = sig;
+      lastPresenceSentMs = nowMs;
+      try {
+        await gmPostText(PRESENCE_API_URL, {
+          action: "heartbeat",
+          ...entry,
+        });
+      } catch (e) {
+        // 전송 실패 시 다음 주기 재시도 허용
+        lastPresenceSentMs = 0;
+      }
+    };
+
+    const recordCurrentPresence = (forceRemote = false, sendRemote = true) => {
       const id = getLoginId(data.rows);
       if (!id) return null;
       if (!sessionConnectedAt) sessionConnectedAt = fmtDateTime(new Date());
@@ -1545,20 +1600,38 @@
       users.push(entry);
       users.sort((a, b) => String(b.connectedAt).localeCompare(String(a.connectedAt)));
       saveLocalActiveUsers(users);
+      if (sendRemote) syncPresenceRemote(entry, forceRemote);
       return entry;
     };
 
     const fetchActiveUsers = async () => {
-      recordCurrentPresence();
+      const entry = recordCurrentPresence(false, false);
       if (PRESENCE_API_URL) {
         try {
-          const text = await gmGetText(PRESENCE_API_URL);
+          if (entry) {
+            await syncPresenceRemote(entry, true);
+          }
+          const sep = PRESENCE_API_URL.includes("?") ? "&" : "?";
+          const text = await gmGetText(`${PRESENCE_API_URL}${sep}t=${Date.now()}`);
           const json = JSON.parse(text);
-          if (Array.isArray(json)) return { source: "remote", users: json };
-          if (Array.isArray(json?.users)) return { source: "remote", users: json.users };
-        } catch (e) {}
+          const list = Array.isArray(json)
+            ? json
+            : Array.isArray(json?.users)
+            ? json.users
+            : Array.isArray(json?.data)
+            ? json.data
+            : null;
+          if (list) return { source: "remote", users: list, error: "" };
+          throw new Error("응답 JSON 형식 불일치");
+        } catch (e) {
+          return {
+            source: "local",
+            users: loadLocalActiveUsers(),
+            error: (e && e.message) ? e.message : String(e),
+          };
+        }
       }
-      return { source: "local", users: loadLocalActiveUsers() };
+      return { source: "local", users: loadLocalActiveUsers(), error: "" };
     };
 
     const closeAdminModal = () => {
@@ -1610,7 +1683,7 @@
       const noteBox = modal.querySelector("#bm-admin-note");
 
       const renderUsers = async () => {
-        const { source, users } = await fetchActiveUsers();
+        const { source, users, error } = await fetchActiveUsers();
         if (!document.getElementById("bm-admin-modal")) return;
         countBox.textContent = `${users.length}명`;
         if (!users.length) {
@@ -1628,10 +1701,13 @@
             )
             .join("");
         }
-        noteBox.textContent =
-          source === "remote"
-            ? "공유 서버 연동 기준 실시간 접속자 목록입니다."
-            : "서버 URL(PRESENCE_API_URL)이 미설정되어 현재 브라우저의 접속 기록만 표시됩니다.";
+        if (source === "remote") {
+          noteBox.textContent = "공유 서버(구글 시트) 연동 기준 실시간 접속자 목록입니다.";
+        } else if (PRESENCE_API_URL && error) {
+          noteBox.textContent = `구글 시트 연동 실패(${error}) — 현재 브라우저 접속 기록만 표시 중입니다.`;
+        } else {
+          noteBox.textContent = "서버 URL(PRESENCE_API_URL)이 미설정되어 현재 브라우저의 접속 기록만 표시됩니다.";
+        }
       };
 
       modal.querySelector("#bm-admin-refresh").addEventListener("click", renderUsers);
