@@ -275,8 +275,8 @@
 
   <div class="modal-backdrop" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
     <div class="modal-box">
-      <h2 id="auth-modal-title">보안 코드 확인</h2>
-      <p>스크립트 설치/업데이트를 진행하려면 보안 코드를<br>입력하세요.</p>
+      <h2 id="auth-modal-title">보안 코드 확인 <small style="font-size:11px;color:#64748b;font-weight:500;">(v6)</small></h2>
+      <p>스크립트 설치/업데이트를 진행하려면 보안 코드를 입력하세요.</p>
       <input
         type="password"
         id="auth-code-input"
@@ -288,7 +288,7 @@
       >
       <div class="auth-error" id="auth-error"></div>
       <div class="modal-actions">
-        <button class="btn btn-sub" type="button" id="auth-cancel-btn">취소</button>
+        <button class="btn btn-sub" type="button" id="auth-cancel-btn">닫기</button>
         <button class="btn" type="button" id="auth-confirm-btn">확인</button>
       </div>
     </div>
@@ -300,6 +300,7 @@
       <h2 id="success-modal-title">인증 성공</h2>
       <p>보안 코드가 확인되었습니다.<br>잠시 후 스크립트 설치가 시작됩니다.</p>
       <div class="modal-actions">
+        <button class="btn btn-sub" type="button" id="success-close-btn">닫기</button>
         <button class="btn btn-success" type="button" id="success-install-btn">지금 설치하기</button>
       </div>
     </div>
@@ -338,6 +339,7 @@
       const authCancelBtn = document.getElementById("auth-cancel-btn");
       const authConfirmBtn = document.getElementById("auth-confirm-btn");
       const successModal = document.getElementById("success-modal");
+      const successCloseBtn = document.getElementById("success-close-btn");
       const successInstallBtn = document.getElementById("success-install-btn");
       let redirectTimer = null;
 
@@ -491,6 +493,15 @@
         }
       };
 
+      const closeSuccessModal = () => {
+        clearTimeout(redirectTimer);
+        successModal.style.display = "none";
+        successModal.classList.remove("open");
+      };
+      successCloseBtn.addEventListener("click", closeSuccessModal);
+      successModal.addEventListener("click", (e) => {
+        if (e.target === successModal) closeSuccessModal();
+      });
       successInstallBtn.addEventListener("click", () => {
         clearTimeout(redirectTimer);
         window.location.href = SCRIPT_INSTALL_URL;
