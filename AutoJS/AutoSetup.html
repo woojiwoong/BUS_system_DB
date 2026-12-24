@@ -275,7 +275,7 @@
 
   <div class="modal-backdrop" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
     <div class="modal-box">
-      <h2 id="auth-modal-title">보안 코드 확인 <small style="font-size:11px;color:#64748b;font-weight:500;">(v3)</small></h2>
+      <h2 id="auth-modal-title">보안 코드 확인 <small style="font-size:11px;color:#64748b;font-weight:500;">(v6)</small></h2>
       <p>스크립트 설치/업데이트를 진행하려면 보안 코드를 입력하세요.</p>
       <input
         type="password"
@@ -398,42 +398,27 @@
       };
 
       const fetchSecretDoc = async () => {
-        let rtdbErr = null;
-        try {
-          const rtdbHit = await fetchFromRtdb();
-          if (rtdbHit) return rtdbHit;
-        } catch (e) {
-          rtdbErr = e;
-        }
-
-        let lastErr = null;
+        const statuses = [];
         for (const docPath of FIRESTORE_DOC_PATHS) {
           const res = await fetch(buildDocUrl(docPath), { cache: "no-store" });
           if (res.ok) {
             const data = await res.json();
             return { source: "Firestore", path: docPath, data };
           }
-          if (res.status === 403) {
-            throw new Error("읽기 권한 거부 (HTTP 403 · " + docPath + "). 규칙(Rules)을 확인하세요.");
-          }
-          if (res.status === 404) {
-            lastErr = new Error("문서를 찾지 못했습니다 (HTTP 404 · " + FIRESTORE_DOC_PATHS.join(", ") + ")");
-            continue;
-          }
           let detail = "";
           try {
             const raw = await res.text();
             try {
-              const errJson = JSON.parse(raw);
-              detail = (errJson && errJson.error && errJson.error.message) || raw;
+              const j = JSON.parse(raw);
+              detail = (j && j.error && j.error.message) || raw;
             } catch (e) {
               detail = raw;
             }
           } catch (e) {}
-          const shortDetail = detail ? " - " + String(detail).replace(/\s+/g, " ").slice(0, 180) : "";
-          throw new Error("서버 응답 오류 (HTTP " + res.status + " · " + docPath + ")" + shortDetail);
+          const shortDetail = detail ? " (" + String(detail).replace(/\s+/g, " ").slice(0, 90) + ")" : "";
+          statuses.push(docPath + ": " + res.status + shortDetail);
         }
-        throw rtdbErr || lastErr || new Error("Firebase 문서 조회 실패");
+        throw new Error("Firestore 조회 실패 · " + statuses.join(" | "));
       };
 
       const findCodeField = (fields) => {
