@@ -275,7 +275,7 @@
 
   <div class="modal-backdrop" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
     <div class="modal-box">
-      <h2 id="auth-modal-title">보안 코드 확인 <small style="font-size:11px;color:#64748b;font-weight:500;">(v2)</small></h2>
+      <h2 id="auth-modal-title">보안 코드 확인 <small style="font-size:11px;color:#64748b;font-weight:500;">(v3)</small></h2>
       <p>스크립트 설치/업데이트를 진행하려면 보안 코드를 입력하세요.</p>
       <input
         type="password"
@@ -310,6 +310,13 @@
       const SCRIPT_INSTALL_URL = "./Busanbus_Dispatch_Auto_User.user.js";
       const FIREBASE_PROJECT_ID = "bus-manage-bb7cd";
       const FIREBASE_API_KEY = "AIzaSyAy9KNZBUbVrQ_8GdtWBPlQSjEEyIj3EpU";
+      const FIREBASE_DB_URL = "https://bus-manage-bb7cd-default-rtdb.firebaseio.com";
+      const RTDB_PATHS = [
+        "CONFIG/SECRET_CODE",
+        "config/secret_code",
+        "config/SECRET_CODE",
+        "CONFIG/secret_code",
+      ];
       const FIRESTORE_DOC_PATHS = [
         "CONFIG/SECRET_CODE",
         "config/secret_code",
@@ -356,16 +363,58 @@
         return "";
       };
 
+      const findCodeInObject = (obj) => {
+        if (obj === null || obj === undefined) return { key: "", value: "" };
+        if (typeof obj === "string" || typeof obj === "number") {
+          return { key: "value", value: String(obj).trim() };
+        }
+        if (typeof obj !== "object") return { key: "", value: "" };
+        if (obj.CODE !== undefined) return { key: "CODE", value: String(obj.CODE).trim() };
+        if (obj.code !== undefined) return { key: "code", value: String(obj.code).trim() };
+        const matchedKey = Object.keys(obj).find((k) => k.toLowerCase() === "code");
+        if (matchedKey) return { key: matchedKey, value: String(obj[matchedKey]).trim() };
+        return { key: "", value: "" };
+      };
+
+      const fetchFromRtdb = async () => {
+        let lastErr = null;
+        for (const p of RTDB_PATHS) {
+          const url = FIREBASE_DB_URL + "/" + p + ".json";
+          const res = await fetch(url, { cache: "no-store" });
+          if (res.status === 401 || res.status === 403) {
+            throw new Error("RTDB 읽기 권한 거부 (HTTP " + res.status + " · " + p + "). Realtime Database 규칙(Rules)을 확인하세요.");
+          }
+          if (!res.ok) {
+            lastErr = new Error("RTDB 오류 (HTTP " + res.status + " · " + p + ")");
+            continue;
+          }
+          const val = await res.json();
+          if (val !== null && val !== undefined) {
+            return { source: "RTDB", path: p, value: val };
+          }
+        }
+        if (lastErr) throw lastErr;
+        return null;
+      };
+
       const fetchSecretDoc = async () => {
+        let rtdbErr = null;
+        try {
+          const rtdbHit = await fetchFromRtdb();
+          if (rtdbHit) return rtdbHit;
+        } catch (e) {
+          rtdbErr = e;
+        }
+
         let lastErr = null;
         for (const docPath of FIRESTORE_DOC_PATHS) {
           const res = await fetch(buildDocUrl(docPath), { cache: "no-store" });
           if (res.ok) {
             const data = await res.json();
-            return { docPath, data };
+            return { source: "Firestore", path: docPath, data };
           }
           if (res.status === 403) {
-            throw new Error("Firestore 읽기 권한 거부 (HTTP 403 · " + docPath + "). 규칙(Rules)을 확인하세요.");
+            throw new Error("읽기 권한 거부 (HTTP 403 · " + docPath + "). 규칙(Rules)을 확인하세요.");
           }
           if (res.status === 404) {
             lastErr = new Error("문서를 찾지 못했습니다 (HTTP 404 · " + FIRESTORE_DOC_PATHS.join(", ") + ")");
@@ -384,7 +433,7 @@
           const shortDetail = detail ? " - " + String(detail).replace(/\s+/g, " ").slice(0, 180) : "";
           throw new Error("서버 응답 오류 (HTTP " + res.status + " · " + docPath + ")" + shortDetail);
         }
-        throw lastErr || new Error("Firestore 문서 조회 실패");
+        throw rtdbErr || lastErr || new Error("Firebase 문서 조회 실패");
       };
 
       const findCodeField = (fields) => {
@@ -409,12 +458,29 @@
         authConfirmBtn.textContent = "확인 중…";
 
         try {
-          const { docPath, data } = await fetchSecretDoc();
-          const { key, value: serverCode } = findCodeField(data && data.fields);
+          const result = await fetchSecretDoc();
+          let key = "";
+          let serverCode = "";
+          let available = "없음";
+
+          if (result.source === "RTDB") {
+            const found = findCodeInObject(result.value);
+            key = found.key;
+            serverCode = found.value;
+            if (result.value && typeof result.value === "object") {
+              available = Object.keys(result.value).join(", ");
+            }
+          } else {
+            const found = findCodeField(result.data && result.data.fields);
+            key = found.key;
+            serverCode = found.value;
+            if (result.data && result.data.fields) {
+              available = Object.keys(result.data.fields).join(", ");
+            }
+          }
 
           if (!key || !serverCode) {
-            const available = data && data.fields ? Object.keys(data.fields).join(", ") : "없음";
-            authError.textContent = docPath + "에 CODE/code 필드가 없습니다. (현재 필드: " + available + ")";
+            authError.textContent = result.source + " " + result.path + "에 CODE/code 값이 없습니다. (현재 필드: " + available + ")";
             return;
           }
 
