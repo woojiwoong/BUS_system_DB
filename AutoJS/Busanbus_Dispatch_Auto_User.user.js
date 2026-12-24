@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         태진여객_자동배차_자동실행
 // @namespace    https://gateapp.busanbus.or.kr/
-// @version      1.14.11
+// @version      1.14.12
 // @description  gateapp.busanbus.or.kr 자동배차 화면이 열리면 클릭 없이 자동으로 깔끔한 배차표를 띄우고 3초 실시간 자동갱신·즉시 반영·검색·시간간격·다음출발(본인) 표시·노선 선택·Light/Dark 화면 선택을 제공합니다.
 // @match        https://gateapp.busanbus.or.kr/*
 // @run-at       document-idle
@@ -19,7 +19,7 @@
   "use strict";
 
   const OVERLAY_ID = "bm-dispatch-overlay";
-  const SCRIPT_VER = "1.14.11";
+  const SCRIPT_VER = "1.14.12";
   const getScriptVersion = () => {
     try {
       if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) {
@@ -45,6 +45,92 @@
   const BIMS_POLL_MS = 10000; // 정류소 위치 갱신 주기(ms)
   const ADMIN_ID = "2022021"; // 관리자 버튼 표시 허용 로그인 아이디
   const SESSION_LOGIN_ID_KEY = "bm-session-login-id";
+
+  // 로그인 화면 입력값/제출값 감지하여 세션 아이디로 저장 (배차 행에 본인 표시가 없어도 관리자 판별 가능)
+  const extractIdCandidate = (val) => {
+    const s = String(val || "").trim();
+    if (!s) return "";
+    if (/^\d{5,10}$/.test(s)) return s;
+    const m = s.match(/(?:^|\D)(\d{5,10})(?:\D|$)/);
+    return m ? m[1] : "";
+  };
+
+  const saveSessionLoginId = (id) => {
+    const clean = String(id || "").trim();
+    if (!clean) return;
+    try {
+      sessionStorage.setItem(SESSION_LOGIN_ID_KEY, clean);
+    } catch (e) {}
+  };
+
+  let pendingLoginInputId = "";
+  const findLoginInputValue = (root = document) => {
+    const pw = root.querySelector('input[type="password"]');
+    if (!pw) return "";
+    const scope = pw.closest("form") || root;
+    const inputs = Array.from(
+      scope.querySelectorAll('input[type="text"], input[type="tel"], input[type="number"], input:not([type])')
+    );
+    for (const el of inputs) {
+      if (el.disabled || el.readOnly) continue;
+      const cand = extractIdCandidate(el.value);
+      if (cand) return cand;
+    }
+    return "";
+  };
+
+  const commitLoginFormCapture = (target) => {
+    const form = target && target.closest ? target.closest("form") : null;
+    const captured =
+      findLoginInputValue(form || document) ||
+      (pendingLoginInputId ? extractIdCandidate(pendingLoginInputId) : "");
+    if (captured) {
+      saveSessionLoginId(captured);
+    }
+  };
+
+  document.addEventListener(
+    "input",
+    (e) => {
+      const el = e.target;
+      if (!el || el.tagName !== "INPUT") return;
+      const t = (el.type || "text").toLowerCase();
+      if (t === "password" || t === "checkbox" || t === "radio" || t === "hidden") return;
+      if (!document.querySelector('input[type="password"]')) return;
+      const cand = extractIdCandidate(el.value);
+      if (cand) pendingLoginInputId = cand;
+    },
+    true
+  );
+
+  document.addEventListener(
+    "submit",
+    (e) => {
+      if (!document.querySelector('input[type="password"]')) return;
+      commitLoginFormCapture(e.target);
+    },
+    true
+  );
+
+  document.addEventListener(
+    "click",
+    (e) => {
+      if (!document.querySelector('input[type="password"]')) return;
+      const btn = e.target && e.target.closest ? e.target.closest('button, input[type="submit"], a[role="button"]') : null;
+      if (btn) commitLoginFormCapture(btn);
+    },
+    true
+  );
+
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.key !== "Enter") return;
+      if (!document.querySelector('input[type="password"]')) return;
+      commitLoginFormCapture(e.target);
+    },
+    true
+  );
   const ACTIVE_USERS_STORE_KEY = "bm-active-users";
   const ACTIVE_USER_TTL_MS = 10 * 60 * 1000; // 로컬 접속자 유지 시간(10분)
   const PRESENCE_API_URL = "https://script.google.com/macros/s/AKfycbxW8IdUpyIcE0cboohSLdyV5XvAFlarRccSpNvSz59JXG-E9BBPSpuYcTJWeKmJwjwpbg/exec"; // 선택: 다중 기기 실시간 접속자 조회용 서버 API URL
@@ -1292,6 +1378,41 @@
       return `${y}-${m}-${day} ${hh}:${mm}:${ss}`;
     };
 
+    const ID_KEY_RE = /^(user_?id|login_?id|emp_?no|member_?id|driver_?id|sabun|account_?id|user_?name|id|사번)$/i;
+    const STORE_KEY_RE = /(user|login|emp|member|driver|auth|account|profile|session|id|사번)/i;
+
+    const findIdInJson = (obj, depth = 0) => {
+      if (!obj || typeof obj !== "object" || depth > 4) return "";
+      if (Array.isArray(obj)) {
+        for (const item of obj) {
+          const hit = findIdInJson(item, depth + 1);
+          if (hit) return hit;
+        }
+        return "";
+      }
+      for (const key of Object.keys(obj)) {
+        const val = obj[key];
+        if (ID_KEY_RE.test(key) && (typeof val === "string" || typeof val === "number")) {
+          const cand = extractIdCandidate(val);
+          if (cand) return cand;
+        }
+      }
+      for (const key of Object.keys(obj)) {
+        const val = obj[key];
+        if (val && typeof val === "object") {
+          const hit = findIdInJson(val, depth + 1);
+          if (hit) return hit;
+        } else if (typeof val === "string" && (val.startsWith("{") || val.startsWith("["))) {
+          try {
+            const parsed = JSON.parse(val);
+            const hit = findIdInJson(parsed, depth + 1);
+            if (hit) return hit;
+          } catch (e) {}
+        }
+      }
+      return "";
+    };
+
     const detectLoginIdFromStorage = () => {
       const stores = [];
       try { stores.push(sessionStorage); } catch (e) {}
@@ -1300,29 +1421,45 @@
         for (let i = 0; i < st.length; i++) {
           const k = st.key(i) || "";
           if (!k || k.startsWith("bm-")) continue;
-          const kl = k.toLowerCase();
-          if (!/(user|login|emp|member|driver|id|사번)/.test(kl)) continue;
+          if (!STORE_KEY_RE.test(k)) continue;
           const raw = (st.getItem(k) || "").trim();
           if (!raw) continue;
           if (/^\d{5,10}$/.test(raw)) return raw;
           if (raw.startsWith("{") || raw.startsWith("[")) {
             try {
-              const obj = JSON.parse(raw);
-              const hit =
-                obj?.userId ||
-                obj?.userid ||
-                obj?.loginId ||
-                obj?.loginid ||
-                obj?.empNo ||
-                obj?.empno ||
-                obj?.sabun ||
-                obj?.id;
-              if (hit && /^\d{5,10}$/.test(String(hit).trim())) {
-                return String(hit).trim();
-              }
+              const hit = findIdInJson(JSON.parse(raw));
+              if (hit) return hit;
             } catch (e) {}
           }
         }
+      }
+      return "";
+    };
+
+    const detectLoginIdFromCookie = () => {
+      try {
+        const parts = (document.cookie || "").split(";");
+        for (const p of parts) {
+          const eq = p.indexOf("=");
+          if (eq <= 0) continue;
+          const k = p.slice(0, eq).trim();
+          const v = decodeURIComponent(p.slice(eq + 1).trim());
+          if (STORE_KEY_RE.test(k) && /^\d{5,10}$/.test(v)) return v;
+        }
+      } catch (e) {}
+      return "";
+    };
+
+    const detectLoginIdFromHeader = () => {
+      const sel = 'header, nav, .navbar, .header, .user-info, .profile, [class*="user"], [class*="login"], [class*="member"], [class*="profile"]';
+      const nodes = Array.from(document.querySelectorAll(sel));
+      for (const el of nodes) {
+        if (wrap.contains(el)) continue;
+        if (el.closest(".auto-car-grid-datas")) continue;
+        const txt = (el.textContent || "").trim();
+        if (!txt || txt.length > 120) continue;
+        const cand = extractIdCandidate(txt);
+        if (cand) return cand;
       }
       return "";
     };
@@ -1331,19 +1468,26 @@
       if (liveRows && liveRows.length) {
         const hlRow = liveRows.find((r) => r.hl && (r.note || "").trim());
         if (hlRow) {
-          const id = hlRow.note.trim();
+          const id = extractIdCandidate(hlRow.note) || hlRow.note.trim();
           if (id) {
             lastKnownLoginId = id;
-            try { sessionStorage.setItem(SESSION_LOGIN_ID_KEY, id); } catch (e) {}
+            saveSessionLoginId(id);
             return id;
           }
         }
       }
+      try {
+        const saved = (sessionStorage.getItem(SESSION_LOGIN_ID_KEY) || "").trim();
+        if (saved) {
+          lastKnownLoginId = saved;
+          return saved;
+        }
+      } catch (e) {}
       if (lastKnownLoginId) return lastKnownLoginId;
-      const fromStore = detectLoginIdFromStorage();
+      const fromStore = detectLoginIdFromStorage() || detectLoginIdFromCookie() || detectLoginIdFromHeader();
       if (fromStore) {
         lastKnownLoginId = fromStore;
-        try { sessionStorage.setItem(SESSION_LOGIN_ID_KEY, fromStore); } catch (e) {}
+        saveSessionLoginId(fromStore);
         return fromStore;
       }
       return "";
