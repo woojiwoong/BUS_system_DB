@@ -320,9 +320,7 @@
         "/databases/(default)/documents/" +
         docPath +
         "?key=" +
-        encodeURIComponent(FIREBASE_API_KEY) +
-        "&_t=" +
-        Date.now();
+        encodeURIComponent(FIREBASE_API_KEY);
 
       const installBtn = document.getElementById("install-btn");
       const authModal = document.getElementById("auth-modal");
@@ -371,7 +369,12 @@
             lastErr = new Error("문서를 찾지 못했습니다 (HTTP 404 · " + FIRESTORE_DOC_PATHS.join(", ") + ")");
             continue;
           }
-          throw new Error("서버 응답 오류 (HTTP " + res.status + " · " + docPath + ")");
+          let detail = "";
+          try {
+            const errJson = await res.json();
+            detail = errJson && errJson.error && errJson.error.message ? " - " + errJson.error.message : "";
+          } catch (e) {}
+          throw new Error("서버 응답 오류 (HTTP " + res.status + " · " + docPath + ")" + detail);
         }
         throw lastErr || new Error("Firestore 문서 조회 실패");
       };
