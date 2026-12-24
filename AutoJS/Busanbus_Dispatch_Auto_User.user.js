@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         태진여객_자동배차_자동실행
 // @namespace    https://gateapp.busanbus.or.kr/
-// @version      1.14.14
+// @version      1.14.15
 // @description  gateapp.busanbus.or.kr 자동배차 화면이 열리면 클릭 없이 자동으로 깔끔한 배차표를 띄우고 3초 실시간 자동갱신·즉시 반영·검색·시간간격·다음출발(본인) 표시·노선 선택·Light/Dark 화면 선택을 제공합니다.
 // @match        https://gateapp.busanbus.or.kr/*
 // @run-at       document-idle
@@ -22,7 +22,7 @@
   "use strict";
 
   const OVERLAY_ID = "bm-dispatch-overlay";
-  const SCRIPT_VER = "1.14.14";
+  const SCRIPT_VER = "1.14.15";
   const getScriptVersion = () => {
     try {
       if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) {
@@ -1712,14 +1712,14 @@
       modal.style.cssText =
         "position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,.65);display:flex;align-items:center;justify-content:center;padding:12px;";
       modal.innerHTML = `
-        <div style="width:100%;max-width:680px;max-height:80vh;background:${dk ? "#111827" : "#fff"};color:${dk ? "#f1f5f9" : "#0f172a"};border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 12px 32px rgba(0,0,0,.35);">
-          <div style="flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:12px 14px;border-bottom:1px solid ${dk ? "#1f2937" : "#e2e8f0"};">
+        <div style="width:100%;max-width:680px;max-height:80vh;background:${dk ? "#e2e8f0" : "#fff"};color:#0f172a;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 12px 32px rgba(0,0,0,.35);">
+          <div style="flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:12px 14px;border-bottom:1px solid ${dk ? "#cbd5e1" : "#e2e8f0"};">
             <strong style="font-size:15px;margin-right:auto;">현재 접속자 현황</strong>
-            <span id="bm-admin-count" style="font-size:12px;font-weight:700;color:${dk ? "#93c5fd" : "#0052cc"};margin-right:4px;">0명</span>
-            <button id="bm-admin-refresh" type="button" style="height:28px;padding:0 10px;border:1px solid ${dk ? "#3b82f6" : "#0052cc"};background:${dk ? "#1e3a8a" : "#e8f0fe"};color:${dk ? "#bfdbfe" : "#0052cc"};border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">새로고침</button>
+            <span id="bm-admin-count" style="font-size:12px;font-weight:700;color:#0052cc;margin-right:4px;">0명</span>
+            <button id="bm-admin-refresh" type="button" style="height:28px;padding:0 10px;border:1px solid #0052cc;background:${dk ? "#dbeafe" : "#e8f0fe"};color:#0052cc;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">새로고침</button>
             <button id="bm-admin-close" type="button" style="height:28px;padding:0 10px;border:none;background:${dk ? "#334155" : "#0f172a"};color:#fff;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">닫기</button>
           </div>
-          <div style="flex:0 0 auto;display:grid;grid-template-columns:0.45fr 0.65fr 0.95fr 0.9fr 1.45fr;background:${dk ? "#1e293b" : "#bae6fd"};border-bottom:1px solid ${dk ? "#334155" : "#7dd3fc"};font-size:13px;font-weight:800;color:${dk ? "#f1f5f9" : "#000"};text-align:center;">
+          <div style="flex:0 0 auto;display:grid;grid-template-columns:0.45fr 0.65fr 0.95fr 0.9fr 1.45fr;background:${dk ? "#cbd5e1" : "#bae6fd"};border-bottom:1px solid ${dk ? "#94a3b8" : "#7dd3fc"};font-size:13px;font-weight:800;color:#000;text-align:center;">
             <div style="padding:9px 4px;">순번</div>
             <div style="padding:9px 4px;">노선</div>
             <div style="padding:9px 4px;">차량번호</div>
@@ -1727,7 +1727,7 @@
             <div style="padding:9px 4px;">접속일시</div>
           </div>
           <div id="bm-admin-list" style="flex:1 1 auto;min-height:120px;overflow-y:auto;-webkit-overflow-scrolling:touch;"></div>
-          <div id="bm-admin-note" style="flex:0 0 auto;padding:8px 14px;font-size:11.5px;border-top:1px solid ${dk ? "#1f2937" : "#e2e8f0"};background:${dk ? "#0f172a" : "#f8fafc"};color:${dk ? "#94a3b8" : "#64748b"};"></div>
+          <div id="bm-admin-note" style="flex:0 0 auto;padding:8px 14px;font-size:11.5px;border-top:1px solid ${dk ? "#cbd5e1" : "#e2e8f0"};background:${dk ? "#d1d5db" : "#f8fafc"};color:${dk ? "#334155" : "#64748b"};"></div>
         </div>
       `;
       modal.addEventListener("click", (e) => {
@@ -1748,7 +1748,7 @@
         } else {
           listBox.innerHTML = users
             .map(
-              (u, idx) => `<div style="display:grid;grid-template-columns:0.45fr 0.65fr 0.95fr 0.9fr 1.45fr;align-items:center;text-align:center;font-size:13px;border-bottom:1px solid ${dk ? "#1f2937" : "#f1f5f9"};font-variant-numeric:tabular-nums;">
+              (u, idx) => `<div style="display:grid;grid-template-columns:0.45fr 0.65fr 0.95fr 0.9fr 1.45fr;align-items:center;text-align:center;font-size:13px;border-bottom:1px solid ${dk ? "#cbd5e1" : "#f1f5f9"};font-variant-numeric:tabular-nums;">
                 <div style="padding:10px 4px;font-weight:700;">${idx + 1}</div>
                 <div style="padding:10px 4px;font-weight:700;">${esc(u.route || "-")}</div>
                 <div style="padding:10px 4px;">${esc(u.bus || "-")}</div>
