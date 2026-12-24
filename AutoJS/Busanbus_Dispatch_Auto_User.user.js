@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         태진여객_자동배차_자동실행
 // @namespace    https://gateapp.busanbus.or.kr/
-// @version      1.14.13
+// @version      1.14.14
 // @description  gateapp.busanbus.or.kr 자동배차 화면이 열리면 클릭 없이 자동으로 깔끔한 배차표를 띄우고 3초 실시간 자동갱신·즉시 반영·검색·시간간격·다음출발(본인) 표시·노선 선택·Light/Dark 화면 선택을 제공합니다.
 // @match        https://gateapp.busanbus.or.kr/*
 // @run-at       document-idle
@@ -13,6 +13,7 @@
 // @connect      unpkg.com
 // @connect      script.google.com
 // @connect      script.googleusercontent.com
+// @connect      woojiwoong.github.io
 // @updateURL    https://woojiwoong.github.io/BUS_system_DB/AutoJS/Busanbus_Dispatch_Auto_User.user.js
 // @downloadURL  https://woojiwoong.github.io/BUS_system_DB/AutoJS/Busanbus_Dispatch_Auto_User.user.js
 // ==/UserScript==
@@ -21,7 +22,7 @@
   "use strict";
 
   const OVERLAY_ID = "bm-dispatch-overlay";
-  const SCRIPT_VER = "1.14.13";
+  const SCRIPT_VER = "1.14.14";
   const getScriptVersion = () => {
     try {
       if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) {
@@ -29,6 +30,19 @@
       }
     } catch (e) {}
     return SCRIPT_VER;
+  };
+  const UPDATE_SCRIPT_URL = "https://woojiwoong.github.io/BUS_system_DB/AutoJS/Busanbus_Dispatch_Auto_User.user.js";
+  const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000; // 새 버전 자동 확인 주기(5분)
+  const compareVersions = (a, b) => {
+    const pa = String(a || "").trim().split(".").map((n) => parseInt(n, 10) || 0);
+    const pb = String(b || "").trim().split(".").map((n) => parseInt(n, 10) || 0);
+    const len = Math.max(pa.length, pb.length);
+    for (let i = 0; i < len; i++) {
+      const da = pa[i] || 0;
+      const db = pb[i] || 0;
+      if (da !== db) return da > db ? 1 : -1;
+    }
+    return 0;
   };
   const FAB_ID = "bm-dispatch-fab";
 
@@ -337,6 +351,38 @@
           color: #fde68a;
           border-color: #f59e0b;
         }
+        #${OVERLAY_ID} #bm-update-banner {
+          display: none;
+          width: 100%;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          padding: 6px 10px;
+          border-radius: 8px;
+          background: #dcfce7;
+          border: 1px solid #22c55e;
+          color: #14532d;
+          font-size: 12px;
+          font-weight: 700;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] #bm-update-banner {
+          background: #14532d;
+          border-color: #22c55e;
+          color: #dcfce7;
+        }
+        #${OVERLAY_ID} #bm-update-btn {
+          height: 26px;
+          padding: 0 10px;
+          border: none;
+          border-radius: 6px;
+          background: #16a34a;
+          color: #fff;
+          font-size: 12px;
+          font-weight: 800;
+          cursor: pointer;
+          white-space: nowrap;
+          flex-shrink: 0;
+        }
         #${OVERLAY_ID} .bm-hrow-2 {
           gap: clamp(4px, 1.5vw, 8px);
           overflow: hidden;
@@ -604,6 +650,10 @@
               <button id="bm-admin-btn" type="button">관리자</button>
             </div>
           </div>
+          <div id="bm-update-banner">
+            <span id="bm-update-text">새 버전이 있습니다</span>
+            <button id="bm-update-btn" type="button">업데이트</button>
+          </div>
           <div class="bm-hrow bm-hrow-2">
             <button id="bm-refresh" type="button">지금 갱신</button>
             <div class="bm-status">
@@ -649,6 +699,9 @@
     const toastEl = wrap.querySelector("#bm-toast");
     const countdownEl = wrap.querySelector("#bm-countdown");
     const adminBtnEl = wrap.querySelector("#bm-admin-btn");
+    const updateBannerEl = wrap.querySelector("#bm-update-banner");
+    const updateTextEl = wrap.querySelector("#bm-update-text");
+    const updateBtnEl = wrap.querySelector("#bm-update-btn");
 
     let tTimer = null;
     const toast = (msg) => {
@@ -930,6 +983,10 @@
       if (tableBimsTimer) {
         clearInterval(tableBimsTimer);
         tableBimsTimer = null;
+      }
+      if (updateCheckTimer) {
+        clearInterval(updateCheckTimer);
+        updateCheckTimer = null;
       }
       refreshTablePositions(true);
       tableBimsTimer = setInterval(() => refreshTablePositions(false), BIMS_POLL_MS);
@@ -2201,10 +2258,42 @@
 
     recordHlHistory(data.route, data.rows);
     updateAdminBtnVisibility(data.rows);
+    let latestRemoteVer = "";
+    let updateCheckTimer = null;
+
+    const checkScriptUpdate = async () => {
+      if (!UPDATE_SCRIPT_URL || !updateBannerEl || !updateTextEl) return;
+      try {
+        const sep = UPDATE_SCRIPT_URL.includes("?") ? "&" : "?";
+        const text = await gmGetText(`${UPDATE_SCRIPT_URL}${sep}t=${Date.now()}`);
+        const m = String(text || "").match(/^\/\/\s*@version\s+([^\s]+)/m);
+        if (!m || !m[1]) return;
+        const remoteVer = m[1].trim();
+        if (compareVersions(remoteVer, getScriptVersion()) > 0) {
+          latestRemoteVer = remoteVer;
+          updateTextEl.textContent = `새 버전 Ver ${remoteVer} 업데이트 가능 (현재 Ver ${getScriptVersion()})`;
+          updateBannerEl.style.display = "flex";
+        } else {
+          updateBannerEl.style.display = "none";
+        }
+      } catch (e) {}
+    };
+
+    if (updateBtnEl) {
+      updateBtnEl.addEventListener("click", () => {
+        const v = latestRemoteVer || String(Date.now());
+        const sep = UPDATE_SCRIPT_URL.includes("?") ? "&" : "?";
+        const url = `${UPDATE_SCRIPT_URL}${sep}v=${encodeURIComponent(v)}`;
+        window.open(url, "_blank", "noopener,noreferrer");
+      });
+    }
+
     recordCurrentPresence();
     applyTheme(theme);
     startAuto(); // 실시간 갱신 자동 시작
     startTableBimsPolling(); // 메인 테이블 정류소/상·하행 자동 갱신
+    checkScriptUpdate(); // 서버 새 버전 확인
+    updateCheckTimer = setInterval(checkScriptUpdate, UPDATE_CHECK_INTERVAL_MS);
     autoSelectDefaultRoute();
   };
 
