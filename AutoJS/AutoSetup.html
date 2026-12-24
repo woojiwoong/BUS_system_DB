@@ -275,7 +275,7 @@
 
   <div class="modal-backdrop" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
     <div class="modal-box">
-      <h2 id="auth-modal-title">보안 코드 확인</h2>
+      <h2 id="auth-modal-title">보안 코드 확인 <small style="font-size:11px;color:#64748b;font-weight:500;">(v2)</small></h2>
       <p>스크립트 설치/업데이트를 진행하려면 보안 코드를 입력하세요.</p>
       <input
         type="password"
@@ -313,6 +313,8 @@
       const FIRESTORE_DOC_PATHS = [
         "CONFIG/SECRET_CODE",
         "config/secret_code",
+        "config/SECRET_CODE",
+        "CONFIG/secret_code",
       ];
       const buildDocUrl = (docPath) =>
         "https://firestore.googleapis.com/v1/projects/" +
@@ -371,10 +373,16 @@
           }
           let detail = "";
           try {
-            const errJson = await res.json();
-            detail = errJson && errJson.error && errJson.error.message ? " - " + errJson.error.message : "";
+            const raw = await res.text();
+            try {
+              const errJson = JSON.parse(raw);
+              detail = (errJson && errJson.error && errJson.error.message) || raw;
+            } catch (e) {
+              detail = raw;
+            }
           } catch (e) {}
-          throw new Error("서버 응답 오류 (HTTP " + res.status + " · " + docPath + ")" + detail);
+          const shortDetail = detail ? " - " + String(detail).replace(/\s+/g, " ").slice(0, 180) : "";
+          throw new Error("서버 응답 오류 (HTTP " + res.status + " · " + docPath + ")" + shortDetail);
         }
         throw lastErr || new Error("Firestore 문서 조회 실패");
       };
