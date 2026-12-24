@@ -310,11 +310,19 @@
       const SCRIPT_INSTALL_URL = "./Busanbus_Dispatch_Auto_User.user.js";
       const FIREBASE_PROJECT_ID = "bus-manage-bb7cd";
       const FIREBASE_API_KEY = "AIzaSyAy9KNZBUbVrQ_8GdtWBPlQSjEEyIj3EpU";
-      const FIRESTORE_DOC_URL =
+      const FIRESTORE_DOC_PATHS = [
+        "CONFIG/SECRET_CODE",
+        "config/secret_code",
+      ];
+      const buildDocUrl = (docPath) =>
         "https://firestore.googleapis.com/v1/projects/" +
         encodeURIComponent(FIREBASE_PROJECT_ID) +
-        "/databases/(default)/documents/config/secret_code?key=" +
-        encodeURIComponent(FIREBASE_API_KEY);
+        "/databases/(default)/documents/" +
+        docPath +
+        "?key=" +
+        encodeURIComponent(FIREBASE_API_KEY) +
+        "&_t=" +
+        Date.now();
 
       const installBtn = document.getElementById("install-btn");
       const authModal = document.getElementById("auth-modal");
@@ -348,6 +356,35 @@
         return "";
       };
 
+      const fetchSecretDoc = async () => {
+        let lastErr = null;
+        for (const docPath of FIRESTORE_DOC_PATHS) {
+          const res = await fetch(buildDocUrl(docPath), { cache: "no-store" });
+          if (res.ok) {
+            const data = await res.json();
+            return { docPath, data };
+          }
+          if (res.status === 403) {
+            throw new Error("Firestore 읽기 권한 거부 (HTTP 403 · " + docPath + "). 규칙(Rules)을 확인하세요.");
+          }
+          if (res.status === 404) {
+            lastErr = new Error("문서를 찾지 못했습니다 (HTTP 404 · " + FIRESTORE_DOC_PATHS.join(", ") + ")");
+            continue;
+          }
+          throw new Error("서버 응답 오류 (HTTP " + res.status + " · " + docPath + ")");
+        }
+        throw lastErr || new Error("Firestore 문서 조회 실패");
+      };
+
+      const findCodeField = (fields) => {
+        if (!fields || typeof fields !== "object") return { key: "", value: "" };
+        if (fields.CODE !== undefined) return { key: "CODE", value: extractFieldValue(fields.CODE).trim() };
+        if (fields.code !== undefined) return { key: "code", value: extractFieldValue(fields.code).trim() };
+        const matchedKey = Object.keys(fields).find((k) => k.toLowerCase() === "code");
+        if (matchedKey) return { key: matchedKey, value: extractFieldValue(fields[matchedKey]).trim() };
+        return { key: "", value: "" };
+      };
+
       const verifySecretCode = async () => {
         const entered = authInput.value.trim();
         if (!entered) {
@@ -361,21 +398,12 @@
         authConfirmBtn.textContent = "확인 중…";
 
         try {
-          const res = await fetch(FIRESTORE_DOC_URL, { cache: "no-store" });
-          if (!res.ok) {
-            if (res.status === 403) {
-              throw new Error("Firestore 읽기 권한이 없습니다. 규칙(Rules)을 확인하세요.");
-            }
-            if (res.status === 404) {
-              throw new Error("config/secret_code 문서를 찾지 못했습니다.");
-            }
-            throw new Error("서버 응답 오류 (HTTP " + res.status + ")");
-          }
-          const data = await res.json();
-          const serverCode = extractFieldValue(data && data.fields && data.fields.code).trim();
+          const { docPath, data } = await fetchSecretDoc();
+          const { key, value: serverCode } = findCodeField(data && data.fields);
 
-          if (!serverCode) {
-            authError.textContent = "서버에 설정된 code 값이 없습니다.";
+          if (!key || !serverCode) {
+            const available = data && data.fields ? Object.keys(data.fields).join(", ") : "없음";
+            authError.textContent = docPath + "에 CODE/code 필드가 없습니다. (현재 필드: " + available + ")";
             return;
           }
 
@@ -387,11 +415,12 @@
           }
 
           closeAuthModal();
+          successModal.style.display = "flex";
           successModal.classList.add("open");
           clearTimeout(redirectTimer);
           redirectTimer = setTimeout(() => {
             window.location.href = SCRIPT_INSTALL_URL;
-          }, 1200);
+          }, 1500);
         } catch (err) {
           authError.textContent = err && err.message ? err.message : "코드 확인 중 오류가 발생했습니다.";
         } finally {
