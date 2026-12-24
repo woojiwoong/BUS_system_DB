@@ -22,7 +22,7 @@
   "use strict";
 
   const OVERLAY_ID = "bm-dispatch-overlay";
-  const SCRIPT_VER = "1.14.14";
+  const SCRIPT_VER = "1.14.15";
   const getScriptVersion = () => {
     try {
       if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) {
