@@ -62,6 +62,10 @@
       margin-bottom: 10px;
       cursor: pointer;
     }
+    .btn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
     .btn-sub {
       background: #1f2937;
       color: #e2e8f0;
@@ -87,36 +91,60 @@
       line-height: 1.65;
       color: #94a3b8;
     }
-    .guide ol {
-      margin: 8px 0 0;
-      padding-left: 18px;
+    .guide-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: 800;
+      color: #f1f5f9;
+      margin-bottom: 10px;
     }
-    .android-box {
-      margin-top: 10px;
-      padding: 10px 12px;
-      border-radius: 10px;
+    .guide-card {
       background: #0f172a;
-      border: 1px solid #1f2937;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 11px 12px;
+      margin-bottom: 8px;
+    }
+    .guide-card-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      font-weight: 700;
+      color: #e2e8f0;
+      margin-bottom: 6px;
+    }
+    .rec-badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #14532d;
+      color: #86efac;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+    .guide-card ol {
+      margin: 0;
+      padding-left: 17px;
       font-size: 12.5px;
       line-height: 1.55;
-      color: #cbd5e1;
+      color: #94a3b8;
     }
-    .android-box .method-title {
-      color: #93c5fd;
-      font-weight: 700;
-      margin-top: 6px;
+    .guide-card li {
+      margin-bottom: 2px;
     }
-    .android-box .method-title:first-child {
-      margin-top: 0;
-    }
-    .android-box ul {
-      margin: 4px 0 6px;
-      padding-left: 18px;
-    }
-    .android-box .warn {
-      margin-top: 6px;
-      font-size: 11.5px;
-      color: #fbbf24;
+    .guide-tip {
+      margin-top: 8px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: rgba(30, 58, 138, 0.25);
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      font-size: 12px;
+      line-height: 1.5;
+      color: #bfdbfe;
     }
     .url {
       margin-top: 12px;
@@ -141,41 +169,152 @@
       font-size: 11.5px;
       color: #64748b;
     }
+
+    /* 보안 코드 확인 모달 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.75);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 9999;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+    .modal-box {
+      width: 100%;
+      max-width: 360px;
+      background: #111827;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 22px 20px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+      text-align: center;
+    }
+    .modal-box h2 {
+      margin: 0 0 8px;
+      font-size: 17px;
+      color: #f8fafc;
+    }
+    .modal-box p {
+      margin: 0 0 14px;
+      font-size: 13px;
+      color: #94a3b8;
+    }
+    .code-input {
+      width: 100%;
+      height: 44px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #f1f5f9;
+      font-size: 15px;
+      text-align: center;
+      letter-spacing: 0.08em;
+      outline: none;
+    }
+    .code-input:focus {
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+    }
+    .auth-error {
+      min-height: 18px;
+      margin: 8px 0 14px;
+      font-size: 12.5px;
+      color: #f87171;
+      line-height: 1.4;
+    }
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .modal-actions .btn {
+      margin-bottom: 0;
+      padding: 12px 10px;
+      font-size: 14px;
+    }
+    .success-icon {
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 12px;
+      border-radius: 999px;
+      background: rgba(22, 163, 74, 0.18);
+      border: 2px solid #22c55e;
+      color: #4ade80;
+      font-size: 24px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .btn-success {
+      background: #16a34a;
+      color: #fff;
+      margin-bottom: 0;
+    }
   </style>
 </head>
 <body>
   <main class="card">
-    <div class="badge">Ver 1.14.10 · AutoSetup</div>
+    <div class="badge">Ver 1.14.5 · AutoSetup</div>
     <h1>스크립트 설치 / 업데이트</h1>
-    <p>gateapp.busanbus.or.kr 자동배차 화면 자동실행 및<br>3초 실시간 갱신·검색·시간간격·버스위치 지원</p>
+    <p>gateapp.busanbus.or.kr 자동배차 화면 자동실행 및<br>3초 실시간 갱신·검색·시간간격·지도 위치 지원</p>
 
-    <a class="btn" href="./Busanbus_Dispatch_Auto_User.user.js">스크립트 설치 / 업데이트</a>
+    <button class="btn" type="button" id="install-btn">스크립트 설치 / 업데이트</button>
     <a class="btn btn-sub" href="https://gateapp.busanbus.or.kr/" target="_blank" rel="noopener noreferrer">배차 사이트 열기</a>
 
     <section class="guide">
-      <strong>기기별 설치 방법</strong>
-      <ol>
-        <li><strong>PC (Chrome·Edge)</strong>: Tampermonkey 설치 후 위 설치 버튼 클릭</li>
-        <li><strong>아이폰 (Safari)</strong>: App Store에서 Userscripts 설치·허용 → Safari로 아래 주소 열기 → 확장 아이콘 → Userscripts → Install</li>
-        <li>
-          <strong>안드로이드</strong>: 기본 Chrome·삼성 인터넷은 확장을 지원하지 않아 텍스트만 표시됩니다. 아래 방법 중 하나로 설치하세요.
-          <div class="android-box">
-            <div class="method-title">방법 1: Firefox (추천)</div>
-            <ul>
-              <li>Play 스토어에서 <strong>Firefox</strong> 설치</li>
-              <li>메뉴(<strong>⋮</strong>) → <strong>부가 기능</strong> → <strong>Tampermonkey</strong> 또는 <strong>Violentmonkey</strong> 설치</li>
-              <li>Firefox에서 이 페이지를 열고 위 <strong>스크립트 설치 / 업데이트</strong> 버튼 클릭</li>
-            </ul>
-            <div class="method-title">방법 2: Microsoft Edge</div>
-            <ul>
-              <li>Play 스토어에서 <strong>Microsoft Edge</strong> 설치</li>
-              <li>하단 메뉴(<strong>≡</strong>) → <strong>확장</strong> → <strong>Tampermonkey</strong> 설치·켜기</li>
-              <li>Edge에서 이 페이지를 열고 위 <strong>스크립트 설치 / 업데이트</strong> 버튼 클릭</li>
-            </ul>
-            <div class="warn">※ 설치 후 배차 사이트(gateapp.busanbus.or.kr)도 반드시 Firefox(또는 Edge)에서 접속해야 자동 실행됩니다.</div>
-          </div>
-        </li>
-      </ol>
+      <div class="guide-title">
+        <span>기기별 상세 설치 방법</span>
+      </div>
+
+      <div class="guide-card">
+        <div class="guide-card-head">
+          <span>📱 아이폰 (iOS) · Safari + Userscripts</span>
+          <span class="rec-badge">추천</span>
+        </div>
+        <ol>
+          <li>App Store에서 <strong>Userscripts</strong>(무료) 앱 설치 후 실행</li>
+          <li><strong>Set Userscripts Directory</strong>를 눌러 저장 폴더 지정</li>
+          <li>아이폰 <strong>설정 → 앱 → Safari → 확장 프로그램 → Userscripts</strong> 켜기 (<em>모든 웹사이트 허용</em>)</li>
+          <li>위 <strong>스크립트 설치 / 업데이트</strong> 버튼 → 보안 코드 입력</li>
+          <li>Safari 주소창 왼쪽 <strong>확장 아이콘 → Userscripts → Install</strong> 선택</li>
+        </ol>
+      </div>
+
+      <div class="guide-card">
+        <div class="guide-card-head">
+          <span>🤖 안드로이드 · Edge 모바일 + Tampermonkey</span>
+          <span class="rec-badge">추천</span>
+        </div>
+        <ol>
+          <li>Play Store에서 <strong>Microsoft Edge</strong>(또는 Firefox) 설치</li>
+          <li>브라우저 메뉴 <strong>확장 기능 → Tampermonkey</strong> 설치 및 활성화</li>
+          <li>이 페이지를 Edge에서 열고 위 <strong>스크립트 설치 / 업데이트</strong> 버튼 클릭</li>
+          <li>보안 코드 인증 후 열리는 Tampermonkey 화면에서 <strong>설치(Install)</strong> 클릭</li>
+        </ol>
+      </div>
+
+      <div class="guide-card">
+        <div class="guide-card-head">
+          <span>💻 PC · Chrome / Edge + Tampermonkey</span>
+          <span class="rec-badge">추천</span>
+        </div>
+        <ol>
+          <li>웹 스토어에서 <strong>Tampermonkey</strong> 확장 프로그램 설치</li>
+          <li>위 <strong>스크립트 설치 / 업데이트</strong> 버튼 → 보안 코드 입력</li>
+          <li>자동으로 열리는 Tampermonkey 설치 탭에서 <strong>설치</strong> 클릭</li>
+        </ol>
+      </div>
+
+      <div class="guide-tip">
+        <strong>사용 팁:</strong> 설치가 끝나면 <strong>gateapp.busanbus.or.kr</strong> 로그인 후 자동배차 화면을 여는 즉시 배차표가 자동 실행됩니다. 수동 설치가 필요할 때만 아래 주소를 복사해 사용하세요.
+      </div>
+
       <div class="url" id="script-url">https://woojiwoong.github.io/BUS_system_DB/AutoJS/Busanbus_Dispatch_Auto_User.user.js</div>
       <button class="btn btn-copy" type="button" id="copy-btn">설치 주소 복사</button>
     </section>
@@ -184,14 +323,159 @@
     <div class="foot">Program by 우지웅</div>
   </main>
 
+  <div class="modal-backdrop" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div class="modal-box">
+      <h2 id="auth-modal-title">보안 코드 확인</h2>
+      <p>스크립트 설치/업데이트를 진행하려면 보안 코드를 입력하세요.</p>
+      <input
+        type="password"
+        id="auth-code-input"
+        class="code-input"
+        placeholder="코드 입력"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+      >
+      <div class="auth-error" id="auth-error"></div>
+      <div class="modal-actions">
+        <button class="btn btn-sub" type="button" id="auth-cancel-btn">취소</button>
+        <button class="btn" type="button" id="auth-confirm-btn">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="success-modal" role="dialog" aria-modal="true" aria-labelledby="success-modal-title">
+    <div class="modal-box">
+      <div class="success-icon">✓</div>
+      <h2 id="success-modal-title">인증 성공</h2>
+      <p>보안 코드가 확인되었습니다.<br>잠시 후 스크립트 설치가 시작됩니다.</p>
+      <div class="modal-actions">
+        <button class="btn btn-success" type="button" id="success-install-btn">지금 설치하기</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     (function () {
-      const btn = document.getElementById("copy-btn");
+      const SCRIPT_INSTALL_URL = "./Busanbus_Dispatch_Auto_User.user.js";
+      const FIREBASE_PROJECT_ID = "bus-manage-bb7cd";
+      const FIREBASE_API_KEY = "AIzaSyAy9KNZBUbVrQ_8GdtWBPlQSjEEyIj3EpU";
+      const FIRESTORE_DOC_URL =
+        "https://firestore.googleapis.com/v1/projects/" +
+        encodeURIComponent(FIREBASE_PROJECT_ID) +
+        "/databases/(default)/documents/config/secret_code?key=" +
+        encodeURIComponent(FIREBASE_API_KEY);
+
+      const installBtn = document.getElementById("install-btn");
+      const authModal = document.getElementById("auth-modal");
+      const authInput = document.getElementById("auth-code-input");
+      const authError = document.getElementById("auth-error");
+      const authCancelBtn = document.getElementById("auth-cancel-btn");
+      const authConfirmBtn = document.getElementById("auth-confirm-btn");
+      const successModal = document.getElementById("success-modal");
+      const successInstallBtn = document.getElementById("success-install-btn");
+      let redirectTimer = null;
+
+      const copyBtn = document.getElementById("copy-btn");
       const urlText = document.getElementById("script-url").textContent.trim();
-      btn.addEventListener("click", async () => {
+
+      const openAuthModal = () => {
+        authError.textContent = "";
+        authInput.value = "";
+        authConfirmBtn.disabled = false;
+        authConfirmBtn.textContent = "확인";
+        authModal.classList.add("open");
+        setTimeout(() => authInput.focus(), 50);
+      };
+
+      const closeAuthModal = () => {
+        authModal.classList.remove("open");
+        authError.textContent = "";
+      };
+
+      const extractFieldValue = (field) => {
+        if (!field || typeof field !== "object") return "";
+        if (field.stringValue !== undefined) return String(field.stringValue);
+        if (field.integerValue !== undefined) return String(field.integerValue);
+        if (field.doubleValue !== undefined) return String(field.doubleValue);
+        return "";
+      };
+
+      const verifySecretCode = async () => {
+        const entered = authInput.value.trim();
+        if (!entered) {
+          authError.textContent = "보안 코드를 입력해 주세요.";
+          authInput.focus();
+          return;
+        }
+
+        authError.textContent = "";
+        authConfirmBtn.disabled = true;
+        authConfirmBtn.textContent = "확인 중…";
+
+        try {
+          const res = await fetch(FIRESTORE_DOC_URL, { cache: "no-store" });
+          if (!res.ok) {
+            if (res.status === 403) {
+              throw new Error("Firestore 읽기 권한이 없습니다. 규칙(Rules)을 확인하세요.");
+            }
+            if (res.status === 404) {
+              throw new Error("config/secret_code 문서를 찾지 못했습니다.");
+            }
+            throw new Error("서버 응답 오류 (HTTP " + res.status + ")");
+          }
+          const data = await res.json();
+          const serverCode = extractFieldValue(data && data.fields && data.fields.code).trim();
+
+          if (!serverCode) {
+            authError.textContent = "서버에 설정된 code 값이 없습니다.";
+            return;
+          }
+
+          if (entered !== serverCode) {
+            authError.textContent = "보안 코드가 일치하지 않습니다.";
+            authInput.select();
+            authInput.focus();
+            return;
+          }
+
+          closeAuthModal();
+          successModal.classList.add("open");
+          clearTimeout(redirectTimer);
+          redirectTimer = setTimeout(() => {
+            window.location.href = SCRIPT_INSTALL_URL;
+          }, 1200);
+        } catch (err) {
+          authError.textContent = err && err.message ? err.message : "코드 확인 중 오류가 발생했습니다.";
+        } finally {
+          authConfirmBtn.disabled = false;
+          authConfirmBtn.textContent = "확인";
+        }
+      };
+
+      successInstallBtn.addEventListener("click", () => {
+        clearTimeout(redirectTimer);
+        window.location.href = SCRIPT_INSTALL_URL;
+      });
+      installBtn.addEventListener("click", openAuthModal);
+      authCancelBtn.addEventListener("click", closeAuthModal);
+      authConfirmBtn.addEventListener("click", verifySecretCode);
+      authModal.addEventListener("click", (e) => {
+        if (e.target === authModal) closeAuthModal();
+      });
+      authInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          verifySecretCode();
+        } else if (e.key === "Escape") {
+          closeAuthModal();
+        }
+      });
+
+      copyBtn.addEventListener("click", async () => {
         try {
           await navigator.clipboard.writeText(urlText);
-          btn.textContent = "주소가 복사되었습니다";
+          copyBtn.textContent = "주소가 복사되었습니다";
         } catch (e) {
           const ta = document.createElement("textarea");
           ta.value = urlText;
@@ -199,10 +483,10 @@
           ta.select();
           document.execCommand("copy");
           ta.remove();
-          btn.textContent = "주소가 복사되었습니다";
+          copyBtn.textContent = "주소가 복사되었습니다";
         }
         setTimeout(() => {
-          btn.textContent = "설치 주소 복사";
+          copyBtn.textContent = "설치 주소 복사";
         }, 1800);
       });
     })();
