@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         태진여객_자동배차_자동실행
 // @namespace    https://gateapp.busanbus.or.kr/
-// @version      1.14.10
+// @version      1.14.11
 // @description  gateapp.busanbus.or.kr 자동배차 화면이 열리면 클릭 없이 자동으로 깔끔한 배차표를 띄우고 3초 실시간 자동갱신·즉시 반영·검색·시간간격·다음출발(본인) 표시·노선 선택·Light/Dark 화면 선택을 제공합니다.
 // @match        https://gateapp.busanbus.or.kr/*
 // @run-at       document-idle
@@ -19,7 +19,7 @@
   "use strict";
 
   const OVERLAY_ID = "bm-dispatch-overlay";
-  const SCRIPT_VER = "1.14.10";
+  const SCRIPT_VER = "1.14.11";
   const getScriptVersion = () => {
     try {
       if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) {
@@ -43,6 +43,11 @@
   const LEAFLET_JS = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
   const BUSAN_CENTER = [35.1796, 129.0756];
   const BIMS_POLL_MS = 10000; // 정류소 위치 갱신 주기(ms)
+  const ADMIN_ID = "2022021"; // 관리자 버튼 표시 허용 로그인 아이디
+  const SESSION_LOGIN_ID_KEY = "bm-session-login-id";
+  const ACTIVE_USERS_STORE_KEY = "bm-active-users";
+  const ACTIVE_USER_TTL_MS = 10 * 60 * 1000; // 로컬 접속자 유지 시간(10분)
+  const PRESENCE_API_URL = "https://script.google.com/macros/s/AKfycbxW8IdUpyIcE0cboohSLdyV5XvAFlarRccSpNvSz59JXG-E9BBPSpuYcTJWeKmJwjwpbg/exec"; // 선택: 다중 기기 실시간 접속자 조회용 서버 API URL
 
   let dismissed = false;
 
@@ -209,12 +214,40 @@
           min-width: 0;
           line-height: 1.2;
         }
+        #${OVERLAY_ID} .bm-hrow-1-right {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          flex-shrink: 0;
+          white-space: nowrap;
+        }
         #${OVERLAY_ID} .bm-ver {
           font-size: clamp(10.5px, 2.9vw, 12px);
           font-weight: 600;
           color: #64748b;
           white-space: nowrap;
           flex-shrink: 0;
+        }
+        #${OVERLAY_ID} #bm-admin-btn {
+          display: none;
+          height: 24px;
+          padding: 0 8px;
+          border: 1px solid #f59e0b;
+          background: #fef3c7;
+          color: #92400e;
+          border-radius: 6px;
+          font-size: clamp(10.5px, 2.8vw, 11.5px);
+          font-weight: 800;
+          cursor: pointer;
+          align-items: center;
+          justify-content: center;
+          white-space: nowrap;
+          flex-shrink: 0;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] #bm-admin-btn {
+          background: #78350f;
+          color: #fde68a;
+          border-color: #f59e0b;
         }
         #${OVERLAY_ID} .bm-hrow-2 {
           gap: clamp(4px, 1.5vw, 8px);
@@ -478,7 +511,10 @@
               <button id="bm-route" type="button"></button>
               <strong class="bm-title">태진여객_자동배차_관리시스템</strong>
             </div>
-            <span class="bm-ver">Ver ${esc(getScriptVersion())}</span>
+            <div class="bm-hrow-1-right">
+              <span class="bm-ver">Ver ${esc(getScriptVersion())}</span>
+              <button id="bm-admin-btn" type="button">관리자</button>
+            </div>
           </div>
           <div class="bm-hrow bm-hrow-2">
             <button id="bm-refresh" type="button">지금 갱신</button>
@@ -524,6 +560,7 @@
     const listEl = wrap.querySelector("#bm-list");
     const toastEl = wrap.querySelector("#bm-toast");
     const countdownEl = wrap.querySelector("#bm-countdown");
+    const adminBtnEl = wrap.querySelector("#bm-admin-btn");
 
     let tTimer = null;
     const toast = (msg) => {
@@ -1236,8 +1273,232 @@
       return { row: hit.r, diff };
     };
 
+    // ===== 관리자 권한 판별 & 현재 접속자 모달 =====
+    let lastKnownLoginId = "";
+    let sessionConnectedAt = "";
+    let adminModalTimer = null;
+
+    try {
+      lastKnownLoginId = (sessionStorage.getItem(SESSION_LOGIN_ID_KEY) || "").trim();
+    } catch (e) {}
+
+    const fmtDateTime = (d = new Date()) => {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mm = String(d.getMinutes()).padStart(2, "0");
+      const ss = String(d.getSeconds()).padStart(2, "0");
+      return `${y}-${m}-${day} ${hh}:${mm}:${ss}`;
+    };
+
+    const detectLoginIdFromStorage = () => {
+      const stores = [];
+      try { stores.push(sessionStorage); } catch (e) {}
+      try { stores.push(localStorage); } catch (e) {}
+      for (const st of stores) {
+        for (let i = 0; i < st.length; i++) {
+          const k = st.key(i) || "";
+          if (!k || k.startsWith("bm-")) continue;
+          const kl = k.toLowerCase();
+          if (!/(user|login|emp|member|driver|id|사번)/.test(kl)) continue;
+          const raw = (st.getItem(k) || "").trim();
+          if (!raw) continue;
+          if (/^\d{5,10}$/.test(raw)) return raw;
+          if (raw.startsWith("{") || raw.startsWith("[")) {
+            try {
+              const obj = JSON.parse(raw);
+              const hit =
+                obj?.userId ||
+                obj?.userid ||
+                obj?.loginId ||
+                obj?.loginid ||
+                obj?.empNo ||
+                obj?.empno ||
+                obj?.sabun ||
+                obj?.id;
+              if (hit && /^\d{5,10}$/.test(String(hit).trim())) {
+                return String(hit).trim();
+              }
+            } catch (e) {}
+          }
+        }
+      }
+      return "";
+    };
+
+    const getLoginId = (liveRows = data.rows) => {
+      if (liveRows && liveRows.length) {
+        const hlRow = liveRows.find((r) => r.hl && (r.note || "").trim());
+        if (hlRow) {
+          const id = hlRow.note.trim();
+          if (id) {
+            lastKnownLoginId = id;
+            try { sessionStorage.setItem(SESSION_LOGIN_ID_KEY, id); } catch (e) {}
+            return id;
+          }
+        }
+      }
+      if (lastKnownLoginId) return lastKnownLoginId;
+      const fromStore = detectLoginIdFromStorage();
+      if (fromStore) {
+        lastKnownLoginId = fromStore;
+        try { sessionStorage.setItem(SESSION_LOGIN_ID_KEY, fromStore); } catch (e) {}
+        return fromStore;
+      }
+      return "";
+    };
+
+    const isAdminUser = (liveRows = data.rows) => getLoginId(liveRows) === ADMIN_ID;
+
+    const updateAdminBtnVisibility = (liveRows = data.rows) => {
+      if (!adminBtnEl) return;
+      adminBtnEl.style.display = isAdminUser(liveRows) ? "inline-flex" : "none";
+    };
+
+    const getCurrentUserBus = (liveRows = data.rows) => {
+      if (!liveRows || !liveRows.length) return "";
+      const nextInfo = calcNext();
+      if (nextInfo && nextInfo.row && nextInfo.row.bus) return nextInfo.row.bus.trim();
+      const hlRow = liveRows.find((r) => r.hl && (r.bus || "").trim());
+      return hlRow ? hlRow.bus.trim() : "";
+    };
+
+    const loadLocalActiveUsers = () => {
+      const now = Date.now();
+      try {
+        const raw = localStorage.getItem(ACTIVE_USERS_STORE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        return parsed.filter(
+          (u) => u && u.id && typeof u.lastSeenMs === "number" && now - u.lastSeenMs <= ACTIVE_USER_TTL_MS
+        );
+      } catch (e) {
+        return [];
+      }
+    };
+
+    const saveLocalActiveUsers = (users) => {
+      try {
+        localStorage.setItem(ACTIVE_USERS_STORE_KEY, JSON.stringify(users));
+      } catch (e) {}
+    };
+
+    const recordCurrentPresence = () => {
+      const id = getLoginId(data.rows);
+      if (!id) return null;
+      if (!sessionConnectedAt) sessionConnectedAt = fmtDateTime(new Date());
+      const nowMs = Date.now();
+      const entry = {
+        route: (data.route || DEFAULT_ROUTE).replace(/번\s*$/, "").trim(),
+        bus: getCurrentUserBus(data.rows) || "-",
+        id,
+        connectedAt: sessionConnectedAt,
+        lastSeenMs: nowMs,
+      };
+      const users = loadLocalActiveUsers().filter((u) => u.id !== id);
+      users.push(entry);
+      users.sort((a, b) => String(b.connectedAt).localeCompare(String(a.connectedAt)));
+      saveLocalActiveUsers(users);
+      return entry;
+    };
+
+    const fetchActiveUsers = async () => {
+      recordCurrentPresence();
+      if (PRESENCE_API_URL) {
+        try {
+          const text = await gmGetText(PRESENCE_API_URL);
+          const json = JSON.parse(text);
+          if (Array.isArray(json)) return { source: "remote", users: json };
+          if (Array.isArray(json?.users)) return { source: "remote", users: json.users };
+        } catch (e) {}
+      }
+      return { source: "local", users: loadLocalActiveUsers() };
+    };
+
+    const closeAdminModal = () => {
+      if (adminModalTimer) {
+        clearInterval(adminModalTimer);
+        adminModalTimer = null;
+      }
+      const old = wrap.querySelector("#bm-admin-modal");
+      if (old) old.remove();
+    };
+
+    const openAdminModal = () => {
+      if (!isAdminUser(data.rows)) {
+        toast("관리자 권한이 없습니다");
+        return;
+      }
+      closeAdminModal();
+      const dk = theme === "dark";
+      const modal = document.createElement("div");
+      modal.id = "bm-admin-modal";
+      modal.style.cssText =
+        "position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,.65);display:flex;align-items:center;justify-content:center;padding:12px;";
+      modal.innerHTML = `
+        <div style="width:100%;max-width:680px;max-height:80vh;background:${dk ? "#111827" : "#fff"};color:${dk ? "#f1f5f9" : "#0f172a"};border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 12px 32px rgba(0,0,0,.35);">
+          <div style="flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:12px 14px;border-bottom:1px solid ${dk ? "#1f2937" : "#e2e8f0"};">
+            <strong style="font-size:15px;margin-right:auto;">현재 접속자 현황</strong>
+            <span id="bm-admin-count" style="font-size:12px;font-weight:700;color:${dk ? "#93c5fd" : "#0052cc"};margin-right:4px;">0명</span>
+            <button id="bm-admin-refresh" type="button" style="height:28px;padding:0 10px;border:1px solid ${dk ? "#3b82f6" : "#0052cc"};background:${dk ? "#1e3a8a" : "#e8f0fe"};color:${dk ? "#bfdbfe" : "#0052cc"};border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">새로고침</button>
+            <button id="bm-admin-close" type="button" style="height:28px;padding:0 10px;border:none;background:${dk ? "#334155" : "#0f172a"};color:#fff;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">닫기</button>
+          </div>
+          <div style="flex:0 0 auto;display:grid;grid-template-columns:0.45fr 0.65fr 0.95fr 0.9fr 1.45fr;background:${dk ? "#1e293b" : "#bae6fd"};border-bottom:1px solid ${dk ? "#334155" : "#7dd3fc"};font-size:13px;font-weight:800;color:${dk ? "#f1f5f9" : "#000"};text-align:center;">
+            <div style="padding:9px 4px;">순번</div>
+            <div style="padding:9px 4px;">노선</div>
+            <div style="padding:9px 4px;">차량번호</div>
+            <div style="padding:9px 4px;">아이디</div>
+            <div style="padding:9px 4px;">접속일시</div>
+          </div>
+          <div id="bm-admin-list" style="flex:1 1 auto;min-height:120px;overflow-y:auto;-webkit-overflow-scrolling:touch;"></div>
+          <div id="bm-admin-note" style="flex:0 0 auto;padding:8px 14px;font-size:11.5px;border-top:1px solid ${dk ? "#1f2937" : "#e2e8f0"};background:${dk ? "#0f172a" : "#f8fafc"};color:${dk ? "#94a3b8" : "#64748b"};"></div>
+        </div>
+      `;
+      modal.addEventListener("click", (e) => {
+        if (e.target === modal) closeAdminModal();
+      });
+      wrap.appendChild(modal);
+
+      const listBox = modal.querySelector("#bm-admin-list");
+      const countBox = modal.querySelector("#bm-admin-count");
+      const noteBox = modal.querySelector("#bm-admin-note");
+
+      const renderUsers = async () => {
+        const { source, users } = await fetchActiveUsers();
+        if (!document.getElementById("bm-admin-modal")) return;
+        countBox.textContent = `${users.length}명`;
+        if (!users.length) {
+          listBox.innerHTML = `<div style="padding:28px;text-align:center;font-size:13px;opacity:0.75;">현재 접속자 정보가 없습니다.</div>`;
+        } else {
+          listBox.innerHTML = users
+            .map(
+              (u, idx) => `<div style="display:grid;grid-template-columns:0.45fr 0.65fr 0.95fr 0.9fr 1.45fr;align-items:center;text-align:center;font-size:13px;border-bottom:1px solid ${dk ? "#1f2937" : "#f1f5f9"};font-variant-numeric:tabular-nums;">
+                <div style="padding:10px 4px;font-weight:700;">${idx + 1}</div>
+                <div style="padding:10px 4px;font-weight:700;">${esc(u.route || "-")}</div>
+                <div style="padding:10px 4px;">${esc(u.bus || "-")}</div>
+                <div style="padding:10px 4px;font-weight:600;">${esc(u.id || "-")}</div>
+                <div style="padding:10px 4px;font-size:12px;">${esc(u.connectedAt || "-")}</div>
+              </div>`
+            )
+            .join("");
+        }
+        noteBox.textContent =
+          source === "remote"
+            ? "공유 서버 연동 기준 실시간 접속자 목록입니다."
+            : "서버 URL(PRESENCE_API_URL)이 미설정되어 현재 브라우저의 접속 기록만 표시됩니다.";
+      };
+
+      modal.querySelector("#bm-admin-refresh").addEventListener("click", renderUsers);
+      modal.querySelector("#bm-admin-close").addEventListener("click", closeAdminModal);
+      renderUsers();
+      adminModalTimer = setInterval(renderUsers, 5000);
+    };
+
     const render = () => {
       wrap.setAttribute("data-only-hl", onlyHl ? "1" : "0");
+      updateAdminBtnVisibility(data.rows);
       routeEl.textContent = `${data.route || DEFAULT_ROUTE}번 ▼`;
       const q = qEl.value.trim().toLowerCase();
       const hlRows = onlyHl && data.rows.length ? getMergedHlRows(data.route, data.rows) : [];
@@ -1433,6 +1694,8 @@
       const nextData = { route: fresh.route || data.route, rows: fresh.rows };
       const nextRoute = (nextData.route || "").trim();
       recordHlHistory(nextData.route, nextData.rows);
+      updateAdminBtnVisibility(nextData.rows);
+      recordCurrentPresence();
       const sig = dataSig(nextData);
       const changed = sig !== lastSig;
       data = nextData;
@@ -1650,6 +1913,7 @@
       onlyHl = !onlyHl;
       render();
     });
+    adminBtnEl.addEventListener("click", openAdminModal);
     wrap.querySelector("#bm-map").addEventListener("click", () => openBimsMap());
     wrap.querySelector("#bm-jump").addEventListener("click", () => {
       const info = calcNext();
@@ -1666,6 +1930,7 @@
     refreshEl.addEventListener("click", () => refresh(false));
 
     wrap.querySelector("#bm-close").addEventListener("click", () => {
+      closeAdminModal();
       closeMapModal();
       if (tableBimsTimer) {
         clearInterval(tableBimsTimer);
@@ -1715,6 +1980,8 @@
     };
 
     recordHlHistory(data.route, data.rows);
+    updateAdminBtnVisibility(data.rows);
+    recordCurrentPresence();
     applyTheme(theme);
     startAuto(); // 실시간 갱신 자동 시작
     startTableBimsPolling(); // 메인 테이블 정류소/상·하행 자동 갱신
