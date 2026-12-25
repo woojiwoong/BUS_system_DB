@@ -3428,7 +3428,7 @@ main{padding-top:18px !important;}
                         <span id="dailyShiftStatsTotal" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">0회</span>
                     </div>
                     <div class="w-full overflow-x-auto">
-                        <table class="w-full text-center border-collapse min-w-[1100px] text-[10px]">
+                        <table class="w-full text-center border-collapse table-fixed text-[11px]">
                             <thead id="dailyShiftStatsHeader"></thead>
                             <tbody id="dailyShiftStatsBody"></tbody>
                         </table>
@@ -9281,17 +9281,13 @@ function getMonthlyOffAllDriverNames(){
                 });
             });
 
+            // 기사명~휴무 열 (고정 없음), 일자별 컬럼은 숨김
             statsHead.innerHTML = `<tr class="bg-slate-100 border-b border-slate-200">
-                <th class="sticky z-20 bg-slate-100 px-2 py-2 border-r border-slate-200" style="left:0px; width:82px; min-width:82px; max-width:82px;">기사명</th>
-                <th class="sticky z-20 bg-emerald-50 text-emerald-700 px-1 py-2 border-r-2 border-slate-300" style="left:82px; width:40px; min-width:40px; max-width:40px;">근무</th>
-                <th class="bg-slate-100 text-slate-700 px-1 py-2 border-r border-slate-200" style="width:40px; min-width:40px; max-width:40px;">오전</th>
-                <th class="bg-sky-50 text-sky-700 px-1 py-2 border-r border-slate-200" style="width:40px; min-width:40px; max-width:40px;">오후</th>
-                <th class="bg-rose-50 text-rose-700 px-1 py-2 border-r-2 border-slate-300" style="width:40px; min-width:40px; max-width:40px;">휴무</th>
-                ${Array.from({length:totalDays}, (_,i) => {
-                    const d=i+1, dow=getDayOfWeekStr(currentYear,currentMonth,d);
-                    const cls=dow==='일'?'text-rose-600':dow==='토'?'text-blue-600':'text-slate-500';
-                    return `<th class="px-1 py-1 min-w-[44px] border-l border-slate-300 ${d===1?'border-l-0':''}"><div>${currentMonth}.${d}</div><div class="text-[8px] ${cls}">${dow}</div></th>`;
-                }).join('')}
+                <th class="bg-slate-100 px-2 py-2 border-r border-slate-200">기사명</th>
+                <th class="bg-emerald-50 text-emerald-700 px-1 py-2 border-r border-slate-200">근무</th>
+                <th class="bg-slate-100 text-slate-700 px-1 py-2 border-r border-slate-200">오전</th>
+                <th class="bg-sky-50 text-sky-700 px-1 py-2 border-r border-slate-200">오후</th>
+                <th class="bg-rose-50 text-rose-700 px-1 py-2 border-r-2 border-slate-300">휴무</th>
             </tr>`;
 
             const entries = Object.entries(rows).map(([name, days]) => {
@@ -9308,15 +9304,11 @@ function getMonthlyOffAllDriverNames(){
             statsBody.innerHTML = entries.map(({name,days,morning,afternoon,work,off,isSpare}) => {
                 totalWork += work;
                 return `<tr class="border-b-2 border-slate-300 hover:bg-slate-50 ${isSpare?'bg-blue-50/20':''}">
-                    <td class="sticky z-10 ${isSpare?'bg-blue-50 text-blue-700 blue-underline':'bg-white text-slate-700'} px-2 py-1.5 font-bold whitespace-nowrap border-r border-slate-200 border-b-2 border-b-slate-300" style="left:0px; width:82px; min-width:82px; max-width:82px;">${name}</td>
-                    <td class="sticky z-10 px-1 py-1.5 font-extrabold text-emerald-700 bg-emerald-50 border-r-2 border-r-slate-300 border-b-2 border-b-slate-300" style="left:82px; width:40px; min-width:40px; max-width:40px;">${work}</td>
-                    <td class="px-1 py-1.5 font-extrabold text-slate-800 bg-slate-50 border-r border-slate-200 border-b-2 border-b-slate-300" style="width:40px; min-width:40px; max-width:40px;">${morning}</td>
-                    <td class="px-1 py-1.5 font-extrabold text-sky-700 bg-sky-50 border-r border-slate-200 border-b-2 border-b-slate-300" style="width:40px; min-width:40px; max-width:40px;">${afternoon}</td>
-                    <td class="px-1 py-1.5 font-extrabold text-rose-700 bg-rose-50 border-r-2 border-r-slate-300 border-b-2 border-b-slate-300" style="width:40px; min-width:40px; max-width:40px;">${off}</td>
-                    ${days.map((x,idx) => `<td class="px-0.5 py-1 border-l border-b-2 border-slate-300 ${idx===0?'border-l-0':''}"><div class="flex items-center justify-center gap-0.5">
-                        ${x.m ? '<span class="inline-flex items-center justify-center rounded   font-bold w-4 h-4" title="오전">전</span>' : '<span class="w-4 h-4"></span>'}
-                        ${x.a ? '<span class="inline-flex items-center justify-center rounded bg-sky-100 text-sky-700 font-bold w-4 h-4" title="오후">후</span>' : '<span class="w-4 h-4"></span>'}
-                    </div></td>`).join('')}
+                    <td class="${isSpare?'bg-blue-50 text-blue-700 blue-underline':'bg-white text-slate-700'} px-2 py-1.5 font-bold whitespace-nowrap border-r border-slate-200 border-b-2 border-b-slate-300">${name}</td>
+                    <td class="px-1 py-1.5 font-extrabold text-emerald-700 bg-emerald-50 border-r border-slate-200 border-b-2 border-b-slate-300">${work}</td>
+                    <td class="px-1 py-1.5 font-extrabold text-slate-800 bg-slate-50 border-r border-slate-200 border-b-2 border-b-slate-300">${morning}</td>
+                    <td class="px-1 py-1.5 font-extrabold text-sky-700 bg-sky-50 border-r border-slate-200 border-b-2 border-b-slate-300">${afternoon}</td>
+                    <td class="px-1 py-1.5 font-extrabold text-rose-700 bg-rose-50 border-r-2 border-r-slate-300 border-b-2 border-b-slate-300">${off}</td>
                 </tr>`;
             }).join('');
 
@@ -12154,12 +12146,8 @@ fit();window.addEventListener('resize',fit);
                     const sourceTable = active.querySelector('#dailyShiftStatsHeader')?.closest('table');
                     if (!sourceTable) throw new Error('기사별 근무통계 표를 찾을 수 없습니다.');
 
-                    const sourceTableWidth = Math.ceil(Math.max(
-                        sourceTable.scrollWidth || 0,
-                        sourceTable.offsetWidth || 0,
-                        sourceTable.getBoundingClientRect().width || 0,
-                        1100
-                    ));
+                    // 이미지용 표 너비: 기사명 120px + 4개 열 95px
+                const sourceTableWidth = 500;
 
                     const driverImage = document.createElement('div');
                     driverImage.style.width = sourceTableWidth + 'px';
@@ -12238,7 +12226,15 @@ fit();window.addEventListener('resize',fit);
                         tr.style.minHeight = '20px';
                         tr.style.maxHeight = 'none';
                     });
-                    driverImage.appendChild(driverTable);
+                    // 이미지 셀 글자 2px 확대(11px → 13px), 열 너비 축소
+                driverTable.style.tableLayout = 'fixed';
+                driverTable.querySelectorAll('tr').forEach(tr => {
+                    Array.from(tr.children).forEach((cell, idx) => {
+                        cell.style.setProperty('font-size', '13px', 'important');
+                        cell.style.width = (idx === 0 ? 120 : 95) + 'px';
+                    });
+                });
+                driverImage.appendChild(driverTable);
 
                     imageTarget = driverImage;
                     targetWidth = sourceTableWidth + 40;
