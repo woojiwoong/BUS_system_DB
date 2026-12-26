@@ -811,7 +811,7 @@
           successModal.classList.add("open");
           clearTimeout(redirectTimer);
           redirectTimer = setTimeout(() => {
-            window.location.href = SCRIPT_INSTALL_URL;
+            completeScriptInstall();
           }, 1500);
         } catch (err) {
           authError.textContent = err && err.message ? err.message : "코드 확인 중 오류가 발생했습니다.";
@@ -821,19 +821,41 @@
         }
       };
 
+      const INSTALL_DONE_KEY = "autosetup_install_completed";
+
+      const hideInstallEntryButtons = () => {
+        const androidBtn = document.getElementById("android-install-btn");
+        const iphoneBtn = document.getElementById("iphone-install-btn");
+        if (androidBtn) androidBtn.style.display = "none";
+        if (iphoneBtn) iphoneBtn.style.display = "none";
+      };
+
       const closeSuccessModal = () => {
         clearTimeout(redirectTimer);
         successModal.style.display = "none";
         successModal.classList.remove("open");
       };
+
+      const completeScriptInstall = () => {
+        closeSuccessModal();
+        hideInstallEntryButtons();
+        try {
+          localStorage.setItem(INSTALL_DONE_KEY, "1");
+        } catch (e) {}
+        window.location.href = SCRIPT_INSTALL_URL;
+      };
+
+      try {
+        if (localStorage.getItem(INSTALL_DONE_KEY) === "1") {
+          hideInstallEntryButtons();
+        }
+      } catch (e) {}
+
       successCloseBtn.addEventListener("click", closeSuccessModal);
       successModal.addEventListener("click", (e) => {
         if (e.target === successModal) closeSuccessModal();
       });
-      successInstallBtn.addEventListener("click", () => {
-        clearTimeout(redirectTimer);
-        window.location.href = SCRIPT_INSTALL_URL;
-      });
+      successInstallBtn.addEventListener("click", completeScriptInstall);
       const SCRIPT_PUBLIC_URL = "https://woojiwoong.github.io/BUS_system_DB/AutoJS/Busanbus_Dispatch_Auto_User.user.js";
       const FIREFOX_PLAY_URL = "https://play.google.com/store/apps/details?id=org.mozilla.firefox";
       const FIREFOX_MARKET_URL = "market://details?id=org.mozilla.firefox";
@@ -1003,6 +1025,7 @@
       };
 
       const tryReopenAndroidModal = () => {
+        if (getFlag(INSTALL_DONE_KEY)) return;
         if (!getFlag(ANDROID_REOPEN_KEY)) return;
         setFlag(ANDROID_REOPEN_KEY, false);
         const step = androidFlow.getStep();
