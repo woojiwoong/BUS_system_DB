@@ -545,10 +545,18 @@
         <button class="step-btn done-step step-hidden" type="button" id="step-dispatch-btn">
           <span class="step-num">4</span>
           <span class="step-meta">
-            <span>자동배차 사이트 열기</span>
-            <span class="step-desc">기본 브라우저로 gateapp.busanbus.or.kr 열기</span>
+            <span>자동배차 사이트 열기 (Firefox)</span>
+            <span class="step-desc">Firefox로 열고 홈 화면에 추가하기</span>
           </span>
         </button>
+        <div class="inline-howto" id="android-home-howto">
+          <div style="font-weight:700;color:#93c5fd;margin-bottom:4px;">홈 화면에 바로가기 추가 방법 (Firefox)</div>
+          <ol>
+            <li>Firefox로 열린 <strong>gateapp.busanbus.or.kr</strong>에서 메뉴(<strong>⋮</strong>) 누르기</li>
+            <li><strong>설치</strong> 또는 <strong>홈 화면에 추가</strong> 선택</li>
+            <li>이름 확인 후 <strong>추가</strong>를 누르면 바탕화면에 생성됩니다</li>
+          </ol>
+        </div>
       </div>
       <div class="android-status-msg" id="android-status-msg"></div>
       <div class="modal-actions">
@@ -615,9 +623,17 @@
           <span class="step-num">4</span>
           <span class="step-meta">
             <span>자동배차 사이트 열기</span>
-            <span class="step-desc">기본 브라우저로 gateapp.busanbus.or.kr 열기</span>
+            <span class="step-desc">Safari로 열고 홈 화면에 추가하기</span>
           </span>
         </button>
+        <div class="inline-howto" id="iphone-home-howto">
+          <div style="font-weight:700;color:#93c5fd;margin-bottom:4px;">홈 화면에 바로가기 추가 방법 (Safari)</div>
+          <ol>
+            <li>Safari에서 열린 <strong>gateapp.busanbus.or.kr</strong> 하단 <strong>공유(□↑)</strong> 버튼 누르기</li>
+            <li><strong>홈 화면에 추가</strong> 선택</li>
+            <li>우측 상단 <strong>추가</strong>를 누르면 바탕화면에 생성됩니다</li>
+          </ol>
+        </div>
       </div>
       <div class="android-status-msg" id="iphone-status-msg"></div>
       <div class="modal-actions">
@@ -973,6 +989,7 @@
       const stepTmBtn = document.getElementById("step-tm-btn");
       const stepScriptBtn = document.getElementById("step-script-btn");
       const stepDispatchBtn = document.getElementById("step-dispatch-btn");
+      const androidHomeHowto = document.getElementById("android-home-howto");
       const ANDROID_REOPEN_KEY = "autosetup_android_reopen";
 
       const ua = navigator.userAgent || "";
@@ -992,8 +1009,11 @@
           "1단계 진행 중 · 1번 완료 후 2번이 나타납니다",
           "2단계 진행 중 · 2번 완료 후 3번이 나타납니다",
           "3단계 진행 중 · 3번 설치 후 4단계가 나타납니다",
-          "준비 완료 · 4단계 [자동배차 사이트 열기]를 누르세요",
+          "준비 완료 · 4단계로 Firefox 열기 및 홈 화면 추가",
         ],
+        onReset: () => {
+          if (androidHomeHowto) androidHomeHowto.classList.remove("open");
+        },
       });
 
       const buildFirefoxIntent = (targetUrl, fallbackUrl) => {
@@ -1025,6 +1045,9 @@
           androidEnvBadge.classList.remove("ready");
         }
         androidFlow.render();
+        if (androidHomeHowto) {
+          androidHomeHowto.classList.toggle("open", androidFlow.getStep() >= 4);
+        }
         androidModal.classList.add("open");
       };
 
@@ -1095,8 +1118,17 @@
       });
 
       stepDispatchBtn.addEventListener("click", () => {
-        androidStatusMsg.textContent = "기본 브라우저로 gateapp.busanbus.or.kr 페이지를 엽니다…";
-        window.open(DISPATCH_SITE_URL, "_blank", "noopener,noreferrer");
+        if (androidHomeHowto) androidHomeHowto.classList.add("open");
+        if (isAndroid && isFirefox) {
+          androidStatusMsg.textContent = "Firefox에서 gateapp.busanbus.or.kr을 열었습니다. 아래 안내대로 홈 화면에 추가하세요.";
+          window.open(DISPATCH_SITE_URL, "_blank", "noopener,noreferrer");
+        } else if (isAndroid) {
+          androidStatusMsg.textContent = "Firefox 브라우저로 gateapp.busanbus.or.kr을 여는 중… 열린 후 아래 안내대로 홈 화면에 추가하세요.";
+          window.location.href = buildFirefoxIntent(DISPATCH_SITE_URL, FIREFOX_PLAY_URL);
+        } else {
+          androidStatusMsg.textContent = "안드로이드에서 누르면 Firefox로 열립니다. 아래 홈 화면 추가 안내를 확인하세요.";
+          window.open(DISPATCH_SITE_URL, "_blank", "noopener,noreferrer");
+        }
       });
 
       androidResetBtn.addEventListener("click", () => {
@@ -1127,6 +1159,7 @@
       const iphoneStepCopyBtn = document.getElementById("iphone-step-copy-btn");
       const iphoneStepScriptBtn = document.getElementById("iphone-step-script-btn");
       const iphoneStepDispatchBtn = document.getElementById("iphone-step-dispatch-btn");
+      const iphoneHomeHowto = document.getElementById("iphone-home-howto");
 
       const iphoneFlow = createStepFlow({
         storageKey: "autosetup_iphone_step",
@@ -1147,6 +1180,7 @@
         onReset: () => {
           iphoneInlineHowto.classList.remove("open");
           iphoneStepGuideBtn.setAttribute("aria-expanded", "false");
+          if (iphoneHomeHowto) iphoneHomeHowto.classList.remove("open");
         },
       });
 
@@ -1182,6 +1216,9 @@
           iphoneEnvBadge.classList.remove("ready");
         }
         iphoneFlow.render();
+        if (iphoneHomeHowto) {
+          iphoneHomeHowto.classList.toggle("open", iphoneFlow.getStep() >= 5);
+        }
         iphoneModal.classList.add("open");
       };
 
@@ -1224,7 +1261,8 @@
       });
 
       iphoneStepDispatchBtn.addEventListener("click", () => {
-        iphoneStatusMsg.textContent = "기본 브라우저로 gateapp.busanbus.or.kr 페이지를 엽니다…";
+        if (iphoneHomeHowto) iphoneHomeHowto.classList.add("open");
+        iphoneStatusMsg.textContent = "gateapp.busanbus.or.kr 페이지를 열었습니다. 아래 안내대로 홈 화면에 추가하세요.";
         window.open(DISPATCH_SITE_URL, "_blank", "noopener,noreferrer");
       });
 
