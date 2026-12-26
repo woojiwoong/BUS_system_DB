@@ -447,7 +447,7 @@
     
     <button class="btn btn-android" type="button" id="android-install-btn">안드로이드 설치 <br>(Firefox · Tampermonkey)</button>
     <button class="btn btn-iphone" type="button" id="iphone-install-btn">아이폰 설치 <br>(Safari · Userscripts)</button>
-<button class="btn" type="button" id="install-btn">스크립트 설치</button>
+<button class="btn" type="button" id="install-btn" style="display:none;">스크립트 설치</button>
 
     <a class="btn btn-sub" href="https://gateapp.busanbus.or.kr/" target="_blank" rel="noopener noreferrer">배차 사이트 열기</a>
 
@@ -545,7 +545,7 @@
       </div>
       <div class="android-status-msg" id="android-status-msg"></div>
       <div class="modal-actions">
-        <button class="btn btn-sub btn-reset-steps hidden" type="button" id="android-reset-btn">처음부터</button>
+        <button class="btn btn-sub btn-reset-steps hidden" type="button" id="android-reset-btn">다시처음부터</button>
         <button class="btn btn-sub" type="button" id="android-close-btn">닫기</button>
       </div>
     </div>
@@ -607,7 +607,7 @@
       </div>
       <div class="android-status-msg" id="iphone-status-msg"></div>
       <div class="modal-actions">
-        <button class="btn btn-sub btn-reset-steps hidden" type="button" id="iphone-reset-btn">처음부터</button>
+        <button class="btn btn-sub btn-reset-steps hidden" type="button" id="iphone-reset-btn">다시처음부터</button>
         <button class="btn btn-sub" type="button" id="iphone-close-btn">닫기</button>
       </div>
     </div>
@@ -661,8 +661,10 @@
       const successCloseBtn = document.getElementById("success-close-btn");
       const successInstallBtn = document.getElementById("success-install-btn");
       let redirectTimer = null;
+      let lastHelperModal = null;
 
-      const openAuthModal = () => {
+      const openAuthModal = (returnTo = null) => {
+        lastHelperModal = returnTo;
         authError.textContent = "";
         authInput.value = "";
         authConfirmBtn.disabled = false;
@@ -671,9 +673,16 @@
         setTimeout(() => authInput.focus(), 50);
       };
 
-      const closeAuthModal = () => {
+      const closeAuthModal = (returnToHelper = false) => {
+        const target = returnToHelper ? lastHelperModal : null;
+        lastHelperModal = null;
         authModal.classList.remove("open");
         authError.textContent = "";
+        if (target === "android") {
+          openAndroidModal();
+        } else if (target === "iphone") {
+          openIphoneModal();
+        }
       };
 
       const extractFieldValue = (field) => {
@@ -797,7 +806,7 @@
             return;
           }
 
-          closeAuthModal();
+          closeAuthModal(false);
           successModal.style.display = "flex";
           successModal.classList.add("open");
           clearTimeout(redirectTimer);
@@ -1048,7 +1057,7 @@
 
       stepScriptBtn.addEventListener("click", () => {
         closeAndroidModal();
-        openAuthModal();
+        openAuthModal("android");
       });
 
       androidResetBtn.addEventListener("click", () => {
@@ -1170,7 +1179,7 @@
 
       iphoneStepScriptBtn.addEventListener("click", () => {
         closeIphoneModal();
-        openAuthModal();
+        openAuthModal("iphone");
       });
 
       iphoneResetBtn.addEventListener("click", () => {
@@ -1184,18 +1193,18 @@
         if (e.target === iphoneModal) closeIphoneModal();
       });
 
-      installBtn.addEventListener("click", openAuthModal);
-      authCancelBtn.addEventListener("click", closeAuthModal);
+      installBtn.addEventListener("click", () => openAuthModal(null));
+      authCancelBtn.addEventListener("click", () => closeAuthModal(true));
       authConfirmBtn.addEventListener("click", verifySecretCode);
       authModal.addEventListener("click", (e) => {
-        if (e.target === authModal) closeAuthModal();
+        if (e.target === authModal) closeAuthModal(true);
       });
       authInput.addEventListener("keydown", (e) => {
         if (e.key === "Enter") {
           e.preventDefault();
           verifySecretCode();
         } else if (e.key === "Escape") {
-          closeAuthModal();
+          closeAuthModal(true);
         }
       });
       const btn = document.getElementById("copy-btn");
