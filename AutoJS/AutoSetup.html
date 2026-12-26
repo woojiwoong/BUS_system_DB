@@ -864,15 +864,25 @@
         const helper = pendingInstallHelper || "android";
         pendingInstallHelper = null;
         closeSuccessModal();
+
+        let installWin = null;
+        try {
+          installWin = window.open(SCRIPT_INSTALL_URL, "_blank", "noopener,noreferrer");
+        } catch (e) {}
+
+        const blocked = !installWin;
+        const msg = blocked
+          ? "설치 화면이 차단되었다면 3단계 버튼을 다시 눌러주세요. 준비되면 4단계를 진행하세요."
+          : "새 탭에서 스크립트 설치를 실행했습니다. 확인 후 4단계 [자동배차 사이트 열기]를 누르세요.";
+
         if (helper === "iphone") {
           iphoneFlow.advanceTo(5);
-          openIphoneModal("설치가 완료되었습니다. 아래 4단계 [자동배차 사이트 열기]를 누르세요.");
+          openIphoneModal(msg);
         } else {
           androidFlow.advanceTo(4);
           setFlag(ANDROID_REOPEN_KEY, true);
-          openAndroidModal("설치가 완료되었습니다. 아래 4단계 [자동배차 사이트 열기]를 누르세요.");
+          openAndroidModal(msg);
         }
-        window.location.href = SCRIPT_INSTALL_URL;
       };
 
       successCloseBtn.addEventListener("click", closeSuccessModal);
