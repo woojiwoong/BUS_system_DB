@@ -367,6 +367,68 @@
       line-height: 1.45;
       text-align: left;
     }
+    @keyframes stepReveal {
+      from {
+        opacity: 0;
+        transform: translateY(-6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .step-btn.step-hidden {
+      display: none;
+    }
+    .step-btn.step-reveal {
+      animation: stepReveal 0.25s ease-out;
+    }
+    .step-btn.completed-step {
+      border-color: rgba(34, 197, 94, 0.55);
+      background: rgba(22, 163, 74, 0.1);
+    }
+    .step-btn.completed-step .step-num {
+      background: #16a34a;
+      color: #fff;
+    }
+    .step-progress {
+      margin: 0 0 12px;
+      text-align: left;
+    }
+    .step-progress-text {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #93c5fd;
+      margin-bottom: 5px;
+      gap: 8px;
+    }
+    .step-progress-track {
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: #1e293b;
+      overflow: hidden;
+    }
+    .step-progress-bar {
+      height: 100%;
+      width: 25%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #3b82f6, #22c55e);
+      transition: width 0.25s ease;
+    }
+    .btn-reset-steps {
+      flex: 0 0 auto;
+      width: auto;
+      padding: 12px 14px;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+    .btn-reset-steps.hidden {
+      display: none;
+    }
     .android-status-msg {
       min-height: 16px;
       margin: -4px 0 12px;
@@ -417,7 +479,7 @@
       <button class="btn btn-copy" type="button" id="copy-btn">설치 주소 복사</button>
     </section> -->
 
-    <a class="back" href="./index.html">← 메인으로 돌아가기</a>
+   <!--<a class="back" href="./index.html">← 메인으로 돌아가기</a>-->
     <div class="foot">Program by 우지웅</div>
   </main>
 
@@ -447,31 +509,40 @@
       <h2 id="android-modal-title">안드로이드 설치 도우미</h2>
       <div class="android-env-badge" id="android-env-badge">기기 환경 확인 중…</div>
       <div class="android-note">
-        보안 정책상 웹페이지가 앱·확장을 완전히 몰래 설치할 수는 없습니다. 아래 <strong>1 → 2 → 3</strong> 버튼을 누르면 해당 설치 화면이 자동으로 열립니다.
+        보안 정책상 웹페이지가 앱·확장을 완전히 몰래 설치할 수는 없습니다. <strong>1번</strong>을 진행하면 다음 단계가 순서대로 나타납니다.
+      </div>
+      <div class="step-progress" id="android-step-progress">
+        <div class="step-progress-text">
+          <span id="android-progress-label">1단계 진행 중 · 1번 완료 후 2번이 나타납니다</span>
+          <span id="android-progress-count">1 / 4</span>
+        </div>
+        <div class="step-progress-track">
+          <div class="step-progress-bar" id="android-progress-bar"></div>
+        </div>
       </div>
       <div class="step-list">
-        <button class="step-btn" type="button" id="step-firefox-btn">
+        <button class="step-btn primary-step" type="button" id="step-firefox-btn">
           <span class="step-num">1</span>
           <span class="step-meta">
             <span>Firefox 설치 / Play 스토어 열기</span>
             <span class="step-desc">아직 Firefox가 없다면 먼저 설치하세요</span>
           </span>
         </button>
-        <button class="step-btn primary-step" type="button" id="step-tm-btn">
+        <button class="step-btn step-hidden" type="button" id="step-tm-btn">
           <span class="step-num">2</span>
           <span class="step-meta">
             <span>Firefox에서 Tampermonkey 자동 열기</span>
             <span class="step-desc">열린 화면에서 [Firefox에 추가]만 누르면 됩니다</span>
           </span>
         </button>
-        <button class="step-btn" type="button" id="step-open-fx-btn">
+        <button class="step-btn step-hidden" type="button" id="step-open-fx-btn">
           <span class="step-num">3</span>
           <span class="step-meta">
             <span>Firefox에서 이 설치 페이지 열기</span>
             <span class="step-desc">Tampermonkey 설치 후 Firefox로 돌아옵니다</span>
           </span>
         </button>
-        <button class="step-btn done-step" type="button" id="step-script-btn">
+        <button class="step-btn done-step step-hidden" type="button" id="step-script-btn">
           <span class="step-num">✓</span>
           <span class="step-meta">
             <span>이미 Firefox예요 · 스크립트 설치하기</span>
@@ -481,6 +552,7 @@
       </div>
       <div class="android-status-msg" id="android-status-msg"></div>
       <div class="modal-actions">
+        <button class="btn btn-sub btn-reset-steps hidden" type="button" id="android-reset-btn">처음부터</button>
         <button class="btn btn-sub" type="button" id="android-close-btn">닫기</button>
       </div>
     </div>
@@ -491,7 +563,16 @@
       <h2 id="iphone-modal-title">아이폰 설치 도우미</h2>
       <div class="android-env-badge" id="iphone-env-badge">기기 환경 확인 중…</div>
       <div class="android-note">
-        보안 정책상 웹페이지가 App Store 앱을 자동 설치하거나 Safari 확장을 직접 켤 수는 없습니다. 아래 순서대로 진행하면 빠르게 설정할 수 있습니다.
+        보안 정책상 웹페이지가 App Store 앱을 자동 설치하거나 Safari 확장을 직접 켤 수는 없습니다. <strong>1번</strong>을 진행하면 다음 단계가 순서대로 나타납니다.
+      </div>
+      <div class="step-progress" id="iphone-step-progress">
+        <div class="step-progress-text">
+          <span id="iphone-progress-label">1단계 진행 중 · 1번 완료 후 2번이 나타납니다</span>
+          <span id="iphone-progress-count">1 / 4</span>
+        </div>
+        <div class="step-progress-track">
+          <div class="step-progress-bar" id="iphone-progress-bar"></div>
+        </div>
       </div>
       <div class="step-list">
         <button class="step-btn iphone-primary-step" type="button" id="iphone-step-appstore-btn">
@@ -501,7 +582,7 @@
             <span class="step-desc">무료 오픈소스 Safari 스크립트 확장 앱</span>
           </span>
         </button>
-        <button class="step-btn" type="button" id="iphone-step-guide-btn" aria-expanded="false">
+        <button class="step-btn step-hidden" type="button" id="iphone-step-guide-btn" aria-expanded="false">
           <span class="step-num">2</span>
           <span class="step-meta">
             <span>Safari 확장 허용 방법 보기</span>
@@ -516,14 +597,14 @@
             <li>Safari 주소창 왼쪽(퍼즐/aA) 아이콘 → <strong>Userscripts</strong> → <strong>Install</strong> 클릭</li>
           </ol>
         </div>
-        <button class="step-btn" type="button" id="iphone-step-copy-btn">
+        <button class="step-btn step-hidden" type="button" id="iphone-step-copy-btn">
           <span class="step-num">3</span>
           <span class="step-meta">
             <span>Safari용 설치 주소 복사</span>
             <span class="step-desc">카톡·네이버 앱에서 열었다면 Safari에 붙여넣기</span>
           </span>
         </button>
-        <button class="step-btn done-step" type="button" id="iphone-step-script-btn">
+        <button class="step-btn done-step step-hidden" type="button" id="iphone-step-script-btn">
           <span class="step-num">✓</span>
           <span class="step-meta">
             <span>허용 완료 · 스크립트 설치하기</span>
@@ -533,6 +614,7 @@
       </div>
       <div class="android-status-msg" id="iphone-status-msg"></div>
       <div class="modal-actions">
+        <button class="btn btn-sub btn-reset-steps hidden" type="button" id="iphone-reset-btn">처음부터</button>
         <button class="btn btn-sub" type="button" id="iphone-close-btn">닫기</button>
       </div>
     </div>
@@ -750,14 +832,93 @@
         clearTimeout(redirectTimer);
         window.location.href = SCRIPT_INSTALL_URL;
       });
+      const SCRIPT_PUBLIC_URL = "https://woojiwoong.github.io/BUS_system_DB/AutoJS/Busanbus_Dispatch_Auto_User.user.js";
       const FIREFOX_PLAY_URL = "https://play.google.com/store/apps/details?id=org.mozilla.firefox";
       const FIREFOX_MARKET_URL = "market://details?id=org.mozilla.firefox";
       const TAMPERMONKEY_AMO_URL = "https://addons.mozilla.org/ko/firefox/addon/tampermonkey/";
       const FALLBACK_AUTOSETUP_URL = "https://woojiwoong.github.io/BUS_system_DB/AutoJS/AutoSetup.html";
 
+      const getSavedStep = (key) => {
+        try {
+          const v = parseInt(localStorage.getItem(key) || "1", 10);
+          return Number.isFinite(v) && v >= 1 && v <= 4 ? v : 1;
+        } catch (e) {
+          return 1;
+        }
+      };
+
+      const setSavedStep = (key, step) => {
+        try {
+          localStorage.setItem(key, String(step));
+        } catch (e) {}
+      };
+
+      const createStepFlow = ({ storageKey, buttons, activeClass, progressLabel, progressCount, progressBar, resetBtn, labels, onReset }) => {
+        let currentStep = getSavedStep(storageKey);
+
+        const render = (revealedIndex = -1) => {
+          buttons.forEach((btn, idx) => {
+            const stepNum = idx + 1;
+            const numEl = btn.querySelector(".step-num");
+            const isVisible = stepNum <= currentStep;
+            const isCompleted = stepNum < currentStep && stepNum < 4;
+            const isActive = stepNum === currentStep && stepNum < 4;
+
+            btn.classList.toggle("step-hidden", !isVisible);
+            btn.classList.toggle("completed-step", isCompleted);
+            btn.classList.toggle(activeClass, isActive);
+
+            btn.classList.remove("step-reveal");
+            if (revealedIndex === idx && isVisible) {
+              void btn.offsetWidth;
+              btn.classList.add("step-reveal");
+            }
+
+            if (numEl) {
+              if (stepNum === 4 || isCompleted) {
+                numEl.textContent = "✓";
+              } else {
+                numEl.textContent = String(stepNum);
+              }
+            }
+          });
+
+          const pct = Math.min(100, Math.round((currentStep / 4) * 100));
+          if (progressBar) progressBar.style.width = pct + "%";
+          if (progressCount) progressCount.textContent = currentStep + " / 4";
+          if (progressLabel) progressLabel.textContent = labels[currentStep - 1] || labels[0];
+          if (resetBtn) resetBtn.classList.toggle("hidden", currentStep <= 1);
+        };
+
+        const advanceTo = (nextStep) => {
+          const clamped = Math.max(1, Math.min(4, nextStep));
+          if (clamped > currentStep) {
+            currentStep = clamped;
+            setSavedStep(storageKey, currentStep);
+            render(clamped - 1);
+          }
+        };
+
+        const reset = () => {
+          currentStep = 1;
+          setSavedStep(storageKey, 1);
+          if (typeof onReset === "function") onReset();
+          render(0);
+        };
+
+        render();
+        return {
+          getStep: () => currentStep,
+          advanceTo,
+          reset,
+          render,
+        };
+      };
+
       const androidInstallBtn = document.getElementById("android-install-btn");
       const androidModal = document.getElementById("android-modal");
       const androidCloseBtn = document.getElementById("android-close-btn");
+      const androidResetBtn = document.getElementById("android-reset-btn");
       const androidEnvBadge = document.getElementById("android-env-badge");
       const androidStatusMsg = document.getElementById("android-status-msg");
       const stepFirefoxBtn = document.getElementById("step-firefox-btn");
@@ -768,6 +929,22 @@
       const ua = navigator.userAgent || "";
       const isAndroid = /Android/i.test(ua);
       const isFirefox = /Firefox|FxiOS/i.test(ua);
+
+      const androidFlow = createStepFlow({
+        storageKey: "autosetup_android_step",
+        buttons: [stepFirefoxBtn, stepTmBtn, stepOpenFxBtn, stepScriptBtn],
+        activeClass: "primary-step",
+        progressLabel: document.getElementById("android-progress-label"),
+        progressCount: document.getElementById("android-progress-count"),
+        progressBar: document.getElementById("android-progress-bar"),
+        resetBtn: androidResetBtn,
+        labels: [
+          "1단계 진행 중 · 1번 완료 후 2번이 나타납니다",
+          "2단계 진행 중 · 2번 완료 후 3번이 나타납니다",
+          "3단계 진행 중 · 3번 완료 후 ✓ 버튼이 나타납니다",
+          "준비 완료 · ✓ 버튼을 눌러 스크립트를 설치하세요",
+        ],
+      });
 
       const getCurrentHttpUrl = () => {
         if (/^https?:\/\//i.test(window.location.href)) {
@@ -794,15 +971,17 @@
       const openAndroidModal = () => {
         androidStatusMsg.textContent = "";
         if (isAndroid && isFirefox) {
-          androidEnvBadge.textContent = "✓ Android Firefox 접속 중 · 2단계 후 바로 스크립트 설치";
+          androidEnvBadge.textContent = "✓ Android Firefox 접속 중 · 2단계부터 진행하세요";
           androidEnvBadge.classList.add("ready");
+          androidFlow.advanceTo(2);
         } else if (isAndroid) {
-          androidEnvBadge.textContent = "Android 일반 브라우저 감지 · 1 → 2 → 3 순서로 진행하세요";
+          androidEnvBadge.textContent = "Android 일반 브라우저 감지 · 1 → 2 → 3 → ✓ 순서로 진행하세요";
           androidEnvBadge.classList.remove("ready");
         } else {
           androidEnvBadge.textContent = "PC/기타 환경 · 안드로이드에서 누르면 앱이 자동으로 열립니다";
           androidEnvBadge.classList.remove("ready");
         }
+        androidFlow.render();
         androidModal.classList.add("open");
       };
 
@@ -812,8 +991,9 @@
       };
 
       stepFirefoxBtn.addEventListener("click", () => {
+        androidFlow.advanceTo(2);
         if (isAndroid) {
-          androidStatusMsg.textContent = "Play 스토어의 Firefox 설치 화면을 여는 중…";
+          androidStatusMsg.textContent = "Play 스토어의 Firefox 설치 화면을 여는 중… 완료 후 2번을 누르세요.";
           window.location.href = FIREFOX_MARKET_URL;
           setTimeout(() => {
             if (!document.hidden) {
@@ -821,35 +1001,37 @@
             }
           }, 900);
         } else {
-          androidStatusMsg.textContent = "새 탭에서 Firefox Play 스토어 페이지를 열었습니다.";
+          androidStatusMsg.textContent = "새 탭에서 Firefox Play 스토어 페이지를 열었습니다. 이제 2번이 나타났습니다.";
           window.open(FIREFOX_PLAY_URL, "_blank", "noopener,noreferrer");
         }
       });
 
       stepTmBtn.addEventListener("click", () => {
+        androidFlow.advanceTo(3);
         if (isAndroid && isFirefox) {
-          androidStatusMsg.textContent = "Tampermonkey 설치 페이지로 이동합니다…";
+          androidStatusMsg.textContent = "Tampermonkey 설치 페이지로 이동합니다… 완료 후 3번을 누르세요.";
           window.open(TAMPERMONKEY_AMO_URL, "_blank", "noopener,noreferrer");
         } else if (isAndroid) {
-          androidStatusMsg.textContent = "Firefox에서 Tampermonkey 설치 화면을 여는 중…";
+          androidStatusMsg.textContent = "Firefox에서 Tampermonkey 설치 화면을 여는 중… 완료 후 3번을 누르세요.";
           window.location.href = buildFirefoxIntent(TAMPERMONKEY_AMO_URL, FIREFOX_PLAY_URL);
         } else {
-          androidStatusMsg.textContent = "새 탭에서 Firefox용 Tampermonkey 페이지를 열었습니다.";
+          androidStatusMsg.textContent = "새 탭에서 Firefox용 Tampermonkey 페이지를 열었습니다. 이제 3번이 나타났습니다.";
           window.open(TAMPERMONKEY_AMO_URL, "_blank", "noopener,noreferrer");
         }
       });
 
       stepOpenFxBtn.addEventListener("click", () => {
         const target = getCurrentHttpUrl();
+        androidFlow.advanceTo(4);
         if (isAndroid && isFirefox) {
           androidStatusMsg.textContent = "이미 Firefox입니다! 아래 [✓ 스크립트 설치하기]를 누르세요.";
           return;
         }
         if (isAndroid) {
-          androidStatusMsg.textContent = "Firefox에서 이 설치 페이지를 여는 중…";
+          androidStatusMsg.textContent = "Firefox에서 이 설치 페이지를 여는 중… 아래 [✓ 스크립트 설치하기]를 누르세요.";
           window.location.href = buildFirefoxIntent(target, FIREFOX_PLAY_URL);
         } else {
-          androidStatusMsg.textContent = "안드로이드 기기에서 열면 Firefox로 자동 전환됩니다.";
+          androidStatusMsg.textContent = "안드로이드 기기에서 열면 Firefox로 자동 전환됩니다. 이제 ✓ 버튼이 나타났습니다.";
           window.open(target, "_blank", "noopener,noreferrer");
         }
       });
@@ -857,6 +1039,11 @@
       stepScriptBtn.addEventListener("click", () => {
         closeAndroidModal();
         openAuthModal();
+      });
+
+      androidResetBtn.addEventListener("click", () => {
+        androidFlow.reset();
+        androidStatusMsg.textContent = "1단계부터 다시 시작합니다.";
       });
 
       androidInstallBtn.addEventListener("click", openAndroidModal);
@@ -870,6 +1057,7 @@
       const iphoneInstallBtn = document.getElementById("iphone-install-btn");
       const iphoneModal = document.getElementById("iphone-modal");
       const iphoneCloseBtn = document.getElementById("iphone-close-btn");
+      const iphoneResetBtn = document.getElementById("iphone-reset-btn");
       const iphoneEnvBadge = document.getElementById("iphone-env-badge");
       const iphoneStatusMsg = document.getElementById("iphone-status-msg");
       const iphoneStepAppstoreBtn = document.getElementById("iphone-step-appstore-btn");
@@ -877,6 +1065,26 @@
       const iphoneInlineHowto = document.getElementById("iphone-inline-howto");
       const iphoneStepCopyBtn = document.getElementById("iphone-step-copy-btn");
       const iphoneStepScriptBtn = document.getElementById("iphone-step-script-btn");
+
+      const iphoneFlow = createStepFlow({
+        storageKey: "autosetup_iphone_step",
+        buttons: [iphoneStepAppstoreBtn, iphoneStepGuideBtn, iphoneStepCopyBtn, iphoneStepScriptBtn],
+        activeClass: "iphone-primary-step",
+        progressLabel: document.getElementById("iphone-progress-label"),
+        progressCount: document.getElementById("iphone-progress-count"),
+        progressBar: document.getElementById("iphone-progress-bar"),
+        resetBtn: iphoneResetBtn,
+        labels: [
+          "1단계 진행 중 · 1번 완료 후 2번이 나타납니다",
+          "2단계 진행 중 · 2번 확인 후 3번이 나타납니다",
+          "3단계 진행 중 · 3번 복사 후 ✓ 버튼이 나타납니다",
+          "준비 완료 · ✓ 버튼을 눌러 스크립트를 설치하세요",
+        ],
+        onReset: () => {
+          iphoneInlineHowto.classList.remove("open");
+          iphoneStepGuideBtn.setAttribute("aria-expanded", "false");
+        },
+      });
 
       const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
       const isOtherIOSBrowser = /CriOS|FxiOS|EdgiOS|OPiOS|KAKAOTALK|NAVER|Line\//i.test(ua);
@@ -900,7 +1108,7 @@
       const openIphoneModal = () => {
         iphoneStatusMsg.textContent = "";
         if (isIOSSafari) {
-          iphoneEnvBadge.textContent = "✓ iPhone Safari 접속 중 · 1 → 2단계 후 바로 설치하세요";
+          iphoneEnvBadge.textContent = "✓ iPhone Safari 접속 중 · 1 → 2 → 3 → ✓ 순서로 진행하세요";
           iphoneEnvBadge.classList.add("ready");
         } else if (isIOS) {
           iphoneEnvBadge.textContent = "iPhone 다른 브라우저 감지 · Safari로 열어야 확장이 동작합니다";
@@ -909,6 +1117,7 @@
           iphoneEnvBadge.textContent = "PC/Android 환경 · 아이폰에서 누르면 App Store가 바로 열립니다";
           iphoneEnvBadge.classList.remove("ready");
         }
+        iphoneFlow.render();
         iphoneModal.classList.add("open");
       };
 
@@ -918,11 +1127,12 @@
       };
 
       iphoneStepAppstoreBtn.addEventListener("click", () => {
+        iphoneFlow.advanceTo(2);
         if (isIOS) {
-          iphoneStatusMsg.textContent = "App Store의 Userscripts 페이지를 여는 중…";
+          iphoneStatusMsg.textContent = "App Store의 Userscripts 페이지를 여는 중… 완료 후 2번을 누르세요.";
           window.location.href = USERSCRIPTS_APPSTORE_URL;
         } else {
-          iphoneStatusMsg.textContent = "새 탭에서 App Store Userscripts 페이지를 열었습니다.";
+          iphoneStatusMsg.textContent = "새 탭에서 App Store Userscripts 페이지를 열었습니다. 이제 2번이 나타났습니다.";
           window.open(USERSCRIPTS_APPSTORE_URL, "_blank", "noopener,noreferrer");
         }
       });
@@ -930,18 +1140,28 @@
       iphoneStepGuideBtn.addEventListener("click", () => {
         const opened = iphoneInlineHowto.classList.toggle("open");
         iphoneStepGuideBtn.setAttribute("aria-expanded", opened ? "true" : "false");
-        iphoneStatusMsg.textContent = opened ? "아래 순서대로 Safari 확장을 켜 주세요." : "";
+        iphoneFlow.advanceTo(3);
+        iphoneStatusMsg.textContent = opened
+          ? "아래 순서대로 Safari 확장을 켜 주세요. 이제 3번이 나타났습니다."
+          : "안내를 닫았습니다. 아래 3번을 진행하세요.";
       });
 
       iphoneStepCopyBtn.addEventListener("click", async () => {
-        const scriptUrl = document.getElementById("script-url").textContent.trim();
+        const urlEl = document.getElementById("script-url");
+        const scriptUrl = urlEl ? urlEl.textContent.trim() : SCRIPT_PUBLIC_URL;
         await copyTextSafe(scriptUrl);
-        iphoneStatusMsg.textContent = "설치 주소가 복사되었습니다. Safari 주소창에 붙여넣으세요.";
+        iphoneFlow.advanceTo(4);
+        iphoneStatusMsg.textContent = "설치 주소가 복사되었습니다. 이제 ✓ 버튼을 눌러 설치하세요.";
       });
 
       iphoneStepScriptBtn.addEventListener("click", () => {
         closeIphoneModal();
         openAuthModal();
+      });
+
+      iphoneResetBtn.addEventListener("click", () => {
+        iphoneFlow.reset();
+        iphoneStatusMsg.textContent = "1단계부터 다시 시작합니다.";
       });
 
       iphoneInstallBtn.addEventListener("click", openIphoneModal);
@@ -965,24 +1185,17 @@
         }
       });
       const btn = document.getElementById("copy-btn");
-      const urlText = document.getElementById("script-url").textContent.trim();
-      btn.addEventListener("click", async () => {
-        try {
-          await navigator.clipboard.writeText(urlText);
+      const urlEl = document.getElementById("script-url");
+      if (btn && urlEl) {
+        const urlText = urlEl.textContent.trim();
+        btn.addEventListener("click", async () => {
+          await copyTextSafe(urlText);
           btn.textContent = "주소가 복사되었습니다";
-        } catch (e) {
-          const ta = document.createElement("textarea");
-          ta.value = urlText;
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand("copy");
-          ta.remove();
-          btn.textContent = "주소가 복사되었습니다";
-        }
-        setTimeout(() => {
-          btn.textContent = "설치 주소 복사";
-        }, 1800);
-      });
+          setTimeout(() => {
+            btn.textContent = "설치 주소 복사";
+          }, 1800);
+        });
+      }
     })();
   </script>
 </body>
