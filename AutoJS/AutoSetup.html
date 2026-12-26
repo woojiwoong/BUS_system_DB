@@ -449,7 +449,7 @@
     <button class="btn btn-iphone" type="button" id="iphone-install-btn">아이폰 설치 <br>(Safari · Userscripts)</button>
 <button class="btn" type="button" id="install-btn" style="display:none;">스크립트 설치</button>
 
-    <a class="btn btn-sub" href="https://gateapp.busanbus.or.kr/" target="_blank" rel="noopener noreferrer">배차 사이트 열기</a>
+    <a class="btn btn-sub" id="dispatch-site-btn" href="https://gateapp.busanbus.or.kr/" target="_blank" rel="noopener noreferrer" style="display:none;">배차 사이트 열기</a>
 
    <!-- <section class="guide">
       <strong>기기별 설치 방법</strong>
@@ -514,7 +514,7 @@
       <div class="step-progress" id="android-step-progress">
         <div class="step-progress-text">
           <span id="android-progress-label">1단계 진행 중 · 1번 완료 후 2번이 나타납니다</span>
-          <span id="android-progress-count">1 / 3</span>
+          <span id="android-progress-count">1 / 4</span>
         </div>
         <div class="step-progress-track">
           <div class="step-progress-bar" id="android-progress-bar"></div>
@@ -535,11 +535,18 @@
             <span class="step-desc">열린 화면에서 [Firefox에 추가]만 누르면 됩니다</span>
           </span>
         </button>
-        <button class="step-btn done-step step-hidden" type="button" id="step-script-btn">
+        <button class="step-btn step-hidden" type="button" id="step-script-btn">
           <span class="step-num">3</span>
           <span class="step-meta">
             <span>스크립트 설치하기</span>
             <span class="step-desc">보안 코드 확인 후 자동배차 스크립트를 설치합니다</span>
+          </span>
+        </button>
+        <button class="step-btn done-step step-hidden" type="button" id="step-dispatch-btn">
+          <span class="step-num">4</span>
+          <span class="step-meta">
+            <span>자동배차 사이트 열기</span>
+            <span class="step-desc">기본 브라우저로 gateapp.busanbus.or.kr 열기</span>
           </span>
         </button>
       </div>
@@ -597,11 +604,18 @@
             <span class="step-desc">카톡·네이버 앱에서 열었다면 Safari에 붙여넣기</span>
           </span>
         </button>
-        <button class="step-btn done-step step-hidden" type="button" id="iphone-step-script-btn">
+        <button class="step-btn step-hidden" type="button" id="iphone-step-script-btn">
           <span class="step-num">✓</span>
           <span class="step-meta">
             <span>허용 완료 · 스크립트 설치하기</span>
             <span class="step-desc">보안 코드 확인 후 Safari에서 바로 설치</span>
+          </span>
+        </button>
+        <button class="step-btn done-step step-hidden" type="button" id="iphone-step-dispatch-btn">
+          <span class="step-num">4</span>
+          <span class="step-meta">
+            <span>자동배차 사이트 열기</span>
+            <span class="step-desc">기본 브라우저로 gateapp.busanbus.or.kr 열기</span>
           </span>
         </button>
       </div>
@@ -662,6 +676,8 @@
       const successInstallBtn = document.getElementById("success-install-btn");
       let redirectTimer = null;
       let lastHelperModal = null;
+      let pendingInstallHelper = null;
+      const DISPATCH_SITE_URL = "https://gateapp.busanbus.or.kr/";
 
       const openAuthModal = (returnTo = null) => {
         lastHelperModal = returnTo;
@@ -806,6 +822,7 @@
             return;
           }
 
+          pendingInstallHelper = lastHelperModal || "android";
           closeAuthModal(false);
           successModal.style.display = "flex";
           successModal.classList.add("open");
@@ -821,15 +838,6 @@
         }
       };
 
-      const INSTALL_DONE_KEY = "autosetup_install_completed";
-
-      const hideInstallEntryButtons = () => {
-        const androidBtn = document.getElementById("android-install-btn");
-        const iphoneBtn = document.getElementById("iphone-install-btn");
-        if (androidBtn) androidBtn.style.display = "none";
-        if (iphoneBtn) iphoneBtn.style.display = "none";
-      };
-
       const closeSuccessModal = () => {
         clearTimeout(redirectTimer);
         successModal.style.display = "none";
@@ -837,19 +845,19 @@
       };
 
       const completeScriptInstall = () => {
+        const helper = pendingInstallHelper || "android";
+        pendingInstallHelper = null;
         closeSuccessModal();
-        hideInstallEntryButtons();
-        try {
-          localStorage.setItem(INSTALL_DONE_KEY, "1");
-        } catch (e) {}
+        if (helper === "iphone") {
+          iphoneFlow.advanceTo(5);
+          openIphoneModal("설치가 완료되었습니다. 아래 4단계 [자동배차 사이트 열기]를 누르세요.");
+        } else {
+          androidFlow.advanceTo(4);
+          setFlag(ANDROID_REOPEN_KEY, true);
+          openAndroidModal("설치가 완료되었습니다. 아래 4단계 [자동배차 사이트 열기]를 누르세요.");
+        }
         window.location.href = SCRIPT_INSTALL_URL;
       };
-
-      try {
-        if (localStorage.getItem(INSTALL_DONE_KEY) === "1") {
-          hideInstallEntryButtons();
-        }
-      } catch (e) {}
 
       successCloseBtn.addEventListener("click", closeSuccessModal);
       successModal.addEventListener("click", (e) => {
@@ -964,6 +972,7 @@
       const stepFirefoxBtn = document.getElementById("step-firefox-btn");
       const stepTmBtn = document.getElementById("step-tm-btn");
       const stepScriptBtn = document.getElementById("step-script-btn");
+      const stepDispatchBtn = document.getElementById("step-dispatch-btn");
       const ANDROID_REOPEN_KEY = "autosetup_android_reopen";
 
       const ua = navigator.userAgent || "";
@@ -972,7 +981,7 @@
 
       const androidFlow = createStepFlow({
         storageKey: "autosetup_android_step",
-        buttons: [stepFirefoxBtn, stepTmBtn, stepScriptBtn],
+        buttons: [stepFirefoxBtn, stepTmBtn, stepScriptBtn, stepDispatchBtn],
         activeClass: "primary-step",
         progressLabel: document.getElementById("android-progress-label"),
         progressCount: document.getElementById("android-progress-count"),
@@ -982,7 +991,8 @@
         labels: [
           "1단계 진행 중 · 1번 완료 후 2번이 나타납니다",
           "2단계 진행 중 · 2번 완료 후 3번이 나타납니다",
-          "준비 완료 · 3단계 [스크립트 설치하기]를 누르세요",
+          "3단계 진행 중 · 3번 설치 후 4단계가 나타납니다",
+          "준비 완료 · 4단계 [자동배차 사이트 열기]를 누르세요",
         ],
       });
 
@@ -1025,16 +1035,17 @@
       };
 
       const tryReopenAndroidModal = () => {
-        if (getFlag(INSTALL_DONE_KEY)) return;
         if (!getFlag(ANDROID_REOPEN_KEY)) return;
         setFlag(ANDROID_REOPEN_KEY, false);
         const step = androidFlow.getStep();
         const msg =
           step === 2
             ? "설치 도우미로 돌아왔습니다. 이제 2번(Tampermonkey)을 눌러주세요."
-            : step >= 3
+            : step === 3
               ? "설치 도우미로 돌아왔습니다. 이제 3번(스크립트 설치하기)을 눌러주세요."
-              : "";
+              : step >= 4
+                ? "설치 도우미로 돌아왔습니다. 이제 4단계(자동배차 사이트 열기)를 눌러주세요."
+                : "";
         openAndroidModal(msg);
       };
 
@@ -1083,6 +1094,11 @@
         openAuthModal("android");
       });
 
+      stepDispatchBtn.addEventListener("click", () => {
+        androidStatusMsg.textContent = "기본 브라우저로 gateapp.busanbus.or.kr 페이지를 엽니다…";
+        window.open(DISPATCH_SITE_URL, "_blank", "noopener,noreferrer");
+      });
+
       androidResetBtn.addEventListener("click", () => {
         setFlag(ANDROID_REOPEN_KEY, false);
         androidFlow.reset();
@@ -1110,21 +1126,23 @@
       const iphoneInlineHowto = document.getElementById("iphone-inline-howto");
       const iphoneStepCopyBtn = document.getElementById("iphone-step-copy-btn");
       const iphoneStepScriptBtn = document.getElementById("iphone-step-script-btn");
+      const iphoneStepDispatchBtn = document.getElementById("iphone-step-dispatch-btn");
 
       const iphoneFlow = createStepFlow({
         storageKey: "autosetup_iphone_step",
-        buttons: [iphoneStepAppstoreBtn, iphoneStepGuideBtn, iphoneStepCopyBtn, iphoneStepScriptBtn],
+        buttons: [iphoneStepAppstoreBtn, iphoneStepGuideBtn, iphoneStepCopyBtn, iphoneStepScriptBtn, iphoneStepDispatchBtn],
         activeClass: "iphone-primary-step",
         progressLabel: document.getElementById("iphone-progress-label"),
         progressCount: document.getElementById("iphone-progress-count"),
         progressBar: document.getElementById("iphone-progress-bar"),
         resetBtn: iphoneResetBtn,
-        finalCheckIcon: true,
+        finalCheckIcon: false,
         labels: [
           "1단계 진행 중 · 1번 완료 후 2번이 나타납니다",
           "2단계 진행 중 · 2번 확인 후 3번이 나타납니다",
-          "3단계 진행 중 · 3번 복사 후 ✓ 버튼이 나타납니다",
-          "준비 완료 · ✓ 버튼을 눌러 스크립트를 설치하세요",
+          "3단계 진행 중 · 3번 복사 후 스크립트 설치 버튼이 나타납니다",
+          "스크립트 설치 · 설치 완료 후 4단계가 나타납니다",
+          "준비 완료 · 4단계 [자동배차 사이트 열기]를 누르세요",
         ],
         onReset: () => {
           iphoneInlineHowto.classList.remove("open");
@@ -1151,8 +1169,8 @@
         }
       };
 
-      const openIphoneModal = () => {
-        iphoneStatusMsg.textContent = "";
+      const openIphoneModal = (statusOverride = "") => {
+        iphoneStatusMsg.textContent = statusOverride;
         if (isIOSSafari) {
           iphoneEnvBadge.textContent = "✓ iPhone Safari 접속 중 · 1 → 2 → 3 → ✓ 순서로 진행하세요";
           iphoneEnvBadge.classList.add("ready");
@@ -1203,6 +1221,11 @@
       iphoneStepScriptBtn.addEventListener("click", () => {
         closeIphoneModal();
         openAuthModal("iphone");
+      });
+
+      iphoneStepDispatchBtn.addEventListener("click", () => {
+        iphoneStatusMsg.textContent = "기본 브라우저로 gateapp.busanbus.or.kr 페이지를 엽니다…";
+        window.open(DISPATCH_SITE_URL, "_blank", "noopener,noreferrer");
       });
 
       iphoneResetBtn.addEventListener("click", () => {
