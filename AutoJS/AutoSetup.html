@@ -514,7 +514,7 @@
       <div class="step-progress" id="android-step-progress">
         <div class="step-progress-text">
           <span id="android-progress-label">1단계 진행 중 · 1번 완료 후 2번이 나타납니다</span>
-          <span id="android-progress-count">1 / 4</span>
+          <span id="android-progress-count">1 / 3</span>
         </div>
         <div class="step-progress-track">
           <div class="step-progress-bar" id="android-progress-bar"></div>
@@ -535,17 +535,10 @@
             <span class="step-desc">열린 화면에서 [Firefox에 추가]만 누르면 됩니다</span>
           </span>
         </button>
-        <button class="step-btn step-hidden" type="button" id="step-open-fx-btn">
+        <button class="step-btn done-step step-hidden" type="button" id="step-script-btn">
           <span class="step-num">3</span>
           <span class="step-meta">
-            <span>Firefox에서 이 설치 페이지 열기</span>
-            <span class="step-desc">Tampermonkey 설치 후 Firefox로 돌아옵니다</span>
-          </span>
-        </button>
-        <button class="step-btn done-step step-hidden" type="button" id="step-script-btn">
-          <span class="step-num">✓</span>
-          <span class="step-meta">
-            <span>이미 Firefox예요 · 스크립트 설치하기</span>
+            <span>스크립트 설치하기</span>
             <span class="step-desc">보안 코드 확인 후 자동배차 스크립트를 설치합니다</span>
           </span>
         </button>
@@ -838,10 +831,10 @@
       const TAMPERMONKEY_AMO_URL = "https://addons.mozilla.org/ko/firefox/addon/tampermonkey/";
       const FALLBACK_AUTOSETUP_URL = "https://woojiwoong.github.io/BUS_system_DB/AutoJS/AutoSetup.html";
 
-      const getSavedStep = (key) => {
+      const getSavedStep = (key, maxStep = 4) => {
         try {
           const v = parseInt(localStorage.getItem(key) || "1", 10);
-          return Number.isFinite(v) && v >= 1 && v <= 4 ? v : 1;
+          return Number.isFinite(v) && v >= 1 && v <= maxStep ? v : 1;
         } catch (e) {
           return 1;
         }
@@ -853,16 +846,32 @@
         } catch (e) {}
       };
 
-      const createStepFlow = ({ storageKey, buttons, activeClass, progressLabel, progressCount, progressBar, resetBtn, labels, onReset }) => {
-        let currentStep = getSavedStep(storageKey);
+      const getFlag = (key) => {
+        try {
+          return localStorage.getItem(key) === "1";
+        } catch (e) {
+          return false;
+        }
+      };
+
+      const setFlag = (key, on) => {
+        try {
+          if (on) localStorage.setItem(key, "1");
+          else localStorage.removeItem(key);
+        } catch (e) {}
+      };
+
+      const createStepFlow = ({ storageKey, buttons, activeClass, progressLabel, progressCount, progressBar, resetBtn, labels, finalCheckIcon = false, onReset }) => {
+        const totalSteps = buttons.length;
+        let currentStep = getSavedStep(storageKey, totalSteps);
 
         const render = (revealedIndex = -1) => {
           buttons.forEach((btn, idx) => {
             const stepNum = idx + 1;
             const numEl = btn.querySelector(".step-num");
             const isVisible = stepNum <= currentStep;
-            const isCompleted = stepNum < currentStep && stepNum < 4;
-            const isActive = stepNum === currentStep && stepNum < 4;
+            const isCompleted = stepNum < currentStep && stepNum < totalSteps;
+            const isActive = stepNum === currentStep && stepNum < totalSteps;
 
             btn.classList.toggle("step-hidden", !isVisible);
             btn.classList.toggle("completed-step", isCompleted);
@@ -875,7 +884,7 @@
             }
 
             if (numEl) {
-              if (stepNum === 4 || isCompleted) {
+              if ((stepNum === totalSteps && finalCheckIcon) || isCompleted) {
                 numEl.textContent = "✓";
               } else {
                 numEl.textContent = String(stepNum);
@@ -883,15 +892,15 @@
             }
           });
 
-          const pct = Math.min(100, Math.round((currentStep / 4) * 100));
+          const pct = Math.min(100, Math.round((currentStep / totalSteps) * 100));
           if (progressBar) progressBar.style.width = pct + "%";
-          if (progressCount) progressCount.textContent = currentStep + " / 4";
+          if (progressCount) progressCount.textContent = currentStep + " / " + totalSteps;
           if (progressLabel) progressLabel.textContent = labels[currentStep - 1] || labels[0];
           if (resetBtn) resetBtn.classList.toggle("hidden", currentStep <= 1);
         };
 
         const advanceTo = (nextStep) => {
-          const clamped = Math.max(1, Math.min(4, nextStep));
+          const clamped = Math.max(1, Math.min(totalSteps, nextStep));
           if (clamped > currentStep) {
             currentStep = clamped;
             setSavedStep(storageKey, currentStep);
@@ -923,8 +932,8 @@
       const androidStatusMsg = document.getElementById("android-status-msg");
       const stepFirefoxBtn = document.getElementById("step-firefox-btn");
       const stepTmBtn = document.getElementById("step-tm-btn");
-      const stepOpenFxBtn = document.getElementById("step-open-fx-btn");
       const stepScriptBtn = document.getElementById("step-script-btn");
+      const ANDROID_REOPEN_KEY = "autosetup_android_reopen";
 
       const ua = navigator.userAgent || "";
       const isAndroid = /Android/i.test(ua);
@@ -932,26 +941,19 @@
 
       const androidFlow = createStepFlow({
         storageKey: "autosetup_android_step",
-        buttons: [stepFirefoxBtn, stepTmBtn, stepOpenFxBtn, stepScriptBtn],
+        buttons: [stepFirefoxBtn, stepTmBtn, stepScriptBtn],
         activeClass: "primary-step",
         progressLabel: document.getElementById("android-progress-label"),
         progressCount: document.getElementById("android-progress-count"),
         progressBar: document.getElementById("android-progress-bar"),
         resetBtn: androidResetBtn,
+        finalCheckIcon: false,
         labels: [
           "1단계 진행 중 · 1번 완료 후 2번이 나타납니다",
           "2단계 진행 중 · 2번 완료 후 3번이 나타납니다",
-          "3단계 진행 중 · 3번 완료 후 ✓ 버튼이 나타납니다",
-          "준비 완료 · ✓ 버튼을 눌러 스크립트를 설치하세요",
+          "준비 완료 · 3단계 [스크립트 설치하기]를 누르세요",
         ],
       });
-
-      const getCurrentHttpUrl = () => {
-        if (/^https?:\/\//i.test(window.location.href)) {
-          return window.location.href;
-        }
-        return FALLBACK_AUTOSETUP_URL;
-      };
 
       const buildFirefoxIntent = (targetUrl, fallbackUrl) => {
         const isHttps = /^https:\/\//i.test(targetUrl);
@@ -968,14 +970,14 @@
         );
       };
 
-      const openAndroidModal = () => {
-        androidStatusMsg.textContent = "";
+      const openAndroidModal = (statusOverride = "") => {
+        androidStatusMsg.textContent = statusOverride;
         if (isAndroid && isFirefox) {
           androidEnvBadge.textContent = "✓ Android Firefox 접속 중 · 2단계부터 진행하세요";
           androidEnvBadge.classList.add("ready");
           androidFlow.advanceTo(2);
         } else if (isAndroid) {
-          androidEnvBadge.textContent = "Android 일반 브라우저 감지 · 1 → 2 → 3 → ✓ 순서로 진행하세요";
+          androidEnvBadge.textContent = "Android 일반 브라우저 감지 · 1 → 2 → 3 순서로 진행하세요";
           androidEnvBadge.classList.remove("ready");
         } else {
           androidEnvBadge.textContent = "PC/기타 환경 · 안드로이드에서 누르면 앱이 자동으로 열립니다";
@@ -986,14 +988,37 @@
       };
 
       const closeAndroidModal = () => {
+        setFlag(ANDROID_REOPEN_KEY, false);
         androidModal.classList.remove("open");
         androidStatusMsg.textContent = "";
       };
 
+      const tryReopenAndroidModal = () => {
+        if (!getFlag(ANDROID_REOPEN_KEY)) return;
+        setFlag(ANDROID_REOPEN_KEY, false);
+        const step = androidFlow.getStep();
+        const msg =
+          step === 2
+            ? "설치 도우미로 돌아왔습니다. 이제 2번(Tampermonkey)을 눌러주세요."
+            : step >= 3
+              ? "설치 도우미로 돌아왔습니다. 이제 3번(스크립트 설치하기)을 눌러주세요."
+              : "";
+        openAndroidModal(msg);
+      };
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+          tryReopenAndroidModal();
+        }
+      });
+      window.addEventListener("focus", tryReopenAndroidModal);
+      window.addEventListener("pageshow", tryReopenAndroidModal);
+
       stepFirefoxBtn.addEventListener("click", () => {
         androidFlow.advanceTo(2);
+        setFlag(ANDROID_REOPEN_KEY, true);
         if (isAndroid) {
-          androidStatusMsg.textContent = "Play 스토어의 Firefox 설치 화면을 여는 중… 완료 후 2번을 누르세요.";
+          androidStatusMsg.textContent = "Play 스토어에서 Firefox 설치 후 돌아오면 2단계가 바로 열립니다.";
           window.location.href = FIREFOX_MARKET_URL;
           setTimeout(() => {
             if (!document.hidden) {
@@ -1001,38 +1026,23 @@
             }
           }, 900);
         } else {
-          androidStatusMsg.textContent = "새 탭에서 Firefox Play 스토어 페이지를 열었습니다. 이제 2번이 나타났습니다.";
+          androidStatusMsg.textContent = "새 탭에서 Firefox Play 스토어 페이지를 열었습니다. 돌아오면 2단계가 표시됩니다.";
           window.open(FIREFOX_PLAY_URL, "_blank", "noopener,noreferrer");
         }
       });
 
       stepTmBtn.addEventListener("click", () => {
         androidFlow.advanceTo(3);
+        setFlag(ANDROID_REOPEN_KEY, true);
         if (isAndroid && isFirefox) {
-          androidStatusMsg.textContent = "Tampermonkey 설치 페이지로 이동합니다… 완료 후 3번을 누르세요.";
+          androidStatusMsg.textContent = "Tampermonkey 설치 후 돌아오면 3단계(스크립트 설치하기)가 바로 열립니다.";
           window.open(TAMPERMONKEY_AMO_URL, "_blank", "noopener,noreferrer");
         } else if (isAndroid) {
-          androidStatusMsg.textContent = "Firefox에서 Tampermonkey 설치 화면을 여는 중… 완료 후 3번을 누르세요.";
+          androidStatusMsg.textContent = "Firefox에서 Tampermonkey 설치 후 돌아오면 3단계가 바로 열립니다.";
           window.location.href = buildFirefoxIntent(TAMPERMONKEY_AMO_URL, FIREFOX_PLAY_URL);
         } else {
-          androidStatusMsg.textContent = "새 탭에서 Firefox용 Tampermonkey 페이지를 열었습니다. 이제 3번이 나타났습니다.";
+          androidStatusMsg.textContent = "새 탭에서 Firefox용 Tampermonkey 페이지를 열었습니다. 돌아오면 3단계가 표시됩니다.";
           window.open(TAMPERMONKEY_AMO_URL, "_blank", "noopener,noreferrer");
-        }
-      });
-
-      stepOpenFxBtn.addEventListener("click", () => {
-        const target = getCurrentHttpUrl();
-        androidFlow.advanceTo(4);
-        if (isAndroid && isFirefox) {
-          androidStatusMsg.textContent = "이미 Firefox입니다! 아래 [✓ 스크립트 설치하기]를 누르세요.";
-          return;
-        }
-        if (isAndroid) {
-          androidStatusMsg.textContent = "Firefox에서 이 설치 페이지를 여는 중… 아래 [✓ 스크립트 설치하기]를 누르세요.";
-          window.location.href = buildFirefoxIntent(target, FIREFOX_PLAY_URL);
-        } else {
-          androidStatusMsg.textContent = "안드로이드 기기에서 열면 Firefox로 자동 전환됩니다. 이제 ✓ 버튼이 나타났습니다.";
-          window.open(target, "_blank", "noopener,noreferrer");
         }
       });
 
@@ -1042,9 +1052,12 @@
       });
 
       androidResetBtn.addEventListener("click", () => {
+        setFlag(ANDROID_REOPEN_KEY, false);
         androidFlow.reset();
         androidStatusMsg.textContent = "1단계부터 다시 시작합니다.";
       });
+
+      tryReopenAndroidModal();
 
       androidInstallBtn.addEventListener("click", openAndroidModal);
       androidCloseBtn.addEventListener("click", closeAndroidModal);
@@ -1074,6 +1087,7 @@
         progressCount: document.getElementById("iphone-progress-count"),
         progressBar: document.getElementById("iphone-progress-bar"),
         resetBtn: iphoneResetBtn,
+        finalCheckIcon: true,
         labels: [
           "1단계 진행 중 · 1번 완료 후 2번이 나타납니다",
           "2단계 진행 중 · 2번 확인 후 3번이 나타납니다",
