@@ -429,6 +429,136 @@
     .btn-reset-steps.hidden {
       display: none;
     }
+    .ez-dots {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin: 4px 0 14px;
+    }
+    .ez-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1.5px solid #334155;
+      color: #64748b;
+      font-size: 12px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s ease;
+    }
+    .ez-dot.active {
+      background: #ea580c;
+      border-color: #fb923c;
+      color: #fff;
+      transform: scale(1.08);
+      box-shadow: 0 0 0 4px rgba(234, 88, 12, 0.2);
+    }
+    .ez-dot.done {
+      background: #16a34a;
+      border-color: #4ade80;
+      color: #fff;
+    }
+    .ez-line {
+      width: 18px;
+      height: 2px;
+      border-radius: 999px;
+      background: #334155;
+      transition: background 0.2s ease;
+    }
+    .ez-line.done {
+      background: #22c55e;
+    }
+    .ez-panel {
+      display: none;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 18px 14px 14px;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+    .ez-panel.active {
+      display: block;
+      animation: stepReveal 0.22s ease-out;
+    }
+    .ez-kicker {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      color: #fb923c;
+      letter-spacing: 0.04em;
+      margin-bottom: 4px;
+    }
+    .ez-panel.is-final .ez-kicker {
+      color: #4ade80;
+    }
+    .ez-title {
+      margin: 0 0 6px;
+      font-size: 18px;
+      font-weight: 800;
+      color: #f8fafc;
+      line-height: 1.3;
+    }
+    .ez-sub {
+      margin: 0 0 14px;
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.45;
+    }
+    .ez-big-btn {
+      display: block;
+      width: 100%;
+      padding: 15px 14px;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 800;
+      color: #fff;
+      cursor: pointer;
+      background: linear-gradient(135deg, #ea580c, #c2410c);
+      box-shadow: 0 6px 18px rgba(234, 88, 12, 0.28);
+    }
+    .ez-big-btn.blue {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.28);
+    }
+    .ez-big-btn.green {
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      box-shadow: 0 6px 18px rgba(22, 163, 74, 0.28);
+    }
+    .ez-big-btn:active {
+      transform: scale(0.985);
+    }
+    .ez-skip-btn {
+      margin-top: 10px;
+      background: transparent;
+      border: none;
+      color: #93c5fd;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 8px;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .ez-tip-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px dashed #334155;
+      color: #cbd5e1;
+      font-size: 12.5px;
+      line-height: 1.5;
+      text-align: left;
+    }
+    .ez-tip-box strong {
+      color: #93c5fd;
+    }
     .android-status-msg {
       min-height: 16px;
       margin: -4px 0 12px;
@@ -506,58 +636,52 @@
 
   <div class="modal-backdrop" id="android-modal" role="dialog" aria-modal="true" aria-labelledby="android-modal-title">
     <div class="modal-box">
-      <h2 id="android-modal-title">안드로이드 설치 도우미</h2>
+      <h2 id="android-modal-title">안드로이드 간편 설치</h2>
       <div class="android-env-badge" id="android-env-badge">기기 환경 확인 중…</div>
-      <div class="android-note">
-        보안 정책상 웹페이지가 앱·확장을 완전히 몰래 설치할 수는 없습니다. <strong>1번</strong>을 진행하면 다음 단계가 순서대로 나타납니다.
+
+      <div class="ez-dots" id="android-step-dots" aria-label="설치 진행 단계">
+        <span class="ez-dot active" data-dot="1">1</span>
+        <span class="ez-line" data-line="1"></span>
+        <span class="ez-dot" data-dot="2">2</span>
+        <span class="ez-line" data-line="2"></span>
+        <span class="ez-dot" data-dot="3">3</span>
+        <span class="ez-line" data-line="3"></span>
+        <span class="ez-dot" data-dot="4">4</span>
       </div>
-      <div class="step-progress" id="android-step-progress">
-        <div class="step-progress-text">
-          <span id="android-progress-label">1단계 진행 중 · 1번 완료 후 2번이 나타납니다</span>
-          <span id="android-progress-count">1 / 4</span>
-        </div>
-        <div class="step-progress-track">
-          <div class="step-progress-bar" id="android-progress-bar"></div>
-        </div>
+
+      <div class="ez-panel active" id="android-panel-1">
+        <div class="ez-kicker">1단계 / 4</div>
+        <h3 class="ez-title">Firefox 앱 설치</h3>
+        <p class="ez-sub">설치 후 이 화면으로 돌아오면<br>다음 단계가 자동으로 열립니다.</p>
+        <button class="ez-big-btn" type="button" id="step-firefox-btn">Firefox 설치하기</button>
+        <button class="ez-skip-btn" type="button" id="skip-step-1-btn">이미 Firefox가 있어요 →</button>
       </div>
-      <div class="step-list">
-        <button class="step-btn primary-step" type="button" id="step-firefox-btn">
-          <span class="step-num">1</span>
-          <span class="step-meta">
-            <span>Firefox 설치 / Play 스토어 열기</span>
-            <span class="step-desc">아직 Firefox가 없다면 먼저 설치하세요</span>
-          </span>
-        </button>
-        <button class="step-btn step-hidden" type="button" id="step-tm-btn">
-          <span class="step-num">2</span>
-          <span class="step-meta">
-            <span>Firefox에서 Tampermonkey 자동 열기</span>
-            <span class="step-desc">열린 화면에서 [Firefox에 추가]만 누르면 됩니다</span>
-          </span>
-        </button>
-        <button class="step-btn step-hidden" type="button" id="step-script-btn">
-          <span class="step-num">3</span>
-          <span class="step-meta">
-            <span>스크립트 설치하기</span>
-            <span class="step-desc">보안 코드 확인 후 자동배차 스크립트를 설치합니다</span>
-          </span>
-        </button>
-        <button class="step-btn done-step step-hidden" type="button" id="step-dispatch-btn">
-          <span class="step-num">4</span>
-          <span class="step-meta">
-            <span>자동배차 사이트 열기 (Firefox)</span>
-            <span class="step-desc">Firefox로 열고 홈 화면에 추가하기</span>
-          </span>
-        </button>
-        <div class="inline-howto" id="android-home-howto">
-          <div style="font-weight:700;color:#93c5fd;margin-bottom:4px;">홈 화면에 바로가기 추가 방법 (Firefox)</div>
-          <ol>
-            <li>Firefox로 열린 <strong>gateapp.busanbus.or.kr</strong>에서 메뉴(<strong>⋮</strong>) 누르기</li>
-            <li><strong>설치</strong> 또는 <strong>홈 화면에 추가</strong> 선택</li>
-            <li>이름 확인 후 <strong>추가</strong>를 누르면 바탕화면에 생성됩니다</li>
-          </ol>
+
+      <div class="ez-panel" id="android-panel-2">
+        <div class="ez-kicker">2단계 / 4</div>
+        <h3 class="ez-title">Tampermonkey 추가</h3>
+        <p class="ez-sub">열린 화면에서 <strong>[Firefox에 추가]</strong>만<br>눌러주세요.</p>
+        <button class="ez-big-btn" type="button" id="step-tm-btn">Tampermonkey 추가하기</button>
+        <button class="ez-skip-btn" type="button" id="skip-step-2-btn">이미 추가했어요 →</button>
+      </div>
+
+      <div class="ez-panel" id="android-panel-3">
+        <div class="ez-kicker">3단계 / 4</div>
+        <h3 class="ez-title">자동배차 스크립트 설치</h3>
+        <p class="ez-sub">보안 코드를 입력하면<br>Firefox에서 바로 설치됩니다.</p>
+        <button class="ez-big-btn blue" type="button" id="step-script-btn">스크립트 설치하기</button>
+      </div>
+
+      <div class="ez-panel is-final" id="android-panel-4">
+        <div class="ez-kicker">마지막 4단계 / 4</div>
+        <h3 class="ez-title">자동배차 사이트 열기</h3>
+        <p class="ez-sub">버튼을 누르면 Firefox로<br><strong>gateapp.busanbus.or.kr</strong>이 열립니다.</p>
+        <button class="ez-big-btn green" type="button" id="step-dispatch-btn">자동배차 사이트 열기 (Firefox)</button>
+        <div class="ez-tip-box" id="android-home-howto">
+          <strong>바탕화면 추가:</strong> Firefox 오른쪽 위 <strong>⋮</strong> → <strong>홈 화면에 추가</strong> → <strong>추가</strong>
         </div>
       </div>
+
       <div class="android-status-msg" id="android-status-msg"></div>
       <div class="modal-actions">
         <button class="btn btn-sub btn-reset-steps hidden" type="button" id="android-reset-btn">다시처음부터</button>
@@ -1027,25 +1151,77 @@
       const isAndroid = /Android/i.test(ua);
       const isFirefox = /Firefox|FxiOS/i.test(ua);
 
-      const androidFlow = createStepFlow({
+      const createWizardFlow = ({ storageKey, totalSteps, panelPrefix, dotsContainer, resetBtn }) => {
+        let currentStep = getSavedStep(storageKey, totalSteps);
+
+        const render = () => {
+          for (let i = 1; i <= totalSteps; i++) {
+            const panel = document.getElementById(panelPrefix + i);
+            if (panel) panel.classList.toggle("active", i === currentStep);
+          }
+          if (dotsContainer) {
+            dotsContainer.querySelectorAll("[data-dot]").forEach((dot) => {
+              const n = parseInt(dot.getAttribute("data-dot"), 10);
+              const done = n < currentStep;
+              const active = n === currentStep;
+              dot.classList.toggle("done", done);
+              dot.classList.toggle("active", active);
+              dot.textContent = done ? "✓" : String(n);
+            });
+            dotsContainer.querySelectorAll("[data-line]").forEach((line) => {
+              const n = parseInt(line.getAttribute("data-line"), 10);
+              line.classList.toggle("done", n < currentStep);
+            });
+          }
+          if (resetBtn) resetBtn.classList.toggle("hidden", currentStep <= 1);
+        };
+
+        const advanceTo = (nextStep) => {
+          const clamped = Math.max(1, Math.min(totalSteps, nextStep));
+          if (clamped > currentStep) {
+            currentStep = clamped;
+            setSavedStep(storageKey, currentStep);
+            render();
+          }
+        };
+
+        const reset = () => {
+          currentStep = 1;
+          setSavedStep(storageKey, 1);
+          render();
+        };
+
+        render();
+        return {
+          getStep: () => currentStep,
+          advanceTo,
+          reset,
+          render,
+        };
+      };
+
+      const androidFlow = createWizardFlow({
         storageKey: "autosetup_android_step",
-        buttons: [stepFirefoxBtn, stepTmBtn, stepScriptBtn, stepDispatchBtn],
-        activeClass: "primary-step",
-        progressLabel: document.getElementById("android-progress-label"),
-        progressCount: document.getElementById("android-progress-count"),
-        progressBar: document.getElementById("android-progress-bar"),
+        totalSteps: 4,
+        panelPrefix: "android-panel-",
+        dotsContainer: document.getElementById("android-step-dots"),
         resetBtn: androidResetBtn,
-        finalCheckIcon: false,
-        labels: [
-          "1단계 진행 중 · 1번 완료 후 2번이 나타납니다",
-          "2단계 진행 중 · 2번 완료 후 3번이 나타납니다",
-          "3단계 진행 중 · 3번 설치 후 4단계가 나타납니다",
-          "준비 완료 · 4단계로 Firefox 열기 및 홈 화면 추가",
-        ],
-        onReset: () => {
-          if (androidHomeHowto) androidHomeHowto.classList.remove("open");
-        },
       });
+
+      const skipStep1Btn = document.getElementById("skip-step-1-btn");
+      const skipStep2Btn = document.getElementById("skip-step-2-btn");
+      if (skipStep1Btn) {
+        skipStep1Btn.addEventListener("click", () => {
+          androidFlow.advanceTo(2);
+          androidStatusMsg.textContent = "";
+        });
+      }
+      if (skipStep2Btn) {
+        skipStep2Btn.addEventListener("click", () => {
+          androidFlow.advanceTo(3);
+          androidStatusMsg.textContent = "";
+        });
+      }
 
       const buildFirefoxIntent = (targetUrl, fallbackUrl) => {
         const isHttps = /^https:\/\//i.test(targetUrl);
@@ -1065,20 +1241,17 @@
       const openAndroidModal = (statusOverride = "") => {
         androidStatusMsg.textContent = statusOverride;
         if (isAndroid && isFirefox) {
-          androidEnvBadge.textContent = "✓ Android Firefox 접속 중 · 2단계부터 진행하세요";
+          androidEnvBadge.textContent = "✓ Firefox 접속 중";
           androidEnvBadge.classList.add("ready");
           androidFlow.advanceTo(2);
         } else if (isAndroid) {
-          androidEnvBadge.textContent = "Android 일반 브라우저 감지 · 1 → 2 → 3 순서로 진행하세요";
+          androidEnvBadge.textContent = "안드로이드 · 버튼만 순서대로 눌러주세요";
           androidEnvBadge.classList.remove("ready");
         } else {
-          androidEnvBadge.textContent = "PC/기타 환경 · 안드로이드에서 누르면 앱이 자동으로 열립니다";
+          androidEnvBadge.textContent = "안드로이드 전용 간편 설치";
           androidEnvBadge.classList.remove("ready");
         }
         androidFlow.render();
-        if (androidHomeHowto) {
-          androidHomeHowto.classList.toggle("open", androidFlow.getStep() >= 4);
-        }
         androidModal.classList.add("open");
       };
 
@@ -1149,7 +1322,6 @@
       });
 
       stepDispatchBtn.addEventListener("click", () => {
-        if (androidHomeHowto) androidHomeHowto.classList.add("open");
         if (isAndroid && isFirefox) {
           androidStatusMsg.textContent = "Firefox에서 gateapp.busanbus.or.kr을 열었습니다. 아래 안내대로 홈 화면에 추가하세요.";
           window.open(DISPATCH_SITE_URL, "_blank", "noopener,noreferrer");
