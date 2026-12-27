@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         태진여객_자동배차_자동실행
 // @namespace    https://gateapp.busanbus.or.kr/
-// @version      1.14.43
+// @version      1.14.44
 // @description  gateapp.busanbus.or.kr 자동배차 화면이 열리면 클릭 없이 자동으로 깔끔한 배차표를 띄우고 3초 실시간 자동갱신·즉시 반영·검색·시간간격·다음출발(본인) 표시·노선 선택·Light/Dark 화면 선택을 제공합니다.
 // @match        https://gateapp.busanbus.or.kr/*
 // @run-at       document-idle
@@ -23,7 +23,7 @@
   "use strict";
 
   const OVERLAY_ID = "bm-dispatch-overlay";
-  const SCRIPT_VER = "1.14.43";
+  const SCRIPT_VER = "1.14.44";
   const getScriptVersion = () => {
     try {
       if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) {
@@ -1979,6 +1979,28 @@
       return lastKnownDriver;
     };
 
+    const sortHlRows = (rows) =>
+      rows.sort((a, b) => {
+        const ma = toMin(a.time);
+        const mb = toMin(b.time);
+        if (ma !== null && mb !== null && ma !== mb) return ma - mb;
+        const ta = parseInt(a.turn, 10);
+        const tb = parseInt(b.turn, 10);
+        if (!Number.isNaN(ta) && !Number.isNaN(tb) && ta !== tb) return ta - tb;
+        return 0;
+      });
+
+    const getStoredDriverFallback = (bucket) => {
+      if (!bucket) return "";
+      const keys = Object.keys(bucket);
+      for (let i = keys.length - 1; i >= 0; i--) {
+        const row = bucket[keys[i]];
+        const d = row && (row.driver || "").trim();
+        if (d) return d;
+      }
+      return "";
+    };
+
     const recordHlHistory = (route, rows) => {
       const rk = (route || "").trim();
       if (!rk || !rows || !rows.length) return;
@@ -1986,7 +2008,10 @@
       if (liveHl) lastKnownDriver = liveHl.driver.trim();
       const store = loadHlStore();
       if (!store.routes[rk]) store.routes[rk] = {};
+      if (!store.meta || typeof store.meta !== "object") store.meta = {};
+      if (!store.meta[rk]) store.meta[rk] = { lastKey: "", lastSeenInLive: false };
       const bucket = store.routes[rk];
+      const meta = store.meta[rk];
       let dirty = false;
       rows.forEach((r) => {
         const drv = (r.driver || "").trim();
@@ -2010,16 +2035,50 @@
           dirty = true;
         }
       });
+      const activeDriver = lastKnownDriver || getStoredDriverFallback(bucket);
+      if (activeDriver) {
+        const driverRows = sortHlRows(
+          Object.values(bucket).filter((row) => row && (row.driver || "").trim() === activeDriver)
+        );
+        if (driverRows.length > 0) {
+          const lastHl = driverRows[driverRows.length - 1];
+          const lastKey = hlRowKey(lastHl);
+          const lastInLive = rows.some(
+            (lr) => lr.turn === lastHl.turn && lr.time === lastHl.time
+          );
+          const hasAnyLiveHl = rows.some(
+            (lr) => lr.hl && (lr.driver || "").trim() === activeDriver
+          );
+          if (lastInLive) {
+            if (meta.lastKey !== lastKey || !meta.lastSeenInLive) {
+              meta.lastKey = lastKey;
+              meta.lastSeenInLive = true;
+              dirty = true;
+            }
+          } else if (meta.lastSeenInLive && !hasAnyLiveHl && meta.lastKey === lastKey) {
+            // 마지막 순번이 메인 테이블에서 사라지면 도착시간 누적 데이터도 즉시 삭제
+            Object.keys(bucket).forEach((k) => {
+              const row = bucket[k];
+              if (row && (row.driver || "").trim() === activeDriver) {
+                delete bucket[k];
+              }
+            });
+            meta.lastKey = "";
+            meta.lastSeenInLive = false;
+            dirty = true;
+          }
+        }
+      }
       if (dirty) saveHlStore();
     };
 
     const getMergedHlRows = (route, liveRows) => {
       const rk = (route || "").trim();
-      const activeDriver = getCurrentDriver(liveRows);
-      if (!activeDriver) return [];
-      const map = new Map();
       const store = loadHlStore();
       const bucket = (rk && store.routes[rk]) || {};
+      const activeDriver = getCurrentDriver(liveRows) || getStoredDriverFallback(bucket);
+      if (!activeDriver) return [];
+      const map = new Map();
       Object.keys(bucket).forEach((k) => {
         const row = bucket[k];
         if (row && (row.driver || "").trim() === activeDriver) {
@@ -2031,15 +2090,7 @@
           map.set(hlRowKey(r), r);
         }
       });
-      return Array.from(map.values()).sort((a, b) => {
-        const ma = toMin(a.time);
-        const mb = toMin(b.time);
-        if (ma !== null && mb !== null && ma !== mb) return ma - mb;
-        const ta = parseInt(a.turn, 10);
-        const tb = parseInt(b.turn, 10);
-        if (!Number.isNaN(ta) && !Number.isNaN(tb) && ta !== tb) return ta - tb;
-        return 0;
-      });
+      return sortHlRows(Array.from(map.values()));
     };
 
     const calcGaps = (sourceRows = data.rows) => {
