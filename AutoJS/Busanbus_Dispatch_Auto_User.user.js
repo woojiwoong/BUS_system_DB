@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         태진여객_자동배차_자동실행
 // @namespace    https://gateapp.busanbus.or.kr/
-// @version      1.14.15
+// @version      1.14.43
 // @description  gateapp.busanbus.or.kr 자동배차 화면이 열리면 클릭 없이 자동으로 깔끔한 배차표를 띄우고 3초 실시간 자동갱신·즉시 반영·검색·시간간격·다음출발(본인) 표시·노선 선택·Light/Dark 화면 선택을 제공합니다.
 // @match        https://gateapp.busanbus.or.kr/*
 // @run-at       document-idle
@@ -14,6 +14,7 @@
 // @connect      script.google.com
 // @connect      script.googleusercontent.com
 // @connect      woojiwoong.github.io
+// @connect      firestore.googleapis.com
 // @updateURL    https://woojiwoong.github.io/BUS_system_DB/AutoJS/Busanbus_Dispatch_Auto_User.user.js
 // @downloadURL  https://woojiwoong.github.io/BUS_system_DB/AutoJS/Busanbus_Dispatch_Auto_User.user.js
 // ==/UserScript==
@@ -22,7 +23,7 @@
   "use strict";
 
   const OVERLAY_ID = "bm-dispatch-overlay";
-  const SCRIPT_VER = "1.14.15";
+  const SCRIPT_VER = "1.14.43";
   const getScriptVersion = () => {
     try {
       if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) {
@@ -61,6 +62,11 @@
   const BIMS_POLL_MS = 10000; // 정류소 위치 갱신 주기(ms)
   const ADMIN_ID = "2022021"; // 관리자 버튼 표시 허용 로그인 아이디
   const SESSION_LOGIN_ID_KEY = "bm-session-login-id";
+  const SESSION_ADMIN_PIN_KEY = "bm-admin-pin-verified";
+  const FIREBASE_PROJECT_ID = "bus-manage-bb7cd";
+  const FIREBASE_API_KEY = "AIzaSyAy9KNZBUbVrQ_8GdtWBPlQSjEEyIj3EpU";
+  const FIRESTORE_PIN_DOC_PATH = "config/SECRET_CODE";
+  const FIRESTORE_PIN_FIELD = "PIN_CODE";
 
   // 로그인 화면 입력값/제출값 감지하여 세션 아이디로 저장 (배차 행에 본인 표시가 없어도 관리자 판별 가능)
   const extractIdCandidate = (val) => {
@@ -460,14 +466,14 @@
           flex-shrink: 0;
         }
         #${OVERLAY_ID} #bm-close {
-          height: 32px;
-          padding: 0 clamp(8px, 2.5vw, 12px);
+          height: 36px;
+          padding: 0 clamp(12px, 3.5vw, 18px);
           border: none;
           background: #0f172a;
           color: #fff;
           border-radius: 8px;
-          font-size: clamp(11px, 3vw, 12px);
-          font-weight: 600;
+          font-size: clamp(12.5px, 3.4vw, 13.5px);
+          font-weight: 700;
           cursor: pointer;
           flex-shrink: 0;
           white-space: nowrap;
@@ -498,9 +504,9 @@
           white-space: nowrap;
         }
         #${OVERLAY_ID} #bm-only {
-          border: 1px solid #cbd5e1;
-          background: #fff;
-          color: #334155;
+          border: 1px solid #dc2626;
+          background: #ef4444;
+          color: #fff;
         }
         #${OVERLAY_ID} #bm-jump {
           display: none !important;
@@ -526,7 +532,7 @@
           #${OVERLAY_ID} .bm-top-inner { gap: 7px; }
           #${OVERLAY_ID} .bm-hrow-2 { gap: 3px; }
           #${OVERLAY_ID} #bm-refresh,
-          #${OVERLAY_ID} #bm-close { height: 30px; padding: 0 7px; font-size: 11px; }
+          #${OVERLAY_ID} #bm-close { height: 34px; padding: 0 11px; font-size: 12px; }
           #${OVERLAY_ID} #bm-live { font-size: 10.5px; gap: 3px; }
           #${OVERLAY_ID} .bm-theme { font-size: 10.5px; gap: 4px; }
           #${OVERLAY_ID} .bm-theme input[type="radio"] { width: 13px; height: 13px; }
@@ -548,8 +554,14 @@
           border: 1px solid rgba(148, 163, 184, 0.35);
           backdrop-filter: blur(6px);
           -webkit-backdrop-filter: blur(6px);
-          pointer-events: none;
+          pointer-events: auto;
+          cursor: pointer;
+          user-select: none;
+          -webkit-user-select: none;
           white-space: nowrap;
+        }
+        #${OVERLAY_ID} .bm-credit:active {
+          transform: translateX(-50%) scale(0.97);
         }
         #${OVERLAY_ID}[data-theme="dark"] .bm-credit {
           color: #94a3b8;
@@ -585,6 +597,19 @@
         #${OVERLAY_ID} .bm-dir-dn { background: #059669; }
         #${OVERLAY_ID} .bm-hl .bm-dir-up { background: #1d4ed8; box-shadow: inset 0 0 0 1px rgba(255,255,255,.65); }
         #${OVERLAY_ID} .bm-hl .bm-dir-dn { background: #059669; box-shadow: inset 0 0 0 1px rgba(255,255,255,.65); }
+        #${OVERLAY_ID} .bm-stop-meta { display: inline-flex; align-items: center; justify-content: center; gap: 3px; flex-wrap: nowrap; max-width: 100%; }
+        #${OVERLAY_ID} .bm-stop-gap { display: inline-block; padding: 1px 5px; border-radius: 999px; font-size: 9.5px; font-weight: 800; line-height: 1.25; background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; white-space: nowrap; }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-stop-gap { background: #451a03; color: #fde68a; border-color: #d97706; }
+        #${OVERLAY_ID} .bm-hl .bm-stop-gap { background: #facc15; color: #0f172a; border-color: #fde047; }
+        #${OVERLAY_ID} .bm-time-main { display: inline-flex; align-items: baseline; justify-content: center; gap: 1px; white-space: nowrap; }
+        #${OVERLAY_ID} .bm-time-diff { font-size: 10.5px; font-weight: 700; line-height: 1.1; color: #0369a1; white-space: nowrap; }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-time-diff { color: #7dd3fc; }
+        #${OVERLAY_ID} .bm-hl .bm-time-diff { color: #fde68a; }
+        #${OVERLAY_ID} .bm-ready-tip { display: inline-block; margin-left: 4px; padding: 1px 5px; border-radius: 6px; font-size: 9.5px; font-weight: 800; line-height: 1.25; background: #166534; color: #fff; white-space: nowrap; vertical-align: middle; }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-ready-tip { background: #15803d; color: #ecfdf5; }
+        #${OVERLAY_ID} .bm-hl .bm-ready-tip { background: #dcfce7; color: #14532d; }
+        #${OVERLAY_ID} .bm-stop-top { display: inline-flex; align-items: center; justify-content: center; gap: 3px; max-width: 100%; min-width: 0; }
+        #${OVERLAY_ID} .bm-ready-row { grid-column: 1 / -1; display: flex; justify-content: center; align-items: center; padding: 0 8px 7px; }
         #${OVERLAY_ID} .bm-stop-name {
           font-size: 11.5px;
           font-weight: 600;
@@ -625,18 +650,367 @@
         #${OVERLAY_ID}[data-theme="dark"] #bm-jump,
         #${OVERLAY_ID}[data-theme="dark"] #bm-map{background:#1e3a8a!important;color:#bfdbfe!important;border-color:#3b82f6!important;}
         #${OVERLAY_ID}[data-theme="dark"] #bm-close{background:#334155!important;}
-        #${OVERLAY_ID}[data-theme="dark"] .bm-pk{background:#111827!important;}
-        #${OVERLAY_ID}[data-theme="dark"] .bm-pk-h{color:#f1f5f9!important;border-color:#1f2937!important;}
-        #${OVERLAY_ID}[data-theme="dark"] .bm-pk-b{background:#111827!important;color:#e5e7eb!important;border-color:#1f2937!important;}
-        #${OVERLAY_ID}[data-theme="dark"] .bm-pk-b.bm-pk-cur{background:#1e3a8a!important;color:#bfdbfe!important;}
+        #${OVERLAY_ID}[data-theme="dark"] .bm-pk{background:#e0f2fe!important;border:1px solid #7dd3fc!important;}
+        #${OVERLAY_ID}[data-theme="dark"] .bm-pk-h{background:#bae6fd!important;color:#0f172a!important;border-color:#7dd3fc!important;}
+        #${OVERLAY_ID}[data-theme="dark"] .bm-pk-b{background:#e0f2fe!important;color:#0f172a!important;border-color:#bae6fd!important;}
+        #${OVERLAY_ID}[data-theme="dark"] .bm-pk-b.bm-pk-cur{background:#0284c7!important;color:#fff!important;}
         #${OVERLAY_ID}[data-theme="white"] .bm-top{background:#fff!important;}
         #${OVERLAY_ID}[data-theme="white"] .bm-card{background:#fff!important;}
         #${OVERLAY_ID}[data-theme="white"] .bm-title,
         #${OVERLAY_ID}[data-theme="white"] .bm-theme,
         #${OVERLAY_ID}[data-theme="white"] #bm-q{color:#000!important;}
         #${OVERLAY_ID}[data-theme="white"] #bm-q{background:#fff!important;}
-        #${OVERLAY_ID}[data-theme="white"] .bm-pk-h,
-        #${OVERLAY_ID}[data-theme="white"] .bm-pk-b:not(.bm-pk-cur){color:#000!important;}
+        #${OVERLAY_ID}[data-theme="white"] .bm-pk{background:#e0f2fe!important;border:1px solid #7dd3fc!important;}
+        #${OVERLAY_ID}[data-theme="white"] .bm-pk-h{background:#bae6fd!important;color:#000!important;border-color:#7dd3fc!important;}
+        #${OVERLAY_ID}[data-theme="white"] .bm-pk-b:not(.bm-pk-cur){background:#e0f2fe!important;color:#000!important;border-color:#bae6fd!important;}
+        #${OVERLAY_ID}[data-theme="white"] .bm-pk-b.bm-pk-cur{background:#0284c7!important;color:#fff!important;}
+
+        @keyframes bmBusPulse {
+          0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.7); }
+          50% { box-shadow: 0 0 0 7px rgba(250, 204, 21, 0); }
+        }
+        #${OVERLAY_ID} .bm-lm-card {
+          width: 100%;
+          max-width: 900px;
+          height: 84vh;
+          max-height: 820px;
+          border-radius: 16px;
+          overflow: hidden;
+          display: flex;
+          flex-direction: column;
+          box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+          background: #f8fafc;
+          color: #0f172a;
+          border: 2px solid #0284c7;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-lm-card {
+          background: #0b1120;
+          color: #f1f5f9;
+          border-color: #38bdf8;
+        }
+        #${OVERLAY_ID} .bm-lm-head {
+          flex: 0 0 auto;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding: 12px 14px;
+          background: linear-gradient(135deg, #0284c7, #0052cc);
+          color: #fff;
+        }
+        #${OVERLAY_ID} .bm-lm-bar {
+          flex: 0 0 auto;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 8px;
+          padding: 8px 14px;
+          background: #e0f2fe;
+          border-bottom: 1px solid #bae6fd;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-lm-bar {
+          background: #0f172a;
+          border-bottom-color: #1e293b;
+        }
+        #${OVERLAY_ID} .bm-lm-tabs {
+          display: inline-flex;
+          gap: 4px;
+          background: rgba(15, 23, 42, 0.08);
+          padding: 3px;
+          border-radius: 999px;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-lm-tabs {
+          background: rgba(148, 163, 184, 0.14);
+        }
+        #${OVERLAY_ID} .bm-lm-tab {
+          border: none;
+          background: transparent;
+          color: #334155;
+          font-size: 12px;
+          font-weight: 700;
+          padding: 4px 11px;
+          border-radius: 999px;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-lm-tab {
+          color: #94a3b8;
+        }
+        #${OVERLAY_ID} .bm-lm-tab.active {
+          background: #0284c7;
+          color: #fff;
+          box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35);
+        }
+        #${OVERLAY_ID} .bm-lm-stats {
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 6px;
+          font-size: 11.5px;
+          font-weight: 700;
+        }
+        #${OVERLAY_ID} .bm-lm-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          padding: 3px 9px;
+          border-radius: 999px;
+          background: #fff;
+          color: #0f172a;
+          border: 1px solid #bae6fd;
+          white-space: nowrap;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-lm-pill {
+          background: #1e293b;
+          color: #e2e8f0;
+          border-color: #334155;
+        }
+        #${OVERLAY_ID} .bm-lm-body {
+          flex: 1 1 auto;
+          min-height: 0;
+          overflow-y: auto;
+          -webkit-overflow-scrolling: touch;
+          padding: 16px 14px 24px;
+        }
+        /* Serpentine (wide) */
+        #${OVERLAY_ID} .bm-sn-row {
+          position: relative;
+          display: grid;
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+          padding: 44px 10px 26px;
+        }
+        #${OVERLAY_ID} .bm-sn-line {
+          position: absolute;
+          top: 52px;
+          left: 10%;
+          right: 10%;
+          height: 8px;
+          border-radius: 999px;
+          z-index: 0;
+        }
+        #${OVERLAY_ID} .bm-sn-uturn {
+          position: absolute;
+          top: 52px;
+          bottom: -56px;
+          width: 26px;
+          border: 8px solid #0284c7;
+          z-index: 0;
+          pointer-events: none;
+        }
+        #${OVERLAY_ID} .bm-sn-uturn.right {
+          right: 10%;
+          margin-right: -22px;
+          border-left: none;
+          border-radius: 0 28px 28px 0;
+        }
+        #${OVERLAY_ID} .bm-sn-uturn.left {
+          left: 10%;
+          margin-left: -22px;
+          border-right: none;
+          border-radius: 28px 0 0 28px;
+        }
+        #${OVERLAY_ID} .bm-sn-cell {
+          position: relative;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          z-index: 1;
+          min-width: 0;
+          padding: 0 4px;
+        }
+        #${OVERLAY_ID} .bm-sn-buses {
+          position: absolute;
+          bottom: calc(100% + 4px);
+          left: 50%;
+          transform: translateX(-50%);
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 3px;
+          z-index: 3;
+        }
+        #${OVERLAY_ID} .bm-sn-node {
+          width: 16px;
+          height: 16px;
+          border-radius: 50%;
+          background: #fff;
+          border: 3.5px solid #2563eb;
+          box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+          flex-shrink: 0;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-sn-node {
+          background: #0f172a;
+        }
+        #${OVERLAY_ID} .bm-sn-node.dn { border-color: #059669; box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.2); }
+        #${OVERLAY_ID} .bm-sn-node.turn { width: 20px; height: 20px; margin-top: -2px; border-color: #f59e0b; background: #fef3c7; }
+        #${OVERLAY_ID} .bm-sn-node.active { transform: scale(1.22); }
+        #${OVERLAY_ID} .bm-sn-name {
+          margin-top: 8px;
+          font-size: 11.5px;
+          font-weight: 700;
+          text-align: center;
+          line-height: 1.28;
+          color: #1e293b;
+          word-break: keep-all;
+          overflow-wrap: anywhere;
+          max-width: 100%;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-sn-name { color: #cbd5e1; }
+        #${OVERLAY_ID} .bm-sn-turn-tag {
+          margin-top: 3px;
+          padding: 1px 6px;
+          border-radius: 999px;
+          background: #f59e0b;
+          color: #000;
+          font-size: 9.5px;
+          font-weight: 800;
+        }
+        /* Bus chip */
+        #${OVERLAY_ID} .bm-bus-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 3px;
+          padding: 3px 7px;
+          border-radius: 8px;
+          font-size: 11.5px;
+          font-weight: 800;
+          color: #fff;
+          background: linear-gradient(135deg, #2563eb, #1d4ed8);
+          border: 1.5px solid rgba(255,255,255,0.45);
+          box-shadow: 0 4px 10px rgba(0, 0, 0, 0.28);
+          cursor: pointer;
+          white-space: nowrap;
+          line-height: 1.1;
+          transition: transform 0.12s ease;
+        }
+        #${OVERLAY_ID} .bm-bus-chip:hover { transform: scale(1.06); }
+        #${OVERLAY_ID} .bm-bus-chip.dn {
+          background: linear-gradient(135deg, #10b981, #047857);
+        }
+        #${OVERLAY_ID} .bm-bus-chip.mine {
+          background: linear-gradient(135deg, #facc15, #f59e0b);
+          color: #0f172a;
+          border-color: #b45309;
+          animation: bmBusPulse 1.8s infinite;
+        }
+        #${OVERLAY_ID} .bm-low-tag {
+          padding: 1px 4px;
+          border-radius: 4px;
+          background: rgba(255,255,255,0.92);
+          color: #0369a1;
+          font-size: 9.5px;
+          font-weight: 900;
+          line-height: 1.1;
+        }
+        #${OVERLAY_ID} .bm-bus-chip.dn .bm-low-tag { color: #047857; }
+        #${OVERLAY_ID} .bm-bus-chip.mine .bm-low-tag { background: #0f172a; color: #fde047; }
+        /* Vertical timeline (mobile) */
+        #${OVERLAY_ID} .bm-vt-list {
+          display: flex;
+          flex-direction: column;
+        }
+        #${OVERLAY_ID} .bm-vt-item {
+          position: relative;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          padding: 11px 10px 11px 32px;
+          border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+          min-height: 46px;
+        }
+        #${OVERLAY_ID} .bm-vt-item.has-bus {
+          background: rgba(37, 99, 235, 0.08);
+          border-radius: 8px;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-vt-item.has-bus {
+          background: rgba(56, 189, 248, 0.11);
+        }
+        #${OVERLAY_ID} .bm-vt-item.turn-row {
+          background: rgba(245, 158, 11, 0.14);
+          border-radius: 8px;
+        }
+        #${OVERLAY_ID} .bm-vt-spine {
+          position: absolute;
+          left: 13px;
+          top: 0;
+          bottom: 0;
+          width: 4px;
+          background: #2563eb;
+        }
+        #${OVERLAY_ID} .bm-vt-spine.dn { background: #059669; }
+        #${OVERLAY_ID} .bm-vt-node {
+          position: absolute;
+          left: 8px;
+          top: 50%;
+          transform: translateY(-50%);
+          width: 14px;
+          height: 14px;
+          border-radius: 50%;
+          background: #fff;
+          border: 3px solid #2563eb;
+          z-index: 2;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-vt-node { background: #0f172a; }
+        #${OVERLAY_ID} .bm-vt-node.dn { border-color: #059669; }
+        #${OVERLAY_ID} .bm-vt-node.turn { border-color: #f59e0b; background: #fef3c7; width: 16px; height: 16px; left: 7px; }
+        #${OVERLAY_ID} .bm-vt-name-wrap {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          min-width: 0;
+          flex: 1 1 auto;
+        }
+        #${OVERLAY_ID} .bm-vt-name {
+          font-size: 13.5px;
+          font-weight: 700;
+          color: #0f172a;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-vt-name { color: #f1f5f9; }
+        #${OVERLAY_ID} .bm-vt-buses {
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          justify-content: flex-end;
+          gap: 4px;
+          flex-shrink: 0;
+        }
+        #${OVERLAY_ID} .bm-lm-empty {
+          padding: 36px 16px;
+          text-align: center;
+          font-size: 13.5px;
+          opacity: 0.78;
+        }
+        #${OVERLAY_ID} #bm-line-btn {
+          height: 34px;
+          padding: 0 clamp(7px, 2.2vw, 10px);
+          border-radius: 8px;
+          font-size: clamp(12.5px, 3vw, 14px);
+          font-weight: 800;
+          cursor: pointer;
+          flex-shrink: 0;
+          white-space: nowrap;
+          border: 1px solid #7dd3fc;
+          background: #e0f2fe;
+          color: #0369a1;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] #bm-line-btn {
+          background: #0c4a6e !important;
+          color: #bae6fd !important;
+          border-color: #38bdf8 !important;
+        }
+        @media (max-width: 420px) {
+          #${OVERLAY_ID} #bm-only,
+          #${OVERLAY_ID} #bm-line-btn,
+          #${OVERLAY_ID} #bm-map {
+            padding: 0 7px;
+            font-size: 12px;
+          }
+        }
+
       </style>
       <div class="bm-top">
         <div class="bm-top-inner">
@@ -668,15 +1042,16 @@
           </div>
           <div class="bm-hrow bm-hrow-3">
             <input id="bm-q" type="text" placeholder="회차·시간·차량·승무원·정류소 검색">
-            <button id="bm-only" type="button">시간간격</button>
+            <button id="bm-only" type="button">도착시간</button>
             <button id="bm-jump" type="button">다음출발</button>
+            <button id="bm-line-btn" type="button">노선도</button>
             <button id="bm-map" type="button">버스위치</button>
           </div>
         </div>
       </div>
       <div class="bm-body">
         <div class="bm-card" style="flex:1 1 auto;min-height:0;display:flex;flex-direction:column;background:#fff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
-          <div class="bm-grid-cols" style="flex:0 0 auto;background:#bae6fd;border-bottom:1px solid #7dd3fc;font-weight:800;font-size:14px;color:#000;text-align:center;">
+          <div class="bm-grid-cols" style="flex:0 0 auto;background:#e2e8f0;border-bottom:1px solid #cbd5e1;font-weight:800;font-size:14px;color:#000;text-align:center;">
             <div style="padding:10px 2px;">회차</div>
             <div style="padding:10px 2px;">출발시간</div>
             <div style="padding:10px 2px;">차량번호</div>
@@ -699,6 +1074,7 @@
     const toastEl = wrap.querySelector("#bm-toast");
     const countdownEl = wrap.querySelector("#bm-countdown");
     const adminBtnEl = wrap.querySelector("#bm-admin-btn");
+    const creditEl = wrap.querySelector(".bm-credit");
     const updateBannerEl = wrap.querySelector("#bm-update-banner");
     const updateTextEl = wrap.querySelector("#bm-update-text");
     const updateBtnEl = wrap.querySelector("#bm-update-btn");
@@ -916,27 +1292,41 @@
           turnaroundIdx = Number.isFinite(bidx) ? bidx : idx;
         }
       });
-      const buses = items
-        .map((it, idx) => {
-          const lat = parseFloat(xmlText(it, ["lat", "gpsy", "gpslati", "nodey", "y"]));
-          const lng = parseFloat(xmlText(it, ["lin", "lon", "gpsx", "lng", "gpslong", "nodex", "x"]));
-          const carNo = xmlText(it, ["carno", "vehicleno", "busno"]);
-          const stopNm = xmlText(it, ["bstopnm", "nodenm", "stopname"]);
-          const gpsYm = xmlText(it, ["gpsym", "gpstm"]);
-          const bidxRaw = parseInt(xmlText(it, ["bstopidx"]), 10);
-          const bidx = Number.isFinite(bidxRaw) ? bidxRaw : idx;
-          let dir = "";
-          if (turnaroundIdx >= 0) {
-            dir = bidx <= turnaroundIdx ? "상행" : "하행";
-          }
-          const hasCoord = Number.isFinite(lat) && Number.isFinite(lng) && lat > 30 && lng > 120;
-          return { lat, lng, carNo, stopNm, gpsYm, dir, hasCoord };
-        })
-        .filter((x) => x.carNo || x.hasCoord);
+      const stopMap = new Map();
+      const buses = [];
+      items.forEach((it, idx) => {
+        const lat = parseFloat(xmlText(it, ["lat", "gpsy", "gpslati", "nodey", "y"]));
+        const lng = parseFloat(xmlText(it, ["lin", "lon", "gpsx", "lng", "gpslong", "nodex", "x"]));
+        const carNo = xmlText(it, ["carno", "vehicleno", "busno"]);
+        const stopNm = xmlText(it, ["bstopnm", "nodenm", "stopname"]);
+        const gpsYm = xmlText(it, ["gpsym", "gpstm"]);
+        const rp = xmlText(it, ["rpoint"]).toUpperCase();
+        const isTurnaround = rp === "1" || rp === "Y" || (Boolean(rp) && rp !== "0" && Number(rp) > 0);
+        const lowRaw = xmlText(it, ["lowplate", "lowbus"]).toUpperCase();
+        const isLowFloor = lowRaw === "1" || lowRaw === "Y" || lowRaw === "TRUE";
+        const bidxRaw = parseInt(xmlText(it, ["bstopidx"]), 10);
+        const bidx = Number.isFinite(bidxRaw) ? bidxRaw : idx;
+        let dir = "";
+        if (turnaroundIdx >= 0) {
+          dir = bidx <= turnaroundIdx ? "상행" : "하행";
+        }
+        const hasCoord = Number.isFinite(lat) && Number.isFinite(lng) && lat > 30 && lng > 120;
+        if (!stopMap.has(bidx)) {
+          stopMap.set(bidx, { bstopidx: bidx, stopNm, dir, isTurnaround, buses: [] });
+        } else if (isTurnaround) {
+          stopMap.get(bidx).isTurnaround = true;
+        }
+        if (carNo || hasCoord) {
+          const busObj = { lat, lng, carNo, stopNm, gpsYm, dir, hasCoord, isLowFloor, bstopidx: bidx };
+          buses.push(busObj);
+          stopMap.get(bidx).buses.push(busObj);
+        }
+      });
+      const stops = Array.from(stopMap.values()).sort((a, b) => a.bstopidx - b.bstopidx);
       const sampleTags = items[0]
         ? Array.from(items[0].children).map((c) => c.localName || c.tagName).slice(0, 12).join(",")
         : "";
-      return { buses, rawCount: items.length, sampleTags };
+      return { buses, stops, rawCount: items.length, sampleTags };
     };
 
     const findBusPosition = (busNo, buses = liveBuses) => {
@@ -998,6 +1388,252 @@
       return `https://map.kakao.com/link/map/${encodeURIComponent(label)},${b.lat},${b.lng}`;
     };
 
+
+    let lineModalTimer = null;
+    const closeLineModal = () => {
+      if (lineModalTimer) {
+        clearInterval(lineModalTimer);
+        lineModalTimer = null;
+      }
+      const old = wrap.querySelector("#bm-line-modal");
+      if (old) old.remove();
+    };
+
+    const openRouteLineModal = async () => {
+      closeLineModal();
+      const routeNo = (data.route || DEFAULT_ROUTE).replace(/번\s*$/, "").trim();
+      const myBusRaw = getCurrentUserBus(data.rows);
+      const myDigits = String(myBusRaw || "").replace(/\D/g, "");
+      const myShort = myDigits.length >= 4 ? myDigits.slice(-4) : myDigits;
+      let activeDirFilter = "all";
+      let cachedStops = [];
+      let cachedBuses = [];
+      let isLineFetching = false;
+
+      const modal = document.createElement("div");
+      modal.id = "bm-line-modal";
+      modal.style.cssText =
+        "position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:10px;";
+      modal.innerHTML = `
+        <div class="bm-lm-card">
+          <div class="bm-lm-head">
+            <span style="padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.22);font-size:13px;font-weight:900;letter-spacing:.02em;">${esc(routeNo)}번</span>
+            <strong style="font-size:15px;margin-right:auto;white-space:nowrap;">실시간 노선도</strong>
+            <button id="bm-lm-mine" type="button" style="display:none;height:28px;padding:0 10px;border:none;border-radius:999px;background:#facc15;color:#0f172a;font-size:12px;font-weight:900;cursor:pointer;white-space:nowrap;">내 버스</button>
+            <button id="bm-lm-refresh" type="button" style="height:28px;padding:0 10px;border:1px solid rgba(255,255,255,.45);border-radius:8px;background:rgba(255,255,255,.16);color:#fff;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">새로고침</button>
+            <button id="bm-lm-close" type="button" style="height:28px;padding:0 10px;border:none;border-radius:8px;background:rgba(15,23,42,.65);color:#fff;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">닫기</button>
+          </div>
+          <div class="bm-lm-bar">
+            <div class="bm-lm-tabs">
+              <button type="button" class="bm-lm-tab active" data-dir="all">전체</button>
+              <button type="button" class="bm-lm-tab" data-dir="상행">상행</button>
+              <button type="button" class="bm-lm-tab" data-dir="하행">하행</button>
+            </div>
+            <div class="bm-lm-stats" id="bm-lm-stats">
+              <span class="bm-lm-pill">불러오는 중…</span>
+            </div>
+          </div>
+          <div class="bm-lm-body" id="bm-lm-body">
+            <div class="bm-lm-empty">실시간 노선 데이터를 불러오는 중입니다…</div>
+          </div>
+        </div>
+      `;
+      modal.addEventListener("click", (e) => {
+        if (e.target === modal) closeLineModal();
+      });
+      wrap.appendChild(modal);
+
+      const statsEl = modal.querySelector("#bm-lm-stats");
+      const bodyEl = modal.querySelector("#bm-lm-body");
+      const mineBtn = modal.querySelector("#bm-lm-mine");
+      const tabBtns = Array.from(modal.querySelectorAll(".bm-lm-tab"));
+
+      const isMyBusItem = (b) => {
+        if (!myBusRaw) return false;
+        const c = String(b.carNo || "").trim();
+        const cd = c.replace(/\D/g, "");
+        return Boolean(
+          (c && (c === myBusRaw || c.includes(myBusRaw))) ||
+          (myShort && cd && (cd.endsWith(myShort) || cd.includes(myShort)))
+        );
+      };
+
+      const renderBusChip = (b) => {
+        const shortNo = (b.carNo || "").replace(/\D/g, "").slice(-4) || b.carNo || "버스";
+        const mine = isMyBusItem(b);
+        const cls = `bm-bus-chip${b.dir === "하행" ? " dn" : ""}${mine ? " mine" : ""}`;
+        const lowHtml = b.isLowFloor ? `<span class="bm-low-tag">저상</span>` : "";
+        const title = `${b.carNo || shortNo}${b.isLowFloor ? " (저상)" : ""}${b.dir ? ` · ${b.dir}` : ""}${b.stopNm ? ` · ${b.stopNm}` : ""}`;
+        return `<button type="button" class="${cls}" data-car="${esc(b.carNo || shortNo)}" data-mine="${mine ? "1" : "0"}" title="${esc(title)}">${lowHtml}<span>${esc(shortNo)}</span></button>`;
+      };
+
+      const renderDiagram = () => {
+        if (!document.getElementById("bm-line-modal")) return;
+        const filteredStops = cachedStops.filter((st) => {
+          if (activeDirFilter === "all") return true;
+          return st.dir === activeDirFilter || st.isTurnaround;
+        });
+
+        if (!filteredStops.length) {
+          bodyEl.innerHTML = `<div class="bm-lm-empty">표시할 정류소 정보가 없습니다.</div>`;
+          return;
+        }
+
+        const hasMine = cachedBuses.some(isMyBusItem);
+        mineBtn.style.display = hasMine ? "inline-flex" : "none";
+
+        const isWide = window.innerWidth >= 560 && modal.querySelector(".bm-lm-card").clientWidth >= 540;
+        if (isWide) {
+          const PER_ROW = 5;
+          let html = "";
+          for (let i = 0; i < filteredStops.length; i += PER_ROW) {
+            const chunk = filteredStops.slice(i, i + PER_ROW);
+            const rowIdx = Math.floor(i / PER_ROW);
+            const isRev = rowIdx % 2 === 1;
+            const rowStops = isRev ? [...chunk].reverse() : chunk;
+            const hasNextRow = i + PER_ROW < filteredStops.length;
+            const firstDir = chunk[0]?.dir || "상행";
+            const lastDir = chunk[chunk.length - 1]?.dir || firstDir;
+            const lineColor =
+              firstDir === "하행"
+                ? "#059669"
+                : lastDir === "하행"
+                ? "linear-gradient(90deg,#2563eb 0%,#f59e0b 50%,#059669 100%)"
+                : "#2563eb";
+            const uturnColor = lastDir === "하행" ? "#059669" : "#2563eb";
+            const uturnHtml = hasNextRow
+              ? `<div class="bm-sn-uturn ${isRev ? "left" : "right"}" style="border-color:${uturnColor};"></div>`
+              : "";
+            const cells = [];
+            if (isRev && chunk.length < PER_ROW) {
+              for (let k = 0; k < PER_ROW - chunk.length; k++) {
+                cells.push(`<div></div>`);
+              }
+            }
+            rowStops.forEach((st) => {
+              const busesHtml = st.buses.length
+                ? `<div class="bm-sn-buses">${st.buses.map(renderBusChip).join("")}</div>`
+                : "";
+              const nodeCls = `bm-sn-node${st.isTurnaround ? " turn" : st.dir === "하행" ? " dn" : ""}${st.buses.length ? " active" : ""}`;
+              const turnTag = st.isTurnaround ? `<span class="bm-sn-turn-tag">회차</span>` : "";
+              cells.push(`
+                <div class="bm-sn-cell">
+                  ${busesHtml}
+                  <div class="${nodeCls}"></div>
+                  <div class="bm-sn-name">${esc(st.stopNm || "-")}</div>
+                  ${turnTag}
+                </div>
+              `);
+            });
+            html += `<div class="bm-sn-row"><div class="bm-sn-line" style="background:${lineColor};"></div>${uturnHtml}${cells.join("")}</div>`;
+          }
+          bodyEl.innerHTML = html;
+        } else {
+          const rowsHtml = filteredStops
+            .map((st, idx) => {
+              const isDn = st.dir === "하행";
+              const nodeCls = `bm-vt-node${st.isTurnaround ? " turn" : isDn ? " dn" : ""}`;
+              const itemCls = `bm-vt-item${st.buses.length ? " has-bus" : ""}${st.isTurnaround ? " turn-row" : ""}`;
+              const spineStyle =
+                idx === 0
+                  ? "top:50%;"
+                  : idx === filteredStops.length - 1
+                  ? "bottom:50%;"
+                  : "";
+              const turnTag = st.isTurnaround
+                ? `<span class="bm-sn-turn-tag" style="margin-top:0;flex-shrink:0;">회차</span>`
+                : "";
+              const busesHtml = st.buses.length
+                ? `<div class="bm-vt-buses">${st.buses.map(renderBusChip).join("")}</div>`
+                : "";
+              return `
+                <div class="${itemCls}">
+                  <div class="bm-vt-spine${isDn ? " dn" : ""}" style="${spineStyle}"></div>
+                  <div class="${nodeCls}"></div>
+                  <div class="bm-vt-name-wrap">
+                    <span class="bm-vt-name">${esc(st.stopNm || "-")}</span>
+                    ${turnTag}
+                  </div>
+                  ${busesHtml}
+                </div>
+              `;
+            })
+            .join("");
+          bodyEl.innerHTML = `<div class="bm-vt-list">${rowsHtml}</div>`;
+        }
+
+        bodyEl.querySelectorAll(".bm-bus-chip").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const car = btn.getAttribute("data-car") || "";
+            if (car) openBimsMap(car);
+          });
+        });
+      };
+
+      const loadLineData = async () => {
+        if (isLineFetching) return;
+        const key = getBimsKey();
+        if (!key) {
+          bodyEl.innerHTML = `<div class="bm-lm-empty">공공데이터포털 BIMS 인증키가 없습니다.</div>`;
+          return;
+        }
+        isLineFetching = true;
+        try {
+          const lineId = await fetchRouteLineId(routeNo, key);
+          if (!lineId || !document.getElementById("bm-line-modal")) return;
+          const res = await fetchBusPositions(lineId, key);
+          if (!document.getElementById("bm-line-modal")) return;
+          cachedStops = res.stops || [];
+          cachedBuses = res.buses || [];
+          liveBuses = cachedBuses;
+          liveBusesRoute = routeNo;
+          render();
+
+          const upCnt = cachedBuses.filter((b) => b.dir === "상행").length;
+          const dnCnt = cachedBuses.filter((b) => b.dir === "하행").length;
+          const lowCnt = cachedBuses.filter((b) => b.isLowFloor).length;
+          const nowStr = new Date().toLocaleTimeString("ko-KR", { hour12: false });
+          statsEl.innerHTML = `
+            <span class="bm-lm-pill">운행 <b>${cachedBuses.length}</b>대</span>
+            <span class="bm-lm-pill" style="color:#2563eb;">상행 ${upCnt}</span>
+            <span class="bm-lm-pill" style="color:#059669;">하행 ${dnCnt}</span>
+            ${lowCnt ? `<span class="bm-lm-pill" style="color:#0284c7;">저상 ${lowCnt}</span>` : ""}
+            <span class="bm-lm-pill" style="opacity:.8;">${esc(nowStr)}</span>
+          `;
+          renderDiagram();
+        } catch (err) {
+          if (!document.getElementById("bm-line-modal")) return;
+          statsEl.innerHTML = `<span class="bm-lm-pill" style="color:#ef4444;">조회 실패</span>`;
+          if (!cachedStops.length) {
+            bodyEl.innerHTML = `<div class="bm-lm-empty">노선도 조회 실패: ${esc(err.message || err)}</div>`;
+          }
+        } finally {
+          isLineFetching = false;
+        }
+      };
+
+      tabBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeDirFilter = btn.getAttribute("data-dir") || "all";
+          tabBtns.forEach((b) => b.classList.toggle("active", b === btn));
+          renderDiagram();
+        });
+      });
+
+      mineBtn.addEventListener("click", () => {
+        const el = bodyEl.querySelector('.bm-bus-chip[data-mine="1"]');
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+        else toast("현재 노선도에 내 버스가 없습니다");
+      });
+
+      modal.querySelector("#bm-lm-refresh").addEventListener("click", loadLineData);
+      modal.querySelector("#bm-lm-close").addEventListener("click", closeLineModal);
+
+      await loadLineData();
+      lineModalTimer = setInterval(loadLineData, 10000);
+    };
+
     const closeMapModal = () => {
       if (mapPollTimer) {
         clearInterval(mapPollTimer);
@@ -1020,7 +1656,7 @@
         "position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,.65);display:flex;align-items:center;justify-content:center;padding:12px;";
       const dk = theme === "dark";
       modal.innerHTML = `
-        <div style="width:100%;max-width:720px;height:78vh;background:${dk ? "#111827" : "#fff"};color:${dk ? "#f1f5f9" : "#0f172a"};border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 12px 32px rgba(0,0,0,.35);">
+        <div style="width:100%;max-width:720px;height:78vh;background:${dk ? "#111827" : "#fff"};color:${dk ? "#f1f5f9" : "#0f172a"};border:2px solid ${dk ? "#3b82f6" : "#0052cc"};border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 12px 32px rgba(0,0,0,.35);">
           <div style="flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid ${dk ? "#1f2937" : "#e2e8f0"};flex-wrap:wrap;">
             <strong style="font-size:14px;margin-right:auto;">${esc(routeNo)}번 실시간 위치${targetBus ? ` · ${esc(targetBus)}` : ""}</strong>
             <button id="bm-map-key" type="button" style="display:none;height:28px;padding:0 9px;border:1px solid #cbd5e1;background:${dk ? "#1f2937" : "#f8fafc"};color:${dk ? "#e2e8f0" : "#0f172a"};border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">API키</button>
@@ -1581,11 +2217,160 @@
       return "";
     };
 
-    const isAdminUser = (liveRows = data.rows) => getLoginId(liveRows) === ADMIN_ID;
+    let adminPinVerified = false;
+    try {
+      adminPinVerified = sessionStorage.getItem(SESSION_ADMIN_PIN_KEY) === "1";
+    } catch (e) {}
 
-    const updateAdminBtnVisibility = (liveRows = data.rows) => {
+    const isAdminUser = () => adminPinVerified;
+
+    const updateAdminBtnVisibility = () => {
       if (!adminBtnEl) return;
-      adminBtnEl.style.display = isAdminUser(liveRows) ? "inline-flex" : "none";
+      adminBtnEl.style.display = isAdminUser() ? "inline-flex" : "none";
+    };
+
+    const matchPinValue = (dbVal, targetPin, depth = 0) => {
+      if (dbVal === null || typeof dbVal === "undefined" || depth > 4) return false;
+      if (typeof dbVal === "string" || typeof dbVal === "number") {
+        return String(dbVal).trim() === targetPin;
+      }
+      if (Array.isArray(dbVal)) {
+        return dbVal.some((item) => matchPinValue(item, targetPin, depth + 1));
+      }
+      if (typeof dbVal === "object") {
+        for (const [k, v] of Object.entries(dbVal)) {
+          if (String(k).trim() === targetPin && v === true) return true;
+          if (matchPinValue(v, targetPin, depth + 1)) return true;
+        }
+      }
+      return false;
+    };
+
+    const unwrapFirestoreValue = (v) => {
+      if (!v || typeof v !== "object") return null;
+      if ("stringValue" in v) return v.stringValue;
+      if ("integerValue" in v) return String(v.integerValue);
+      if ("doubleValue" in v) return String(v.doubleValue);
+      if ("booleanValue" in v) return v.booleanValue;
+      if ("nullValue" in v) return null;
+      if (v.arrayValue && Array.isArray(v.arrayValue.values)) {
+        return v.arrayValue.values.map(unwrapFirestoreValue);
+      }
+      if (v.mapValue && v.mapValue.fields) {
+        const out = {};
+        for (const [k, fv] of Object.entries(v.mapValue.fields)) {
+          out[k] = unwrapFirestoreValue(fv);
+        }
+        return out;
+      }
+      return null;
+    };
+
+    const verifyAdminPinWithDb = async (pinCode) => {
+      const cleanPin = String(pinCode || "").trim();
+      const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/${FIRESTORE_PIN_DOC_PATH}?key=${encodeURIComponent(FIREBASE_API_KEY)}&t=${Date.now()}`;
+      const resText = await gmGetText(url);
+      let json;
+      try {
+        json = JSON.parse(resText);
+      } catch (e) {
+        throw new Error("Firestore 응답 JSON 파싱 실패");
+      }
+      if (json && json.error) {
+        throw new Error(json.error.message || String(json.error.status || "Firestore 오류"));
+      }
+      const rawField = json?.fields?.[FIRESTORE_PIN_FIELD];
+      if (typeof rawField === "undefined") {
+        return { matched: false, msg: "config/SECRET_CODE 문서에 PIN_CODE 필드가 없습니다." };
+      }
+      const pinVal = unwrapFirestoreValue(rawField);
+      return { matched: matchPinValue(pinVal, cleanPin), msg: "" };
+    };
+
+    const closeAdminPinModal = () => {
+      const old = wrap.querySelector("#bm-pin-modal");
+      if (old) old.remove();
+    };
+
+    const openAdminPinModal = () => {
+      if (adminPinVerified) {
+        updateAdminBtnVisibility();
+        toast("이미 관리자 버튼이 활성화되어 있습니다");
+        return;
+      }
+      closeAdminPinModal();
+      const dk = theme === "dark";
+      const modal = document.createElement("div");
+      modal.id = "bm-pin-modal";
+      modal.style.cssText =
+        "position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,.65);display:flex;align-items:center;justify-content:center;padding:16px;";
+      modal.innerHTML = `
+        <div style="width:100%;max-width:320px;background:${dk ? "#111827" : "#fff"};color:${dk ? "#f1f5f9" : "#0f172a"};border:1px solid ${dk ? "#334155" : "#e2e8f0"};border-radius:14px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.35);">
+          <div style="padding:14px 16px 10px;font-size:15px;font-weight:800;border-bottom:1px solid ${dk ? "#1f2937" : "#e2e8f0"};">관리자 PIN 인증</div>
+          <form id="bm-pin-form" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;">
+            <input id="bm-pin-input" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN_CODE 입력" style="width:100%;height:38px;padding:0 12px;border:1px solid ${dk ? "#475569" : "#cbd5e1"};border-radius:8px;background:${dk ? "#0f172a" : "#fff"};color:${dk ? "#f8fafc" : "#0f172a"};font-size:16px;outline:none;touch-action:manipulation;">
+            <div id="bm-pin-err" style="min-height:16px;font-size:12px;font-weight:600;color:#ef4444;"></div>
+            <div style="display:flex;gap:8px;justify-content:flex-end;">
+              <button id="bm-pin-cancel" type="button" style="height:34px;padding:0 14px;border:1px solid ${dk ? "#475569" : "#cbd5e1"};background:${dk ? "#1f2937" : "#f8fafc"};color:${dk ? "#e2e8f0" : "#334155"};border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;">취소</button>
+              <button id="bm-pin-submit" type="submit" style="height:34px;padding:0 16px;border:none;background:#0052cc;color:#fff;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;">확인</button>
+            </div>
+          </form>
+        </div>
+      `;
+      modal.addEventListener("click", (e) => {
+        if (e.target === modal) closeAdminPinModal();
+      });
+      wrap.appendChild(modal);
+
+      const formEl = modal.querySelector("#bm-pin-form");
+      const inputEl = modal.querySelector("#bm-pin-input");
+      const errEl = modal.querySelector("#bm-pin-err");
+      const cancelBtn = modal.querySelector("#bm-pin-cancel");
+      const submitBtn = modal.querySelector("#bm-pin-submit");
+
+      cancelBtn.addEventListener("click", closeAdminPinModal);
+      inputEl.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeAdminPinModal();
+      });
+
+      formEl.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const pin = (inputEl.value || "").trim();
+        if (!pin) {
+          errEl.textContent = "PIN_CODE를 입력해주세요.";
+          inputEl.focus();
+          return;
+        }
+        errEl.textContent = "";
+        submitBtn.disabled = true;
+        submitBtn.textContent = "확인 중…";
+        try {
+          const result = await verifyAdminPinWithDb(pin);
+          if (!document.getElementById("bm-pin-modal")) return;
+          if (result.matched) {
+            adminPinVerified = true;
+            try {
+              sessionStorage.setItem(SESSION_ADMIN_PIN_KEY, "1");
+            } catch (err) {}
+            updateAdminBtnVisibility();
+            closeAdminPinModal();
+            toast("관리자 버튼이 활성화되었습니다");
+          } else {
+            errEl.textContent = result.msg || "PIN_CODE가 일치하지 않습니다.";
+            inputEl.select();
+          }
+        } catch (err) {
+          if (!document.getElementById("bm-pin-modal")) return;
+          errEl.textContent = `DB 확인 실패: ${(err && err.message) ? err.message : err}`;
+        } finally {
+          if (document.getElementById("bm-pin-modal")) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "확인";
+          }
+        }
+      });
+
+      setTimeout(() => inputEl.focus(), 20);
     };
 
     const getCurrentUserBus = (liveRows = data.rows) => {
@@ -1594,6 +2379,66 @@
       if (nextInfo && nextInfo.row && nextInfo.row.bus) return nextInfo.row.bus.trim();
       const hlRow = liveRows.find((r) => r.hl && (r.bus || "").trim());
       return hlRow ? hlRow.bus.trim() : "";
+    };
+
+    const isSameBusNo = (a, b) => {
+      const sa = String(a || "").trim();
+      const sb = String(b || "").trim();
+      if (!sa || !sb || sa === "-" || sb === "-") return false;
+      if (sa === sb || sa.includes(sb) || sb.includes(sa)) return true;
+      const da = sa.replace(/\D/g, "");
+      const db = sb.replace(/\D/g, "");
+      if (da.length >= 4 && db.length >= 4) {
+        return da.slice(-4) === db.slice(-4);
+      }
+      return false;
+    };
+
+    const findDriverByBus = (busNo, liveRows = data.rows) => {
+      if (!liveRows || !liveRows.length) return "";
+      const hlMatch = liveRows.find((r) => r.hl && (r.driver || "").trim() && isSameBusNo(r.bus, busNo));
+      return hlMatch ? hlMatch.driver.trim() : "";
+    };
+
+    const getCurrentUserDriver = (liveRows = data.rows) => {
+      if (!liveRows || !liveRows.length) return "";
+      const myBus = getCurrentUserBus(liveRows);
+      if (!myBus) return "";
+      const hlByBus = liveRows.find((r) => r.hl && (r.driver || "").trim() && isSameBusNo(r.bus, myBus));
+      return hlByBus ? hlByBus.driver.trim() : "";
+    };
+
+    const fmtAdminDateTime = (raw) => {
+      if (!raw) return "-";
+      const s = String(raw).trim();
+      if (!s || s === "-") return "-";
+      let d = null;
+      const isoMatch = s.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})[\sT](\d{1,2}):(\d{2})(?::(\d{2}))?/);
+      if (isoMatch) {
+        d = new Date(
+          Number(isoMatch[1]),
+          Number(isoMatch[2]) - 1,
+          Number(isoMatch[3]),
+          Number(isoMatch[4]),
+          Number(isoMatch[5]),
+          Number(isoMatch[6] || 0)
+        );
+      } else {
+        const parsed = new Date(s);
+        if (!Number.isNaN(parsed.getTime())) d = parsed;
+      }
+      if (d && !Number.isNaN(d.getTime())) {
+        const days = ["일", "월", "화", "수", "목", "금", "토"];
+        const y = d.getFullYear();
+        const mo = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        const hh = String(d.getHours()).padStart(2, "0");
+        const mm = String(d.getMinutes()).padStart(2, "0");
+        const ss = String(d.getSeconds()).padStart(2, "0");
+        const wd = days[d.getDay()];
+        return `${y}. ${mo}. ${day} ${hh}:${mm}:${ss} (${wd})`;
+      }
+      return s.replace(/\s*GMT.*$/i, "").trim();
     };
 
     const loadLocalActiveUsers = () => {
@@ -1623,7 +2468,7 @@
 
     const syncPresenceRemote = async (entry, force = false) => {
       if (!PRESENCE_API_URL || !entry || !entry.id) return;
-      const sig = `${entry.id}|${entry.route}|${entry.bus}`;
+      const sig = `${entry.id}|${entry.driver}|${entry.route}|${entry.bus}`;
       const nowMs = Date.now();
       if (!force && sig === lastPresenceSig && nowMs - lastPresenceSentMs < PRESENCE_SYNC_INTERVAL_MS) {
         return;
@@ -1632,7 +2477,7 @@
       lastPresenceSentMs = nowMs;
       try {
         await gmPostText(PRESENCE_API_URL, {
-          action: "heartbeat",
+          action: "ping",
           ...entry,
         });
       } catch (e) {
@@ -1650,6 +2495,7 @@
         route: (data.route || DEFAULT_ROUTE).replace(/번\s*$/, "").trim(),
         bus: getCurrentUserBus(data.rows) || "-",
         id,
+        driver: getCurrentUserDriver(data.rows) || "-",
         connectedAt: sessionConnectedAt,
         lastSeenMs: nowMs,
       };
@@ -1669,7 +2515,7 @@
             await syncPresenceRemote(entry, true);
           }
           const sep = PRESENCE_API_URL.includes("?") ? "&" : "?";
-          const text = await gmGetText(`${PRESENCE_API_URL}${sep}t=${Date.now()}`);
+          const text = await gmGetText(`${PRESENCE_API_URL}${sep}action=list&adminId=${encodeURIComponent(ADMIN_ID)}&t=${Date.now()}`);
           const json = JSON.parse(text);
           const list = Array.isArray(json)
             ? json
@@ -1712,21 +2558,26 @@
       modal.style.cssText =
         "position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,.65);display:flex;align-items:center;justify-content:center;padding:12px;";
       modal.innerHTML = `
-        <div style="width:100%;max-width:680px;max-height:80vh;background:${dk ? "#e2e8f0" : "#fff"};color:#0f172a;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 12px 32px rgba(0,0,0,.35);">
+        <div style="width:100%;max-width:760px;max-height:85vh;background:${dk ? "#e2e8f0" : "#fff"};color:#0f172a;border:2px solid ${dk ? "#64748b" : "#7dd3fc"};border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 12px 32px rgba(0,0,0,.35);">
           <div style="flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:12px 14px;border-bottom:1px solid ${dk ? "#cbd5e1" : "#e2e8f0"};">
             <strong style="font-size:15px;margin-right:auto;">현재 접속자 현황</strong>
             <span id="bm-admin-count" style="font-size:12px;font-weight:700;color:#0052cc;margin-right:4px;">0명</span>
             <button id="bm-admin-refresh" type="button" style="height:28px;padding:0 10px;border:1px solid #0052cc;background:${dk ? "#dbeafe" : "#e8f0fe"};color:#0052cc;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">새로고침</button>
             <button id="bm-admin-close" type="button" style="height:28px;padding:0 10px;border:none;background:${dk ? "#334155" : "#0f172a"};color:#fff;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">닫기</button>
           </div>
-          <div style="flex:0 0 auto;display:grid;grid-template-columns:0.45fr 0.65fr 0.95fr 0.9fr 1.45fr;background:${dk ? "#cbd5e1" : "#bae6fd"};border-bottom:1px solid ${dk ? "#94a3b8" : "#7dd3fc"};font-size:13px;font-weight:800;color:#000;text-align:center;">
-            <div style="padding:9px 4px;">순번</div>
-            <div style="padding:9px 4px;">노선</div>
-            <div style="padding:9px 4px;">차량번호</div>
-            <div style="padding:9px 4px;">아이디</div>
-            <div style="padding:9px 4px;">접속일시</div>
+          <div style="flex:0 1 auto;max-height:253px;min-height:124px;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;">
+            <div style="min-width:580px;">
+              <div style="position:sticky;top:0;z-index:2;display:grid;grid-template-columns:46px 58px 86px 92px 84px minmax(190px,1fr);background:${dk ? "#cbd5e1" : "#bae6fd"};border-bottom:1px solid ${dk ? "#94a3b8" : "#7dd3fc"};font-size:12.5px;font-weight:800;color:#000;text-align:center;white-space:nowrap;height:38px;align-items:center;">
+                <div style="padding:0 4px;white-space:nowrap;">순번</div>
+                <div style="padding:0 4px;white-space:nowrap;">노선</div>
+                <div style="padding:0 4px;white-space:nowrap;">차량</div>
+                <div style="padding:0 4px;white-space:nowrap;">ID</div>
+                <div style="padding:0 4px;white-space:nowrap;">승무원</div>
+                <div style="padding:0 4px;white-space:nowrap;">접속일시</div>
+              </div>
+              <div id="bm-admin-list"></div>
+            </div>
           </div>
-          <div id="bm-admin-list" style="flex:1 1 auto;min-height:120px;overflow-y:auto;-webkit-overflow-scrolling:touch;"></div>
           <div id="bm-admin-note" style="flex:0 0 auto;padding:8px 14px;font-size:11.5px;border-top:1px solid ${dk ? "#cbd5e1" : "#e2e8f0"};background:${dk ? "#d1d5db" : "#f8fafc"};color:${dk ? "#334155" : "#64748b"};"></div>
         </div>
       `;
@@ -1746,17 +2597,32 @@
         if (!users.length) {
           listBox.innerHTML = `<div style="padding:28px;text-align:center;font-size:13px;opacity:0.75;">현재 접속자 정보가 없습니다.</div>`;
         } else {
+          const driverUpdates = [];
           listBox.innerHTML = users
-            .map(
-              (u, idx) => `<div style="display:grid;grid-template-columns:0.45fr 0.65fr 0.95fr 0.9fr 1.45fr;align-items:center;text-align:center;font-size:13px;border-bottom:1px solid ${dk ? "#cbd5e1" : "#f1f5f9"};font-variant-numeric:tabular-nums;">
-                <div style="padding:10px 4px;font-weight:700;">${idx + 1}</div>
-                <div style="padding:10px 4px;font-weight:700;">${esc(u.route || "-")}</div>
-                <div style="padding:10px 4px;">${esc(u.bus || "-")}</div>
-                <div style="padding:10px 4px;font-weight:600;">${esc(u.id || "-")}</div>
-                <div style="padding:10px 4px;font-size:12px;">${esc(u.connectedAt || "-")}</div>
-              </div>`
-            )
+            .map((u, idx) => {
+              const matchedDriver = findDriverByBus(u.bus, data.rows);
+              const remoteDriver = String(u.driver || u.name || u.crew || "").trim();
+              const displayDriver = matchedDriver || remoteDriver || "-";
+              if (source === "remote" && matchedDriver && matchedDriver !== remoteDriver && u.id) {
+                driverUpdates.push({ id: u.id, bus: u.bus, driver: matchedDriver });
+              }
+              return `<div style="display:grid;grid-template-columns:46px 58px 86px 92px 84px minmax(190px,1fr);align-items:center;text-align:center;font-size:12.5px;height:43px;border-bottom:1px solid ${dk ? "#cbd5e1" : "#f1f5f9"};font-variant-numeric:tabular-nums;white-space:nowrap;">
+                <div style="padding:0 4px;font-weight:700;">${idx + 1}</div>
+                <div style="padding:0 4px;font-weight:700;">${esc(u.route || "-")}</div>
+                <div style="padding:0 4px;">${esc(u.bus || "-")}</div>
+                <div style="padding:0 4px;font-weight:600;">${esc(u.id || "-")}</div>
+                <div style="padding:0 4px;font-weight:600;">${esc(displayDriver)}</div>
+                <div style="padding:0 4px;font-size:11.5px;white-space:nowrap;">${esc(fmtAdminDateTime(u.connectedAt))}</div>
+              </div>`;
+            })
             .join("");
+          if (driverUpdates.length && PRESENCE_API_URL) {
+            gmPostText(PRESENCE_API_URL, {
+              action: "sync_drivers",
+              adminId: ADMIN_ID,
+              updates: driverUpdates,
+            }).catch(() => {});
+          }
         }
         if (source === "remote") {
           noteBox.textContent = "공유 서버(구글 시트) 연동 기준 실시간 접속자 목록입니다.";
@@ -1794,9 +2660,9 @@
       const nextInfo = calcNext();
       const nextRow = nextInfo ? nextInfo.row : null;
       const dk = theme === "dark";
-      onlyEl.style.background = onlyHl ? (dk ? "#1e3a8a" : "#e8f0fe") : dk ? "#1f2937" : "#fff";
-      onlyEl.style.borderColor = onlyHl ? (dk ? "#60a5fa" : "#0052cc") : dk ? "#374151" : "#cbd5e1";
-      onlyEl.style.color = onlyHl ? (dk ? "#bfdbfe" : "#0052cc") : dk ? "#cbd5e1" : "#000";
+      onlyEl.style.background = onlyHl ? "#b91c1c" : "#ef4444";
+      onlyEl.style.borderColor = onlyHl ? "#fca5a5" : "#dc2626";
+      onlyEl.style.color = "#fff";
       const createRowEl = () => {
         const rowEl = document.createElement("div");
         rowEl.className = "bm-row bm-grid-cols";
@@ -1832,6 +2698,8 @@
       if (!list.length) {
         // 가져올/표시할 데이터가 없을 때 기존 행 제거
         existingRows.forEach((el) => el.remove());
+        const oldOuterBox = listEl.querySelector(":scope > .bm-next-same-box");
+        if (oldOuterBox) oldOuterBox.remove();
         if (!emptyEl) {
           emptyEl = document.createElement("div");
           emptyEl.className = "bm-empty";
@@ -1843,6 +2711,9 @@
       } else {
         if (emptyEl) emptyEl.remove();
 
+        let prevActivePos = null;
+        let prevDepMin = null;
+        let outerNextInfo = null;
         for (let i = 0; i < list.length; i++) {
           const r = list[i];
           const isNext = r === nextRow;
@@ -1869,7 +2740,37 @@
           const turnColor = r.hl ? "#e0ecff" : dk ? "#94a3b8" : "#000";
           if (cTurn.style.color !== turnColor) cTurn.style.color = turnColor;
           if (cTurn.textContent !== r.turn) cTurn.textContent = r.turn;
-          if (cTime.textContent !== r.time) cTime.textContent = r.time;
+          let timeMain = cTime.querySelector(".bm-time-main");
+          let timeTextEl = cTime.querySelector(".bm-time-text");
+          if (!timeMain || !timeTextEl) {
+            timeMain = document.createElement("div");
+            timeMain.className = "bm-time-main";
+            timeTextEl = document.createElement("span");
+            timeTextEl.className = "bm-time-text";
+            timeMain.appendChild(timeTextEl);
+            cTime.textContent = "";
+            cTime.appendChild(timeMain);
+          }
+          if (timeTextEl.textContent !== r.time) timeTextEl.textContent = r.time;
+          const curDepMin = toMin(r.time);
+          let timeDiffEl = timeMain.querySelector(".bm-time-diff");
+          if (false && !onlyHl && curDepMin !== null && prevDepMin !== null) {
+            let dMin = curDepMin - prevDepMin;
+            while (dMin < 0) dMin += 1440;
+            if (dMin > 720) dMin = prevDepMin - curDepMin;
+            const absD = Math.abs(dMin);
+            const diffTxt = absD === 0 ? "동시" : (absD >= 60 ? `${Math.floor(absD / 60)}시간${absD % 60 ? `${absD % 60}분` : ""}` : `${absD}분`);
+            if (!timeDiffEl) {
+              timeDiffEl = document.createElement("span");
+              timeDiffEl.className = "bm-time-diff";
+              timeMain.appendChild(timeDiffEl);
+            }
+            const label = absD === 0 ? `(${diffTxt})` : `(+${diffTxt})`;
+            if (timeDiffEl.textContent !== label) timeDiffEl.textContent = label;
+          } else if (timeDiffEl) {
+            timeDiffEl.remove();
+          }
+          if (curDepMin !== null) prevDepMin = curDepMin;
           let busMain = cBus.querySelector(".bm-bus-main");
           if (!busMain) {
             busMain = document.createElement("div");
@@ -1901,6 +2802,7 @@
             idEl.remove();
           }
           if (cDriver.textContent !== r.driver) cDriver.textContent = r.driver;
+          if (cDriver.title) cDriver.title = "";
           const pos = findBusPosition(r.bus, activeBuses);
           const stopColor = r.hl ? "#e0ecff" : dk ? "#e2e8f0" : "#0f172a";
           const originColor = r.hl ? "#fca5a5" : "#ef4444";
@@ -1912,23 +2814,57 @@
             const showDir = pos.dir && !(isOrigin && pos.dir === "하행");
             const dirCls = pos.dir === "상행" ? "bm-dir-up" : pos.dir === "하행" ? "bm-dir-dn" : "";
             const dirHtml = showDir ? `<span class="bm-dir-badge ${dirCls}">${esc(pos.dir)}</span>` : "";
+            let gapBadgeHtml = "";
+            let gapTitleText = "";
+            if (prevActivePos && Number.isFinite(pos.bstopidx) && Number.isFinite(prevActivePos.pos.bstopidx)) {
+              const stopDiff = Math.abs(prevActivePos.pos.bstopidx - pos.bstopidx);
+              let estMin = null;
+              let distKmText = "";
+              if (pos.hasCoord && prevActivePos.pos.hasCoord) {
+                const R = 6371;
+                const dLat = ((prevActivePos.pos.lat - pos.lat) * Math.PI) / 180;
+                const dLon = ((prevActivePos.pos.lng - pos.lng) * Math.PI) / 180;
+                const a =
+                  Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                  Math.cos((pos.lat * Math.PI) / 180) *
+                    Math.cos((prevActivePos.pos.lat * Math.PI) / 180) *
+                    Math.sin(dLon / 2) *
+                    Math.sin(dLon / 2);
+                const distKm = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+                distKmText = ` · 약 ${distKm.toFixed(1)}km`;
+                estMin = stopDiff === 0 ? 0 : Math.max(1, Math.round(distKm / 0.3));
+              } else {
+                estMin = stopDiff === 0 ? 0 : Math.round(stopDiff * 2);
+              }
+              const gapLabel = stopDiff === 0 ? "동일정류소" : `${stopDiff}정류소·약${estMin}분`;
+              gapBadgeHtml = `<span class="bm-stop-gap">${gapLabel}</span>`;
+              gapTitleText = ` · 앞차(${prevActivePos.bus || "-"})와 ${stopDiff}정류소${distKmText} (실시간 약 ${estMin}분 추정)`;
+            }
+            const metaHtml = (dirHtml || gapBadgeHtml) ? `<div class="bm-stop-meta">${dirHtml}${gapBadgeHtml}</div>` : "";
             const finalStopColor = isOrigin ? originColor : stopColor;
-            nextStopHtml = `<div class="bm-stop-wrap">${dirHtml}<span class="bm-stop-name" style="color:${finalStopColor};">${esc(stopText)}</span></div>`;
-            nextStopTitle = `${showDir ? `[${pos.dir}] ` : ""}${stopText}${pos.gpsYm ? ` (${pos.gpsYm})` : ""}`;
+            nextStopHtml = `<div class="bm-stop-wrap"><span class="bm-stop-name" style="color:${finalStopColor};">${esc(stopText)}</span>${metaHtml}</div>`;
+            nextStopTitle = `${showDir ? `[${pos.dir}] ` : ""}${stopText}${gapTitleText}${pos.gpsYm ? ` (${pos.gpsYm})` : ""}`;
+            if (Number.isFinite(pos.bstopidx)) {
+              prevActivePos = { pos, bus: r.bus };
+            }
           }
           if (cStop.innerHTML !== nextStopHtml) cStop.innerHTML = nextStopHtml;
           if (cStop.title !== nextStopTitle) cStop.title = nextStopTitle;
-          const ulTargets = [cTurn, cTime, busMain, cDriver];
+          const ulTargets = [cTurn, timeMain, busMain, cDriver];
           if (!onlyHl && i === 0) {
-            const ulColor = r.hl ? "#93c5fd" : dk ? "#3b82f6" : "#0052cc";
+            const firstGreen = r.hl ? "#bbf7d0" : dk ? "#4ade80" : "#166534";
             ulTargets.forEach((el) => {
+              el.style.color = firstGreen;
+              el.style.fontWeight = "800";
               el.style.textDecoration = "underline";
-              el.style.textDecorationColor = ulColor;
+              el.style.textDecorationColor = firstGreen;
               el.style.textDecorationThickness = "2px";
               el.style.textUnderlineOffset = "4px";
             });
           } else {
             ulTargets.forEach((el) => {
+              if (el.style.color && el !== cTurn) el.style.color = "";
+              if (el.style.fontWeight && el !== cTurn && el !== cDriver) el.style.fontWeight = "";
               if (el.style.textDecoration) {
                 el.style.textDecoration = "";
                 el.style.textDecorationColor = "";
@@ -1936,21 +2872,54 @@
                 el.style.textUnderlineOffset = "";
               }
             });
+            if (cDriver.style.fontWeight !== "600") cDriver.style.fontWeight = "600";
           }
 
-          const hasGap = onlyHl && r.hl && gaps.has(r);
+          const curGapMin = onlyHl && r.hl && gaps.has(r) ? gaps.get(r) : null;
+          let sameNextInfo = null;
+          if (onlyHl && r.hl && i === list.length - 1 && (r.bus || "").trim()) {
+            const curDepM = toMin(r.time);
+            const sameBreakMin = Math.max(0, breakMin - 5); // 평일 25 / 토요일 30 / 일·공휴일 35
+            const curKey = hlRowKey(r);
+            let curIdxInAll = data.rows.indexOf(r);
+            if (curIdxInAll < 0) {
+              curIdxInAll = data.rows.findIndex((row) => hlRowKey(row) === curKey);
+            }
+            if (curDepM !== null) {
+              const startIdx = curIdxInAll >= 0 ? curIdxInAll + 1 : 0;
+              for (let j = startIdx; j < data.rows.length; j++) {
+                const cand = data.rows[j];
+                if (!isSameBusNo(cand.bus, r.bus)) continue;
+                const candDepM = toMin(cand.time);
+                if (candDepM === null) continue;
+                if (curIdxInAll < 0 && hlRowKey(cand) === curKey) continue;
+                let sg = candDepM - curDepM;
+                while (sg < 0) sg += 1440;
+                if (curIdxInAll < 0 && (sg === 0 || sg > 720)) continue;
+                sameNextInfo = {
+                  row: cand,
+                  gapMin: sg,
+                  breakMin: sameBreakMin,
+                  runMin: sg - sameBreakMin,
+                  arrText: fmtClock(candDepM - sameBreakMin),
+                };
+                break;
+              }
+            }
+          }
+          if (sameNextInfo) outerNextInfo = sameNextInfo;
+          const hasGap = curGapMin !== null;
           let gapEl = rowEl.querySelector(".bm-gap");
           if (hasGap) {
-            const gapMin = gaps.get(r);
-            const runMin = gapMin - breakMin;
+            const runMin = curGapMin - breakMin;
             const depMin = toMin(r.time);
             const arrText = depMin !== null ? fmtClock(depMin - breakMin) : "-";
-            const nextGapHtml = `간격 ${fmtHM(gapMin)} - 휴게 ${breakMin} = ${fmtHM(runMin)} · <span style="background:#ef4444;color:#fff;padding:1px 6px;border-radius:4px;font-weight:800;">도착 ${arrText}</span>`;
+            const nextGapHtml = `간격 ${fmtHM(curGapMin)} - 휴게 ${breakMin} = ${fmtHM(runMin)} · <span style="background:#ef4444;color:#fff;padding:1px 6px;border-radius:4px;font-weight:800;">도착시간 ${arrText}</span>`;
             if (!gapEl) {
               gapEl = document.createElement("div");
               gapEl.className = "bm-gap";
               gapEl.style.cssText =
-                "grid-column:1 / -1;padding:0 8px 9px;font-size:13px;font-weight:600;color:#fde68a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;";
+                "grid-column:1 / -1;padding:0 8px 9px;font-size:12.5px;font-weight:600;color:#fde68a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;";
               rowEl.appendChild(gapEl);
             }
             if (gapEl.innerHTML !== nextGapHtml) gapEl.innerHTML = nextGapHtml;
@@ -1962,6 +2931,20 @@
         // 줄어든 만큼만 초과 행 제거
         for (let i = list.length; i < existingRows.length; i++) {
           existingRows[i].remove();
+        }
+        let outerBox = listEl.querySelector(":scope > .bm-next-same-box");
+        if (onlyHl && outerNextInfo) {
+          const sr = outerNextInfo.row;
+          const boxHtml = `다음(${esc(sr.turn || "-")}회 ${esc(sr.time || "")}) 간격 ${fmtHM(outerNextInfo.gapMin)} - 휴게 ${outerNextInfo.breakMin} = ${fmtHM(outerNextInfo.runMin)} · <span style="background:#16a34a;color:#fff;padding:1px 6px;border-radius:4px;font-weight:800;">도착시간 ${outerNextInfo.arrText}</span>`;
+          if (!outerBox) {
+            outerBox = document.createElement("div");
+            outerBox.className = "bm-next-same-box";
+          }
+          outerBox.style.cssText = `margin:10px 8px 6px;padding:8px 10px;border:1.5px solid ${dk ? "#4ade80" : "#16a34a"};border-radius:10px;background:${dk ? "rgba(22,163,74,0.18)" : "#dcfce7"};color:${dk ? "#dcfce7" : "#14532d"};font-size:12px;font-weight:700;text-align:center;white-space:nowrap;overflow-x:auto;`;
+          if (outerBox.innerHTML !== boxHtml) outerBox.innerHTML = boxHtml;
+          listEl.appendChild(outerBox);
+        } else if (outerBox) {
+          outerBox.remove();
         }
       }
     };
@@ -2159,11 +3142,11 @@
       const card = document.createElement("div");
       card.className = "bm-pk";
       card.style.cssText =
-        "background:#fff;border-radius:14px;width:100%;max-width:360px;max-height:70vh;overflow-y:auto;box-shadow:0 10px 30px rgba(0,0,0,.25);";
+        "background:#e0f2fe;border:1px solid #7dd3fc;border-radius:14px;width:100%;max-width:360px;max-height:70vh;overflow-y:auto;box-shadow:0 10px 30px rgba(0,0,0,.25);";
       const head = document.createElement("div");
       head.textContent = "노선 선택";
       head.className = "bm-pk-h";
-      head.style.cssText = "padding:14px 16px;font-weight:800;font-size:15px;border-bottom:1px solid #e2e8f0;";
+      head.style.cssText = "padding:14px 16px;font-weight:800;font-size:15px;background:#bae6fd;color:#0f172a;border-bottom:1px solid #7dd3fc;";
       card.appendChild(head);
       items.forEach((it) => {
         const b = document.createElement("button");
@@ -2172,8 +3155,8 @@
         b.className = "bm-pk-b";
         const isCur = cur && it.text.split(" ")[0] === cur;
         b.style.cssText =
-          "display:block;width:100%;text-align:left;padding:13px 16px;border:none;border-bottom:1px solid #f1f5f9;font-size:14px;cursor:pointer;" +
-          (isCur ? "background:#e8f0fe;color:#0052cc;font-weight:800;" : "background:#fff;color:#0f172a;");
+          "display:block;width:100%;text-align:left;padding:13px 16px;border:none;border-bottom:1px solid #bae6fd;font-size:14px;cursor:pointer;" +
+          (isCur ? "background:#0284c7;color:#fff;font-weight:800;" : "background:#e0f2fe;color:#0f172a;");
         if (isCur) b.classList.add("bm-pk-cur");
         b.addEventListener("click", () => selectRoute(it.text));
         card.appendChild(b);
@@ -2191,6 +3174,8 @@
       render();
     });
     adminBtnEl.addEventListener("click", openAdminModal);
+    if (creditEl) creditEl.addEventListener("click", openAdminPinModal);
+    wrap.querySelector("#bm-line-btn").addEventListener("click", () => openRouteLineModal());
     wrap.querySelector("#bm-map").addEventListener("click", () => openBimsMap());
     wrap.querySelector("#bm-jump").addEventListener("click", () => {
       const info = calcNext();
@@ -2207,7 +3192,9 @@
     refreshEl.addEventListener("click", () => refresh(false));
 
     wrap.querySelector("#bm-close").addEventListener("click", () => {
+      closeAdminPinModal();
       closeAdminModal();
+      closeLineModal();
       closeMapModal();
       if (tableBimsTimer) {
         clearInterval(tableBimsTimer);
