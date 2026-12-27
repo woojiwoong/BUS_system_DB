@@ -12140,48 +12140,58 @@ fit();window.addEventListener('resize',fit);
                     </div>`;
                     imageTarget.appendChild(legend);
                 } else if (active.id === 'view-drivers') {
-                    // 기사별 근무통계는 화면의 스크롤/overflow 구조를 그대로 복제하지 않습니다.
-                    // 특히 모바일에서 카드의 아래쪽(tbody 행)이 잘리는 현상을 막기 위해
-                    // 제목 + 통계표만 별도의 캡처용 영역으로 다시 구성합니다.
+                    // 기사별 근무통계: Letter(8.5×11in) 세로 용지 1장 맞춤 이미지
+                    // 글자 14px, 표·여백을 Letter 비율에 맞춤
                     const sourceTable = active.querySelector('#dailyShiftStatsHeader')?.closest('table');
                     if (!sourceTable) throw new Error('기사별 근무통계 표를 찾을 수 없습니다.');
 
-                    // 이미지용 표 너비: 기사명 120px + 4개 열 95px
-                const sourceTableWidth = 500;
+                    // Letter 세로 8.5in × 11in @ 150dpi
+                    const letterW = 1275;
+                    const letterH = 1650;
+                    const marginX = 72;
+                    const marginTop = 64;
+                    const contentW = letterW - marginX * 2;
+
+                    const colNameW = Math.round(contentW * 0.28);
+                    const colStatW = Math.round((contentW - colNameW) / 4);
+                    const sourceTableWidth = colNameW + colStatW * 4;
 
                     const driverImage = document.createElement('div');
-                    driverImage.style.width = sourceTableWidth + 'px';
-                    driverImage.style.maxWidth = 'none';
+                    driverImage.style.width = letterW + 'px';
+                    driverImage.style.minHeight = letterH + 'px';
                     driverImage.style.height = 'auto';
-                    driverImage.style.maxHeight = 'none';
+                    driverImage.style.maxWidth = 'none';
                     driverImage.style.overflow = 'visible';
                     driverImage.style.background = '#ffffff';
                     driverImage.style.boxSizing = 'border-box';
-                    driverImage.style.padding = '20px';
+                    driverImage.style.padding = marginTop + 'px ' + marginX + 'px 48px';
                     driverImage.style.fontFamily = 'Noto Sans KR, Arial, sans-serif';
+                    driverImage.style.display = 'flex';
+                    driverImage.style.flexDirection = 'column';
+                    driverImage.style.alignItems = 'center';
 
                     const driverTitle = document.createElement('div');
-                    driverTitle.style.fontSize = '24px';
+                    driverTitle.style.fontSize = '28px';
                     driverTitle.style.fontWeight = '900';
                     driverTitle.style.textAlign = 'center';
                     driverTitle.style.color = '#0f172a';
-                    driverTitle.style.padding = '0 0 14px';
+                    driverTitle.style.padding = '0 0 6px';
+                    driverTitle.style.letterSpacing = '-0.02em';
+                    driverTitle.style.width = '100%';
                     driverTitle.textContent = `${currentYear}년 ${currentMonth}월 기사별 근무 및 휴무 통계`;
                     driverImage.appendChild(driverTitle);
 
                     const driverSubTitle = document.createElement('div');
-                    driverSubTitle.style.fontSize = '13px';
+                    driverSubTitle.style.fontSize = '14px';
                     driverSubTitle.style.fontWeight = '700';
                     driverSubTitle.style.textAlign = 'center';
                     driverSubTitle.style.color = '#64748b';
-                    driverSubTitle.style.padding = '0 0 12px';
+                    driverSubTitle.style.padding = '0 0 18px';
+                    driverSubTitle.style.width = '100%';
                     driverSubTitle.textContent = '날짜별 오전 · 오후 · 근무 · 휴무';
                     driverImage.appendChild(driverSubTitle);
 
-
                     const driverTable = sourceTable.cloneNode(true);
-                    // 이미지에서는 '전/후' 글자 뒤의 색상 막대(둥근 배경)를 제거하고
-                    // 기존 글자 색상(전=주황, 후=파랑)은 그대로 유지합니다.
                     driverTable.querySelectorAll('span').forEach(span => {
                         const txt = (span.textContent || '').trim();
                         if (txt === '전' || txt === '후') {
@@ -12198,7 +12208,6 @@ fit();window.addEventListener('resize',fit);
                             span.style.padding = '0';
                         }
                     });
-                    // 혹시 th/td 자체에 전/후용 배경이 남아 있는 경우도 제거합니다.
                     driverTable.querySelectorAll('th, td').forEach(cell => {
                         const txt = (cell.textContent || '').trim();
                         if (txt === '오전' || txt === '오후' || txt === '전' || txt === '후') {
@@ -12211,33 +12220,69 @@ fit();window.addEventListener('resize',fit);
                     driverTable.removeAttribute('id');
                     driverTable.style.width = sourceTableWidth + 'px';
                     driverTable.style.minWidth = sourceTableWidth + 'px';
-                    driverTable.style.maxWidth = 'none';
+                    driverTable.style.maxWidth = sourceTableWidth + 'px';
                     driverTable.style.height = 'auto';
                     driverTable.style.maxHeight = 'none';
                     driverTable.style.overflow = 'visible';
-                    driverTable.style.tableLayout = 'auto';
+                    driverTable.style.tableLayout = 'fixed';
                     driverTable.style.borderCollapse = 'collapse';
+                    driverTable.style.margin = '0 auto';
                     driverTable.querySelectorAll('*').forEach(el => {
                         el.style.maxHeight = 'none';
                         el.style.overflow = 'visible';
+                        el.style.textOverflow = 'clip';
                     });
                     driverTable.querySelectorAll('tr').forEach(tr => {
-                        tr.style.height = '20px';
-                        tr.style.minHeight = '20px';
+                        tr.style.height = '28px';
+                        tr.style.minHeight = '28px';
                         tr.style.maxHeight = 'none';
                     });
-                    // 이미지 셀 글자 2px 확대(11px → 13px), 열 너비 축소
-                driverTable.style.tableLayout = 'fixed';
-                driverTable.querySelectorAll('tr').forEach(tr => {
-                    Array.from(tr.children).forEach((cell, idx) => {
-                        cell.style.setProperty('font-size', '13px', 'important');
-                        cell.style.width = (idx === 0 ? 120 : 95) + 'px';
+                    // 글자 14px (기존 요청 +2px에서 1px 축소)
+                    driverTable.querySelectorAll('tr').forEach(tr => {
+                        Array.from(tr.children).forEach((cell, idx) => {
+                            cell.style.setProperty('font-size', '14px', 'important');
+                            cell.style.setProperty('line-height', '1.25', 'important');
+                            cell.style.setProperty('padding', '4px 6px', 'important');
+                            cell.style.setProperty('vertical-align', 'middle', 'important');
+                            cell.style.setProperty('text-align', 'center', 'important');
+                            cell.style.setProperty('white-space', 'nowrap', 'important');
+                            cell.style.setProperty('overflow', 'visible', 'important');
+                            cell.style.setProperty('box-sizing', 'border-box', 'important');
+                            const w = (idx === 0 ? colNameW : colStatW);
+                            cell.style.width = w + 'px';
+                            cell.style.minWidth = w + 'px';
+                            cell.style.maxWidth = w + 'px';
+                        });
+                        const first = tr.children[0];
+                        if (first) {
+                            first.style.setProperty('text-align', 'center', 'important');
+                            first.style.setProperty('font-weight', '800', 'important');
+                        }
                     });
-                });
-                driverImage.appendChild(driverTable);
+                    const headRow = driverTable.querySelector('thead tr') || driverTable.querySelector('tr');
+                    if (headRow) {
+                        headRow.style.height = '32px';
+                        headRow.style.minHeight = '32px';
+                        Array.from(headRow.children).forEach(cell => {
+                            cell.style.setProperty('font-size', '14px', 'important');
+                            cell.style.setProperty('font-weight', '900', 'important');
+                        });
+                    }
+                    driverImage.appendChild(driverTable);
+
+                    const foot = document.createElement('div');
+                    foot.style.marginTop = 'auto';
+                    foot.style.paddingTop = '20px';
+                    foot.style.fontSize = '11px';
+                    foot.style.fontWeight = '600';
+                    foot.style.color = '#94a3b8';
+                    foot.style.textAlign = 'center';
+                    foot.style.width = '100%';
+                    foot.textContent = 'Letter 8.5 × 11 in';
+                    driverImage.appendChild(foot);
 
                     imageTarget = driverImage;
-                    targetWidth = sourceTableWidth + 40;
+                    targetWidth = letterW;
                 } else if (active.id === 'view-monthlyOff') {
                     /* 월간 휴무 현황표: 기사명 열 확대 + 표 전체 폭 확보 */
                     const sourceTable = active.querySelector('#monthlyOffTableHeader')?.closest('table')
