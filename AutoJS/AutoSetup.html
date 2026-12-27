@@ -559,6 +559,55 @@
     .ez-tip-box strong {
       color: #93c5fd;
     }
+    .ez-url-box {
+      margin-top: 12px;
+      padding: 10px 11px;
+      border-radius: 10px;
+      background: #020617;
+      border: 1px solid #334155;
+      text-align: center;
+    }
+    .ez-url-label {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 800;
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      border-radius: 6px;
+      padding: 3px 8px;
+      margin-bottom: 7px;
+      line-height: 1.3;
+    }
+    .ez-url-text {
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: #93c5fd;
+      word-break: break-all;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      user-select: all;
+    }
+    .ez-copy-btn {
+      display: block;
+      width: 100%;
+      margin-top: 8px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #e2e8f0;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .ez-copy-btn:hover {
+      background: #273449;
+    }
+    .ez-copy-btn.copied {
+      background: rgba(22, 163, 74, 0.2);
+      border-color: #22c55e;
+      color: #86efac;
+    }
     .android-status-msg {
       min-height: 16px;
       margin: -4px 0 12px;
@@ -570,7 +619,7 @@
 </head>
 <body>
   <main class="card">
-    <div class="badge">Ver 1.14.15· AutoSetup</div>
+    <div class="badge">AutoSetup</div>
     <h1>스크립트 설치</h1>
     <p>gateapp.busanbus.or.kr 자동배차 화면 자동실행 및<br>3초 실시간 갱신·검색·시간간격·버스위치 지원</p>
 
@@ -670,6 +719,11 @@
         <h3 class="ez-title">자동배차 스크립트 설치</h3>
         <p class="ez-sub">보안 코드를 입력하면<br>Firefox에서 바로 설치됩니다.</p>
         <button class="ez-big-btn blue" type="button" id="step-script-btn">스크립트 설치하기</button>
+        <div class="ez-url-box">
+          <div class="ez-url-label">복사한주소를 Firefox 에서 꼭 여세요</div>
+          <div class="ez-url-text" id="step-script-url">https://woojiwoong.github.io/BUS_system_DB/AutoJS/Busanbus_Dispatch_Auto_User.user.js</div>
+          <button class="ez-copy-btn" type="button" id="step-script-copy-btn">스크립트 주소 복사</button>
+        </div>
       </div>
 
       <div class="ez-panel is-final" id="android-panel-4">
@@ -1315,6 +1369,26 @@
           window.open(TAMPERMONKEY_AMO_URL, "_blank", "noopener,noreferrer");
         }
       });
+
+      const stepScriptUrlEl = document.getElementById("step-script-url");
+      const stepScriptCopyBtn = document.getElementById("step-script-copy-btn");
+      if (stepScriptUrlEl) {
+        stepScriptUrlEl.textContent = getScriptFullUrl();
+      }
+      if (stepScriptCopyBtn) {
+        stepScriptCopyBtn.addEventListener("click", async () => {
+          const url = getScriptFullUrl();
+          if (stepScriptUrlEl) stepScriptUrlEl.textContent = url;
+          await copyTextSafe(url);
+          stepScriptCopyBtn.textContent = "복사되었습니다 ✓";
+          stepScriptCopyBtn.classList.add("copied");
+          androidStatusMsg.textContent = "스크립트 주소를 복사했습니다. Firefox 주소창에 붙여넣어 열 수도 있습니다.";
+          setTimeout(() => {
+            stepScriptCopyBtn.textContent = "스크립트 주소 복사";
+            stepScriptCopyBtn.classList.remove("copied");
+          }, 1800);
+        });
+      }
 
       stepScriptBtn.addEventListener("click", () => {
         closeAndroidModal();
