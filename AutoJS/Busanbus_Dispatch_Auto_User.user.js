@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         태진여객_자동배차_자동실행
 // @namespace    https://gateapp.busanbus.or.kr/
-// @version      1.14.44
+// @version      1.14.74
 // @description  gateapp.busanbus.or.kr 자동배차 화면이 열리면 클릭 없이 자동으로 깔끔한 배차표를 띄우고 3초 실시간 자동갱신·즉시 반영·검색·시간간격·다음출발(본인) 표시·노선 선택·Light/Dark 화면 선택을 제공합니다.
 // @match        https://gateapp.busanbus.or.kr/*
 // @run-at       document-idle
@@ -23,7 +23,7 @@
   "use strict";
 
   const OVERLAY_ID = "bm-dispatch-overlay";
-  const SCRIPT_VER = "1.14.44";
+  const SCRIPT_VER = "1.14.74";
   const getScriptVersion = () => {
     try {
       if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) {
@@ -107,6 +107,7 @@
       findLoginInputValue(form || document) ||
       (pendingLoginInputId ? extractIdCandidate(pendingLoginInputId) : "");
     if (captured) {
+      loggedOutAtMs = 0;
       saveSessionLoginId(captured);
     }
   };
@@ -154,8 +155,135 @@
     true
   );
   const ACTIVE_USERS_STORE_KEY = "bm-active-users";
-  const ACTIVE_USER_TTL_MS = 10 * 60 * 1000; // 로컬 접속자 유지 시간(10분)
+  const ACTIVE_USER_TTL_MS = 2 * 60 * 60 * 1000; // 로컬 접속자 유지 시간(2시간)
+  const PRESENCE_HEARTBEAT_MS = 60 * 1000; // 생존 신호(ping) 전송 주기(1분)
   const PRESENCE_API_URL = "https://script.google.com/macros/s/AKfycbxW8IdUpyIcE0cboohSLdyV5XvAFlarRccSpNvSz59JXG-E9BBPSpuYcTJWeKmJwjwpbg/exec"; // 선택: 다중 기기 실시간 접속자 조회용 서버 API URL
+
+  let lastPresenceEntry = null;
+  let lastLeaveSentAt = 0;
+  let loggedOutAtMs = 0;
+
+  const removeLocalActiveUser = (id) => {
+    const clean = String(id || "").trim();
+    if (!clean) return;
+    try {
+      const raw = localStorage.getItem(ACTIVE_USERS_STORE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return;
+      localStorage.setItem(
+        ACTIVE_USERS_STORE_KEY,
+        JSON.stringify(parsed.filter((u) => String(u && u.id || "").trim() !== clean))
+      );
+    } catch (e) {}
+  };
+
+  const sendPresenceLeave = (reason = "logout", clearSession = false) => {
+    const nowMs = Date.now();
+    let id = (lastPresenceEntry && lastPresenceEntry.id) || "";
+    if (!id) {
+      try {
+        id = (sessionStorage.getItem(SESSION_LOGIN_ID_KEY) || "").trim();
+      } catch (e) {}
+    }
+    if (!id || id === ADMIN_ID) return;
+    if (reason === "pagehide" && nowMs - lastLeaveSentAt < 2000) return;
+    lastLeaveSentAt = nowMs;
+    const payload = {
+      action: reason === "logout" ? "logout" : "pagehide",
+      id,
+      route: (lastPresenceEntry && lastPresenceEntry.route) || DEFAULT_ROUTE,
+      bus: (lastPresenceEntry && lastPresenceEntry.bus) || "-",
+      driver: (lastPresenceEntry && lastPresenceEntry.driver) || "-",
+      connectedAt: (lastPresenceEntry && lastPresenceEntry.connectedAt) || "",
+      reason,
+      lastSeenMs: nowMs,
+    };
+    if (PRESENCE_API_URL) {
+      const dataStr = JSON.stringify(payload);
+      const isLogout = reason === "logout";
+      const sep = PRESENCE_API_URL.includes("?") ? "&" : "?";
+      const getLogoutUrl = `${PRESENCE_API_URL}${sep}action=logout&id=${encodeURIComponent(id)}&t=${nowMs}`;
+      if (isLogout) {
+        // Google Apps Script 302 리다이렉트에서 sendBeacon이 유실되는 문제 방지: GM_xmlhttpRequest(POST + GET) 우선 전송
+        try {
+          if (typeof GM_xmlhttpRequest === "function") {
+            GM_xmlhttpRequest({
+              method: "POST",
+              url: PRESENCE_API_URL,
+              data: dataStr,
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              timeout: 8000,
+              onerror: () => {
+                GM_xmlhttpRequest({ method: "GET", url: getLogoutUrl, timeout: 8000 });
+              },
+            });
+            GM_xmlhttpRequest({ method: "GET", url: getLogoutUrl, timeout: 8000 });
+          } else if (typeof fetch === "function") {
+            fetch(PRESENCE_API_URL, {
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: dataStr,
+              keepalive: true,
+            }).catch(() => fetch(getLogoutUrl, { keepalive: true }).catch(() => {}));
+          }
+        } catch (e) {}
+      } else {
+        let sent = false;
+        try {
+          if (navigator && typeof navigator.sendBeacon === "function") {
+            const blob = new Blob([dataStr], { type: "text/plain;charset=UTF-8" });
+            sent = navigator.sendBeacon(PRESENCE_API_URL, blob);
+          }
+        } catch (e) {}
+        if (!sent) {
+          try {
+            if (typeof GM_xmlhttpRequest === "function") {
+              GM_xmlhttpRequest({
+                method: "POST",
+                url: PRESENCE_API_URL,
+                data: dataStr,
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                timeout: 5000,
+              });
+            }
+          } catch (e) {}
+        }
+      }
+    }
+    if (reason === "logout" || clearSession) {
+      loggedOutAtMs = Date.now();
+      removeLocalActiveUser(id);
+      lastPresenceEntry = null;
+      if (clearSession) {
+        try {
+          sessionStorage.removeItem(SESSION_LOGIN_ID_KEY);
+          sessionStorage.removeItem(SESSION_ADMIN_PIN_KEY);
+        } catch (e) {}
+      }
+    }
+  };
+
+  // 로그아웃 버튼 클릭 감지 (텍스트·aria-label·title 포함 매칭)
+  document.addEventListener(
+    "click",
+    (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('button, a, [role="button"]') : null;
+      if (!btn) return;
+      const txt = `${btn.textContent || ""} ${btn.getAttribute("aria-label") || ""} ${btn.getAttribute("title") || ""}`
+        .replace(/\s+/g, "")
+        .toLowerCase();
+      if (txt.includes("로그아웃") || txt.includes("logout")) {
+        sendPresenceLeave("logout", true);
+      }
+    },
+    true
+  );
+
+  // 탭 닫기·화면 이탈 시 sendBeacon 종료 보조 신호
+  window.addEventListener("pagehide", () => {
+    sendPresenceLeave("pagehide", false);
+  });
 
   let dismissed = false;
 
@@ -265,6 +393,7 @@
     wrap.innerHTML = `
       <style>
         #${OVERLAY_ID}, #${OVERLAY_ID} * { box-sizing: border-box; }
+        #${OVERLAY_ID} { overflow-x: hidden; overscroll-behavior-x: none; }
         #${OVERLAY_ID} .bm-top {
           flex: 0 0 auto;
           background: #fff;
@@ -337,7 +466,7 @@
           flex-shrink: 0;
         }
         #${OVERLAY_ID} #bm-admin-btn {
-          display: none;
+          display: none !important;
           height: 24px;
           padding: 0 8px;
           border: 1px solid #f59e0b;
@@ -351,6 +480,9 @@
           justify-content: center;
           white-space: nowrap;
           flex-shrink: 0;
+        }
+        #${OVERLAY_ID}[data-is-admin="1"] #bm-admin-btn {
+          display: inline-flex !important;
         }
         #${OVERLAY_ID}[data-theme="dark"] #bm-admin-btn {
           background: #78350f;
@@ -484,12 +616,13 @@
         #${OVERLAY_ID} #bm-q {
           flex: 1 1 0;
           min-width: 0;
-          height: 34px;
+          height: 36px;
           padding: 0 10px;
           border: 1px solid #cbd5e1;
           border-radius: 8px;
-          font-size: clamp(12px, 3.2vw, 13px);
+          font-size: 16px;
           outline: none;
+          touch-action: manipulation;
         }
         #${OVERLAY_ID} #bm-only,
         #${OVERLAY_ID} #bm-jump,
@@ -525,6 +658,8 @@
           width: 100%;
           max-width: 960px;
           margin: 0 auto;
+          overflow-x: hidden;
+          overscroll-behavior-x: none;
           padding: 10px 12px max(10px, env(safe-area-inset-bottom));
         }
         @media (max-width: 375px) {
@@ -570,8 +705,200 @@
         }
         #${OVERLAY_ID} .bm-grid-cols {
           display: grid;
-          grid-template-columns: 0.52fr 0.78fr 0.88fr 0.82fr 1.35fr;
+          grid-template-columns: minmax(0, 0.46fr) minmax(0, 0.72fr) minmax(0, 0.82fr) minmax(0, 0.52fr) minmax(0, 0.74fr) minmax(0, 1.24fr);
           align-items: center;
+          width: 100%;
+          max-width: 100%;
+          overflow-x: hidden;
+        }
+        #${OVERLAY_ID} .bm-grid-cols > div {
+          min-width: 0;
+          overflow: hidden;
+        }
+        #${OVERLAY_ID} .bm-row {
+          min-height: 52px;
+          width: 100%;
+          max-width: 100%;
+          touch-action: pan-y;
+        }
+        #${OVERLAY_ID} .bm-h-signal {
+          position: relative;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 2px;
+          cursor: pointer;
+          user-select: none;
+          -webkit-user-select: none;
+        }
+        #${OVERLAY_ID} .bm-h-signal-sub {
+          font-size: 9.5px;
+          font-weight: 700;
+          line-height: 1.1;
+          white-space: nowrap;
+        }
+        #${OVERLAY_ID} .bm-c-signal {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          min-height: 36px;
+        }
+        #${OVERLAY_ID} .bm-bus-main {
+          font-weight: 800;
+        }
+        #${OVERLAY_ID} .bm-sig-yellow {
+          width: 14px;
+          height: 14px;
+          border-radius: 50%;
+          background: radial-gradient(circle at 35% 35%, #fef08a 0%, #facc15 45%, #ca8a04 100%);
+          border: 1px solid #854d0e;
+          box-shadow: 0 0 6px rgba(250, 204, 21, 0.7);
+          display: inline-block;
+          flex-shrink: 0;
+        }
+        #${OVERLAY_ID} .bm-sig-green {
+          width: 14px;
+          height: 14px;
+          border-radius: 50%;
+          background: radial-gradient(circle at 35% 35%, #bbf7d0 0%, #22c55e 45%, #15803d 100%);
+          border: 1px solid #14532d;
+          box-shadow: 0 0 6px rgba(34, 197, 94, 0.7);
+          display: inline-block;
+          flex-shrink: 0;
+        }
+        #${OVERLAY_ID} .bm-sig-tip {
+          position: fixed;
+          z-index: 2147483647;
+          min-width: 156px;
+          padding: 10px 12px;
+          border-radius: 10px;
+          background: #ffffff;
+          color: #0f172a;
+          border: 1px solid #cbd5e1;
+          box-shadow: 0 10px 28px rgba(15, 23, 42, 0.28);
+          display: flex;
+          flex-direction: column;
+          gap: 7px;
+          font-size: 12.5px;
+          font-weight: 700;
+          line-height: 1.25;
+          text-align: left;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-sig-tip {
+          background: #1e293b;
+          color: #f1f5f9;
+          border-color: #475569;
+          box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+        }
+        #${OVERLAY_ID} .bm-sig-tip-row {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          white-space: nowrap;
+        }
+        #${OVERLAY_ID} .bm-stop-name.bm-stop-origin {
+          font-size: inherit;
+          font-weight: 600;
+        }
+        #${OVERLAY_ID} .bm-stop-name.bm-stop-origin-first {
+          font-size: inherit;
+          font-weight: 800;
+          overflow: visible;
+          padding-bottom: 2px;
+          color: #166534;
+          border-bottom: 2px solid #166534;
+          text-decoration: none;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-stop-name.bm-stop-origin-first {
+          color: #4ade80;
+          border-bottom-color: #4ade80;
+        }
+        #${OVERLAY_ID} .bm-hl .bm-stop-name.bm-stop-origin-first {
+          color: #bbf7d0;
+          border-bottom-color: #bbf7d0;
+        }
+        #${OVERLAY_ID} .bm-tl-icon {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 3px;
+          padding: 3px 5px;
+          border-radius: 999px;
+          background: #1e293b;
+          border: 1px solid #334155;
+        }
+        #${OVERLAY_ID} .bm-tl-dot {
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          display: inline-block;
+        }
+        @keyframes bmSigBlink {
+          0%, 100% { opacity: 1; box-shadow: 0 0 7px rgba(239, 68, 68, 0.85); }
+          50% { opacity: 0.2; box-shadow: 0 0 2px rgba(239, 68, 68, 0.15); }
+        }
+        #${OVERLAY_ID} .bm-sig-red {
+          width: 14px;
+          height: 14px;
+          border-radius: 50%;
+          background: radial-gradient(circle at 35% 35%, #fca5a5 0%, #ef4444 45%, #b91c1c 100%);
+          border: 1px solid #7f1d1d;
+          box-shadow: 0 0 6px rgba(239, 68, 68, 0.7);
+          display: inline-block;
+        }
+        #${OVERLAY_ID} .bm-c-signal .bm-sig-red {
+          animation: bmSigBlink 1s ease-in-out infinite;
+        }
+        @keyframes bmStartPulse {
+          0%, 100% { opacity: 1; box-shadow: 0 0 10px rgba(34, 197, 94, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+          50% { opacity: 0.42; box-shadow: 0 0 3px rgba(34, 197, 94, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.15); }
+        }
+        #${OVERLAY_ID} .bm-sig-start {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          padding: 3px 7px;
+          border-radius: 999px;
+          font-size: 10.5px;
+          font-weight: 800;
+          letter-spacing: 0.04em;
+          line-height: 1.1;
+          color: #ffffff;
+          background: linear-gradient(135deg, #22c55e 0%, #15803d 100%);
+          border: 1px solid #86efac;
+          white-space: nowrap;
+          animation: bmStartPulse 1.1s ease-in-out infinite;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-sig-start {
+          background: linear-gradient(135deg, #16a34a 0%, #166534 100%);
+          border-color: #4ade80;
+          color: #f0fdf4;
+        }
+        #${OVERLAY_ID} .bm-sig-wait {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          padding: 3px 7px;
+          border-radius: 999px;
+          font-size: 10.5px;
+          font-weight: 700;
+          letter-spacing: 0.03em;
+          line-height: 1.1;
+          color: #475569;
+          background: #e2e8f0;
+          border: 1px solid #cbd5e1;
+          white-space: nowrap;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-sig-wait {
+          color: #cbd5e1;
+          background: #1e293b;
+          border-color: #475569;
+        }
+        #${OVERLAY_ID} .bm-hl .bm-sig-wait {
+          color: #e0f2fe;
+          background: rgba(255, 255, 255, 0.2);
+          border-color: rgba(255, 255, 255, 0.45);
         }
         #${OVERLAY_ID} .bm-stop-wrap {
           display: flex;
@@ -623,23 +950,25 @@
           opacity: 0.45;
         }
         #${OVERLAY_ID}[data-only-hl="1"] .bm-grid-cols {
-          grid-template-columns: 0.7fr 1fr 1fr 1.15fr;
+          grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr);
         }
         #${OVERLAY_ID}[data-only-hl="1"] .bm-h-stop,
-        #${OVERLAY_ID}[data-only-hl="1"] .bm-c-stop {
+        #${OVERLAY_ID}[data-only-hl="1"] .bm-c-stop,
+        #${OVERLAY_ID}[data-only-hl="1"] .bm-h-signal,
+        #${OVERLAY_ID}[data-only-hl="1"] .bm-c-signal {
           display: none !important;
         }
         @media (max-width: 390px) {
           #${OVERLAY_ID} .bm-grid-cols {
-            grid-template-columns: 0.48fr 0.76fr 0.86fr 0.78fr 1.32fr;
+            grid-template-columns: minmax(0, 0.42fr) minmax(0, 0.70fr) minmax(0, 0.80fr) minmax(0, 0.56fr) minmax(0, 0.70fr) minmax(0, 1.20fr);
           }
           #${OVERLAY_ID}[data-only-hl="1"] .bm-grid-cols {
-            grid-template-columns: 0.7fr 1fr 1fr 1.15fr;
+            grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr);
           }
           #${OVERLAY_ID} .bm-row { font-size: 13.5px !important; }
           #${OVERLAY_ID} .bm-stop-name { font-size: 10.5px; }
         }
-        #${OVERLAY_ID} #bm-list { padding-bottom: 34px; }
+        #${OVERLAY_ID} #bm-list { padding-bottom: 34px; width: 100%; max-width: 100%; overflow-y: auto; overflow-x: hidden; overscroll-behavior-x: none; touch-action: pan-y; -webkit-overflow-scrolling: touch; scrollbar-gutter: stable; }
         #${OVERLAY_ID}[data-theme="dark"] .bm-top{background:#111827!important;border-color:#1f2937!important;}
         #${OVERLAY_ID}[data-theme="dark"] .bm-card{background:#111827!important;border-color:#1f2937!important;}
         #${OVERLAY_ID}[data-theme="dark"] .bm-title{color:#f1f5f9!important;}
@@ -1050,11 +1379,12 @@
         </div>
       </div>
       <div class="bm-body">
-        <div class="bm-card" style="flex:1 1 auto;min-height:0;display:flex;flex-direction:column;background:#fff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
-          <div class="bm-grid-cols" style="flex:0 0 auto;background:#e2e8f0;border-bottom:1px solid #cbd5e1;font-weight:800;font-size:14px;color:#000;text-align:center;">
+        <div class="bm-card" style="flex:1 1 auto;min-height:0;width:100%;max-width:100%;display:flex;flex-direction:column;background:#fff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;touch-action:pan-y;overscroll-behavior-x:none;">
+          <div class="bm-grid-cols" style="flex:0 0 auto;background:#e2e8f0;border-bottom:1px solid #cbd5e1;font-weight:800;font-size:14px;color:#000;text-align:center;scrollbar-gutter:stable;overflow-y:hidden;">
             <div style="padding:10px 2px;">회차</div>
             <div style="padding:10px 2px;">출발시간</div>
             <div style="padding:10px 2px;">차량번호</div>
+            <div class="bm-h-signal" style="padding:6px 2px;" title="클릭하여 신호등 기준 보기"><span class="bm-tl-icon" aria-label="신호등"><span class="bm-tl-dot" style="background:#ef4444;"></span><span class="bm-tl-dot" style="background:#facc15;"></span><span class="bm-tl-dot" style="background:#22c55e;"></span></span><span class="bm-h-signal-sub">(3분이하)</span></div>
             <div style="padding:10px 2px;">승무원</div>
             <div class="bm-h-stop" style="padding:10px 2px;white-space:nowrap;">현재버스위치</div>
           </div>
@@ -1078,6 +1408,48 @@
     const updateBannerEl = wrap.querySelector("#bm-update-banner");
     const updateTextEl = wrap.querySelector("#bm-update-text");
     const updateBtnEl = wrap.querySelector("#bm-update-btn");
+    const signalHeaderEl = wrap.querySelector(".bm-h-signal");
+
+    let signalTipTimer = null;
+    const closeSignalTip = () => {
+      if (signalTipTimer) {
+        clearTimeout(signalTipTimer);
+        signalTipTimer = null;
+      }
+      const old = wrap.querySelector("#bm-sig-tip");
+      if (old) old.remove();
+    };
+
+    const toggleSignalTip = (e) => {
+      e.stopPropagation();
+      const existing = wrap.querySelector("#bm-sig-tip");
+      if (existing) {
+        closeSignalTip();
+        return;
+      }
+      const tip = document.createElement("div");
+      tip.id = "bm-sig-tip";
+      tip.className = "bm-sig-tip";
+      tip.innerHTML = `
+        <div class="bm-sig-tip-row"><span class="bm-sig-red" style="flex-shrink:0;"></span><span>3분 이하</span></div>
+        <div class="bm-sig-tip-row"><span class="bm-sig-green"></span><span>4분~11분</span></div>
+        <div class="bm-sig-tip-row"><span class="bm-sig-yellow"></span><span>12분 이상</span></div>
+      `;
+      tip.addEventListener("click", (ev) => ev.stopPropagation());
+      wrap.appendChild(tip);
+      const rect = signalHeaderEl.getBoundingClientRect();
+      const tipW = tip.offsetWidth || 156;
+      const left = Math.max(8, Math.min(window.innerWidth - tipW - 8, rect.left + rect.width / 2 - tipW / 2));
+      const top = Math.min(window.innerHeight - tip.offsetHeight - 8, rect.bottom + 6);
+      tip.style.left = `${left}px`;
+      tip.style.top = `${top}px`;
+      signalTipTimer = setTimeout(closeSignalTip, 3000);
+    };
+
+    if (signalHeaderEl) {
+      signalHeaderEl.addEventListener("click", toggleSignalTip);
+    }
+    wrap.addEventListener("click", closeSignalTip);
 
     let tTimer = null;
     const toast = (msg) => {
@@ -1091,6 +1463,8 @@
 
     let mapPollTimer = null;
     let tableBimsTimer = null;
+    let presenceHeartbeatTimer = null;
+    let onPresenceReturnRef = null;
     let liveBuses = [];
     let liveBusesRoute = "";
     let isTableBimsFetching = false;
@@ -2003,13 +2377,22 @@
 
     const recordHlHistory = (route, rows) => {
       const rk = (route || "").trim();
-      if (!rk || !rows || !rows.length) return;
-      const liveHl = rows.find((r) => r.hl && (r.driver || "").trim());
-      if (liveHl) lastKnownDriver = liveHl.driver.trim();
+      if (!rk) return;
       const store = loadHlStore();
       if (!store.routes[rk]) store.routes[rk] = {};
       if (!store.meta || typeof store.meta !== "object") store.meta = {};
       if (!store.meta[rk]) store.meta[rk] = { lastKey: "", lastSeenInLive: false };
+      if (!rows || !rows.some((r) => r.hl)) {
+        // 메인 테이블에 강조행이 없으면 도착시간 누적 내역 제거
+        const hadData = Object.keys(store.routes[rk]).length > 0 || store.meta[rk].lastKey || store.meta[rk].lastSeenInLive;
+        store.routes[rk] = {};
+        store.meta[rk] = { lastKey: "", lastSeenInLive: false };
+        lastKnownDriver = "";
+        if (hadData) saveHlStore();
+        return;
+      }
+      const liveHl = rows.find((r) => r.hl && (r.driver || "").trim());
+      if (liveHl) lastKnownDriver = liveHl.driver.trim();
       const bucket = store.routes[rk];
       const meta = store.meta[rk];
       let dirty = false;
@@ -2073,6 +2456,7 @@
     };
 
     const getMergedHlRows = (route, liveRows) => {
+      if (!liveRows || !liveRows.some((r) => r.hl)) return [];
       const rk = (route || "").trim();
       const store = loadHlStore();
       const bucket = (rk && store.routes[rk]) || {};
@@ -2257,8 +2641,8 @@
           lastKnownLoginId = saved;
           return saved;
         }
+        lastKnownLoginId = "";
       } catch (e) {}
-      if (lastKnownLoginId) return lastKnownLoginId;
       const fromStore = detectLoginIdFromStorage() || detectLoginIdFromCookie() || detectLoginIdFromHeader();
       if (fromStore) {
         lastKnownLoginId = fromStore;
@@ -2273,11 +2657,18 @@
       adminPinVerified = sessionStorage.getItem(SESSION_ADMIN_PIN_KEY) === "1";
     } catch (e) {}
 
-    const isAdminUser = () => adminPinVerified;
+    const isAdminUser = (liveRows = data.rows) => String(getLoginId(liveRows) || "").trim() === ADMIN_ID;
 
-    const updateAdminBtnVisibility = () => {
+    const updateAdminBtnVisibility = (liveRows = data.rows) => {
+      const show = isAdminUser(liveRows);
+      wrap.setAttribute("data-is-admin", show ? "1" : "0");
       if (!adminBtnEl) return;
-      adminBtnEl.style.display = isAdminUser() ? "inline-flex" : "none";
+      adminBtnEl.hidden = !show;
+      if (show) {
+        adminBtnEl.style.setProperty("display", "inline-flex", "important");
+      } else {
+        adminBtnEl.style.setProperty("display", "none", "important");
+      }
     };
 
     const matchPinValue = (dbVal, targetPin, depth = 0) => {
@@ -2344,8 +2735,13 @@
     };
 
     const openAdminPinModal = () => {
+      if (!isAdminUser(data.rows)) {
+        updateAdminBtnVisibility(data.rows);
+        toast("관리자 아이디(2022021) 로그인 시에만 표시됩니다");
+        return;
+      }
       if (adminPinVerified) {
-        updateAdminBtnVisibility();
+        updateAdminBtnVisibility(data.rows);
         toast("이미 관리자 버튼이 활성화되어 있습니다");
         return;
       }
@@ -2445,18 +2841,43 @@
       return false;
     };
 
+    const findHlDriverById = (userId, liveRows = data.rows) => {
+      const targetId = String(userId || "").trim();
+      if (!targetId || !liveRows || !liveRows.length) return "";
+      const hit = liveRows.find(
+        (r) => r.hl && (r.driver || "").trim() && (r.driver || "").trim() !== "-" && extractIdCandidate(r.note) === targetId
+      );
+      return hit ? hit.driver.trim() : "";
+    };
+
     const findDriverByBus = (busNo, liveRows = data.rows) => {
       if (!liveRows || !liveRows.length) return "";
-      const hlMatch = liveRows.find((r) => r.hl && (r.driver || "").trim() && isSameBusNo(r.bus, busNo));
+      const hlMatch = liveRows.find(
+        (r) => r.hl && (r.driver || "").trim() && (r.driver || "").trim() !== "-" && isSameBusNo(r.bus, busNo)
+      );
       return hlMatch ? hlMatch.driver.trim() : "";
     };
 
+    const findBestDriver = (userId, busNo, remoteDriver, liveRows = data.rows) => {
+      const rDrv = String(remoteDriver || "").trim();
+      const hlById = findHlDriverById(userId, liveRows);
+      if (hlById) return hlById;
+      const hlByBus = findDriverByBus(busNo, liveRows);
+      if (hlByBus) return hlByBus;
+      if (rDrv && rDrv !== "-") return rDrv;
+      return "";
+    };
+
     const getCurrentUserDriver = (liveRows = data.rows) => {
-      if (!liveRows || !liveRows.length) return "";
+      if (!liveRows || !liveRows.length) return getCurrentDriver(liveRows) || "";
       const myBus = getCurrentUserBus(liveRows);
-      if (!myBus) return "";
-      const hlByBus = liveRows.find((r) => r.hl && (r.driver || "").trim() && isSameBusNo(r.bus, myBus));
-      return hlByBus ? hlByBus.driver.trim() : "";
+      if (myBus) {
+        const hlByBus = liveRows.find((r) => r.hl && (r.driver || "").trim() && isSameBusNo(r.bus, myBus));
+        if (hlByBus) return hlByBus.driver.trim();
+      }
+      const anyHl = liveRows.find((r) => r.hl && (r.driver || "").trim());
+      if (anyHl) return anyHl.driver.trim();
+      return getCurrentDriver(liveRows) || "";
     };
 
     const fmtAdminDateTime = (raw) => {
@@ -2518,7 +2939,7 @@
     let lastPresenceSig = "";
 
     const syncPresenceRemote = async (entry, force = false) => {
-      if (!PRESENCE_API_URL || !entry || !entry.id) return;
+      if (!PRESENCE_API_URL || !entry || !entry.id || String(entry.id).trim() === ADMIN_ID) return;
       const sig = `${entry.id}|${entry.driver}|${entry.route}|${entry.bus}`;
       const nowMs = Date.now();
       if (!force && sig === lastPresenceSig && nowMs - lastPresenceSentMs < PRESENCE_SYNC_INTERVAL_MS) {
@@ -2538,8 +2959,9 @@
     };
 
     const recordCurrentPresence = (forceRemote = false, sendRemote = true) => {
+      if (loggedOutAtMs && Date.now() - loggedOutAtMs < 10000) return null;
       const id = getLoginId(data.rows);
-      if (!id) return null;
+      if (!id || id === ADMIN_ID) return null;
       if (!sessionConnectedAt) sessionConnectedAt = fmtDateTime(new Date());
       const nowMs = Date.now();
       const entry = {
@@ -2550,6 +2972,7 @@
         connectedAt: sessionConnectedAt,
         lastSeenMs: nowMs,
       };
+      lastPresenceEntry = entry;
       const users = loadLocalActiveUsers().filter((u) => u.id !== id);
       users.push(entry);
       users.sort((a, b) => String(b.connectedAt).localeCompare(String(a.connectedAt)));
@@ -2609,14 +3032,16 @@
       modal.style.cssText =
         "position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,.65);display:flex;align-items:center;justify-content:center;padding:12px;";
       modal.innerHTML = `
-        <div style="width:100%;max-width:760px;max-height:85vh;background:${dk ? "#e2e8f0" : "#fff"};color:#0f172a;border:2px solid ${dk ? "#64748b" : "#7dd3fc"};border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 12px 32px rgba(0,0,0,.35);">
-          <div style="flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:12px 14px;border-bottom:1px solid ${dk ? "#cbd5e1" : "#e2e8f0"};">
-            <strong style="font-size:15px;margin-right:auto;">현재 접속자 현황</strong>
-            <span id="bm-admin-count" style="font-size:12px;font-weight:700;color:#0052cc;margin-right:4px;">0명</span>
-            <button id="bm-admin-refresh" type="button" style="height:28px;padding:0 10px;border:1px solid #0052cc;background:${dk ? "#dbeafe" : "#e8f0fe"};color:#0052cc;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">새로고침</button>
-            <button id="bm-admin-close" type="button" style="height:28px;padding:0 10px;border:none;background:${dk ? "#334155" : "#0f172a"};color:#fff;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">닫기</button>
+        <div style="width:100%;max-width:800px;max-height:85vh;background:${dk ? "#e2e8f0" : "#fff"};color:#0f172a;border:2px solid ${dk ? "#64748b" : "#7dd3fc"};border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 12px 32px rgba(0,0,0,.35);">
+          <div style="flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;border-bottom:1px solid ${dk ? "#cbd5e1" : "#e2e8f0"};flex-wrap:nowrap;">
+            <div style="display:flex;align-items:center;gap:3px;background:${dk ? "#cbd5e1" : "#e2e8f0"};padding:3px;border-radius:8px;min-width:0;flex:1 1 auto;overflow-x:auto;scrollbar-width:none;">
+              <button id="bm-admin-tab-active" type="button" style="height:28px;padding:0 8px;border:none;border-radius:6px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0;background:#0052cc;color:#fff;">현재접속자현황(<span id="bm-cnt-active">0</span>)</button>
+              <button id="bm-admin-tab-today" type="button" style="height:28px;padding:0 8px;border:none;border-radius:6px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0;background:transparent;color:#334155;">오늘접속현황(<span id="bm-cnt-today">0</span>)</button>
+              <button id="bm-admin-tab-logs" type="button" style="height:28px;padding:0 8px;border:none;border-radius:6px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0;background:transparent;color:#334155;">접속로그(<span id="bm-cnt-logs">0</span>)</button>
+            </div>
+
           </div>
-          <div style="flex:0 1 auto;max-height:253px;min-height:124px;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;">
+          <div id="bm-admin-pane-active" style="flex:0 1 auto;max-height:253px;min-height:124px;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;">
             <div style="min-width:580px;">
               <div style="position:sticky;top:0;z-index:2;display:grid;grid-template-columns:46px 58px 86px 92px 84px minmax(190px,1fr);background:${dk ? "#cbd5e1" : "#bae6fd"};border-bottom:1px solid ${dk ? "#94a3b8" : "#7dd3fc"};font-size:12.5px;font-weight:800;color:#000;text-align:center;white-space:nowrap;height:38px;align-items:center;">
                 <div style="padding:0 4px;white-space:nowrap;">순번</div>
@@ -2629,6 +3054,33 @@
               <div id="bm-admin-list"></div>
             </div>
           </div>
+          <div id="bm-admin-pane-today" style="display:none;flex:0 1 auto;max-height:253px;min-height:124px;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;">
+            <div style="min-width:580px;">
+              <div style="position:sticky;top:0;z-index:2;display:grid;grid-template-columns:46px 58px 86px 92px 84px minmax(190px,1fr);background:${dk ? "#cbd5e1" : "#bae6fd"};border-bottom:1px solid ${dk ? "#94a3b8" : "#7dd3fc"};font-size:12.5px;font-weight:800;color:#000;text-align:center;white-space:nowrap;height:38px;align-items:center;">
+                <div style="padding:0 4px;white-space:nowrap;">순번</div>
+                <div style="padding:0 4px;white-space:nowrap;">노선</div>
+                <div style="padding:0 4px;white-space:nowrap;">차량</div>
+                <div style="padding:0 4px;white-space:nowrap;">ID</div>
+                <div style="padding:0 4px;white-space:nowrap;">승무원</div>
+                <div style="padding:0 4px;white-space:nowrap;">최근접속일시</div>
+              </div>
+              <div id="bm-admin-today-list"></div>
+            </div>
+          </div>
+          <div id="bm-admin-pane-logs" style="display:none;flex:0 1 auto;max-height:253px;min-height:124px;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;">
+            <div style="min-width:680px;">
+              <div style="position:sticky;top:0;z-index:2;display:grid;grid-template-columns:162px 54px 54px 82px 84px 76px minmax(162px,1fr);background:${dk ? "#cbd5e1" : "#bae6fd"};border-bottom:1px solid ${dk ? "#94a3b8" : "#7dd3fc"};font-size:12.5px;font-weight:800;color:#000;text-align:center;white-space:nowrap;height:38px;align-items:center;">
+                <div style="padding:0 4px;white-space:nowrap;">기록일시</div>
+                <div style="padding:0 4px;white-space:nowrap;">구분</div>
+                <div style="padding:0 4px;white-space:nowrap;">노선</div>
+                <div style="padding:0 4px;white-space:nowrap;">차량</div>
+                <div style="padding:0 4px;white-space:nowrap;">ID</div>
+                <div style="padding:0 4px;white-space:nowrap;">승무원</div>
+                <div style="padding:0 4px;white-space:nowrap;">접속일시</div>
+              </div>
+              <div id="bm-admin-logs-list"></div>
+            </div>
+          </div>
           <div id="bm-admin-note" style="flex:0 0 auto;padding:8px 14px;font-size:11.5px;border-top:1px solid ${dk ? "#cbd5e1" : "#e2e8f0"};background:${dk ? "#d1d5db" : "#f8fafc"};color:${dk ? "#334155" : "#64748b"};"></div>
         </div>
       `;
@@ -2638,30 +3090,218 @@
       wrap.appendChild(modal);
 
       const listBox = modal.querySelector("#bm-admin-list");
-      const countBox = modal.querySelector("#bm-admin-count");
+      const todayBox = modal.querySelector("#bm-admin-today-list");
+      const logsBox = modal.querySelector("#bm-admin-logs-list");
+      const paneActive = modal.querySelector("#bm-admin-pane-active");
+      const paneToday = modal.querySelector("#bm-admin-pane-today");
+      const paneLogs = modal.querySelector("#bm-admin-pane-logs");
+      const tabActiveBtn = modal.querySelector("#bm-admin-tab-active");
+      const tabTodayBtn = modal.querySelector("#bm-admin-tab-today");
+      const tabLogsBtn = modal.querySelector("#bm-admin-tab-logs");
+      const cntActiveEl = modal.querySelector("#bm-cnt-active");
+      const cntTodayEl = modal.querySelector("#bm-cnt-today");
+      const cntLogsEl = modal.querySelector("#bm-cnt-logs");
       const noteBox = modal.querySelector("#bm-admin-note");
+      let activeTab = "active";
+
+      const updateTabUI = () => {
+        const isAct = activeTab === "active";
+        const isToday = activeTab === "today";
+        const isLogs = activeTab === "logs";
+        paneActive.style.display = isAct ? "block" : "none";
+        paneToday.style.display = isToday ? "block" : "none";
+        paneLogs.style.display = isLogs ? "block" : "none";
+        tabActiveBtn.style.background = isAct ? "#0052cc" : "transparent";
+        tabActiveBtn.style.color = isAct ? "#fff" : "#334155";
+        tabTodayBtn.style.background = isToday ? "#0052cc" : "transparent";
+        tabTodayBtn.style.color = isToday ? "#fff" : "#334155";
+        tabLogsBtn.style.background = isLogs ? "#0052cc" : "transparent";
+        tabLogsBtn.style.color = isLogs ? "#fff" : "#334155";
+      };
+
+      const dateKeyFromRaw = (raw) => {
+        const s = String(raw || "").trim();
+        if (!s || s === "-") return "";
+        const m = s.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);
+        if (m) return `${m[1]}-${String(m[2]).padStart(2, "0")}-${String(m[3]).padStart(2, "0")}`;
+        const d = new Date(s);
+        if (!Number.isNaN(d.getTime())) return getTodayKey(d);
+        return "";
+      };
+
+      const renderTodayUsers = async () => {
+        const todayKey = getTodayKey(new Date());
+        const ALLOWED_LOG_ROUTES = new Set(["169", "160", "169-1", "46"]);
+        const normalizeLogRoute = (val) => {
+          const s = String(val || "").replace(/^'+/, "").replace(/번$/g, "").trim();
+          if (!s || s === "-") return "";
+          if (ALLOWED_LOG_ROUTES.has(s)) return s;
+          const m = s.match(/(?:^|[^\d-])(169-1|169|160|46)(?:$|[^\d-])/);
+          return m ? m[1] : "";
+        };
+        const renderTodayRows = (rows, noteMsg) => {
+          if (!document.getElementById("bm-admin-modal") || activeTab !== "today") return;
+          if (cntTodayEl) cntTodayEl.textContent = String(rows.length);
+          if (!rows.length) {
+            todayBox.innerHTML = `<div style="padding:28px;text-align:center;font-size:13px;opacity:0.75;">오늘(${esc(todayKey)}) 접속한 사용자가 없습니다.</div>`;
+          } else {
+            todayBox.innerHTML = rows
+              .map((u, idx) => {
+                const displayDriver = findBestDriver(u.id, u.bus, u.driver, data.rows) || "-";
+                return `<div style="display:grid;grid-template-columns:46px 58px 86px 92px 84px minmax(190px,1fr);align-items:center;text-align:center;font-size:12.5px;height:43px;border-bottom:1px solid ${dk ? "#cbd5e1" : "#f1f5f9"};font-variant-numeric:tabular-nums;white-space:nowrap;">
+                  <div style="padding:0 4px;font-weight:700;">${idx + 1}</div>
+                  <div style="padding:0 4px;font-weight:700;">${esc(u.route || "-")}</div>
+                  <div style="padding:0 4px;">${esc(u.bus || "-")}</div>
+                  <div style="padding:0 4px;font-weight:600;">${esc(u.id || "-")}</div>
+                  <div style="padding:0 4px;font-weight:600;">${esc(displayDriver)}</div>
+                  <div style="padding:0 4px;font-size:11.5px;white-space:nowrap;">${esc(fmtAdminDateTime(u.connectedAt || u.loggedAt))}</div>
+                </div>`;
+              })
+              .join("");
+          }
+          noteBox.textContent = noteMsg;
+        };
+
+        if (PRESENCE_API_URL) {
+          try {
+            const sep = PRESENCE_API_URL.includes("?") ? "&" : "?";
+            const text = await gmGetText(`${PRESENCE_API_URL}${sep}action=logs&adminId=${encodeURIComponent(ADMIN_ID)}&limit=500&t=${Date.now()}`);
+            const json = JSON.parse(text);
+            if (!document.getElementById("bm-admin-modal") || activeTab !== "today") return;
+            if (!json || json.ok === false || !Array.isArray(json.logs)) {
+              throw new Error((json && json.error) || "응답 형식 불일치");
+            }
+            const byId = new Map();
+            json.logs.forEach((lg) => {
+              const uid = String(lg && lg.id || "").trim();
+              if (!uid || uid === ADMIN_ID) return;
+              const nr = normalizeLogRoute(lg.route);
+              if (!nr) return;
+              const dkLog = dateKeyFromRaw(lg.connectedAt) || dateKeyFromRaw(lg.loggedAt);
+              if (dkLog !== todayKey) return;
+              if (!byId.has(uid)) {
+                byId.set(uid, { ...lg, id: uid, route: nr });
+              }
+            });
+            renderTodayRows(Array.from(byId.values()), `구글 시트 접속로그 기준 오늘(${todayKey}) 접속자(중복 제거)입니다.`);
+            return;
+          } catch (e) {
+            // 서버 조회 실패 시 로컬 기록 fallback
+          }
+        }
+        let localToday = [];
+        try {
+          const raw = localStorage.getItem(ACTIVE_USERS_STORE_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          if (Array.isArray(parsed)) {
+            localToday = parsed.filter((u) => {
+              const uid = String(u && u.id || "").trim();
+              return uid && uid !== ADMIN_ID && dateKeyFromRaw(u.connectedAt) === todayKey;
+            });
+          }
+        } catch (e) {}
+        renderTodayRows(localToday, `현재 브라우저 기준 오늘(${todayKey}) 접속 기록입니다.`);
+      };
+
+      const renderLogs = async () => {
+        if (!PRESENCE_API_URL) {
+          if (cntLogsEl) cntLogsEl.textContent = "0";
+          logsBox.innerHTML = `<div style="padding:28px;text-align:center;font-size:13px;opacity:0.75;">서버 URL(PRESENCE_API_URL)이 미설정되어 있습니다.</div>`;
+          noteBox.textContent = "접속로그는 구글 시트 연동 시에만 조회됩니다.";
+          return;
+        }
+        try {
+          const sep = PRESENCE_API_URL.includes("?") ? "&" : "?";
+          const text = await gmGetText(`${PRESENCE_API_URL}${sep}action=logs&adminId=${encodeURIComponent(ADMIN_ID)}&limit=100&t=${Date.now()}`);
+          const json = JSON.parse(text);
+          if (!document.getElementById("bm-admin-modal")) return;
+          if (!json || json.ok === false || !Array.isArray(json.logs)) {
+            throw new Error((json && json.error) || "접속로그 응답 형식 불일치");
+          }
+          const ALLOWED_LOG_ROUTES = new Set(["169", "160", "169-1", "46"]);
+          const normalizeLogRoute = (val) => {
+            const s = String(val || "").replace(/^'+/, "").replace(/번$/g, "").trim();
+            if (!s || s === "-") return "";
+            if (ALLOWED_LOG_ROUTES.has(s)) return s;
+            const m = s.match(/(?:^|[^\d-])(169-1|169|160|46)(?:$|[^\d-])/);
+            return m ? m[1] : "";
+          };
+          const logs = json.logs
+            .map((lg) => {
+              if (String(lg.id || "").trim() === ADMIN_ID) return null;
+              const nr = normalizeLogRoute(lg.route);
+              return nr ? { ...lg, route: nr } : null;
+            })
+            .filter(Boolean);
+          if (cntLogsEl) cntLogsEl.textContent = String(logs.length);
+          if (!logs.length) {
+            logsBox.innerHTML = `<div style="padding:28px;text-align:center;font-size:13px;opacity:0.75;">저장된 접속로그가 없습니다.</div>`;
+          } else {
+            logsBox.innerHTML = logs
+              .map((lg) => {
+                const isJoin = String(lg.type || "").trim() === "접속";
+                const typeBadge = `<span style="display:inline-block;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:800;background:${isJoin ? "#dcfce7" : "#fee2e2"};color:${isJoin ? "#166534" : "#991b1b"};">${esc(lg.type || "-")}</span>`;
+                const lgDriver = findBestDriver(lg.id, lg.bus, lg.driver, data.rows) || "-";
+                const lgRoute = lg.route || "-";
+                return `<div style="display:grid;grid-template-columns:162px 54px 54px 82px 84px 76px minmax(162px,1fr);align-items:center;text-align:center;font-size:12px;height:43px;border-bottom:1px solid ${dk ? "#cbd5e1" : "#f1f5f9"};font-variant-numeric:tabular-nums;white-space:nowrap;">
+                  <div style="padding:0 4px;font-size:11.5px;">${esc(fmtAdminDateTime(lg.loggedAt))}</div>
+                  <div style="padding:0 4px;">${typeBadge}</div>
+                  <div style="padding:0 4px;font-weight:700;">${esc(lgRoute)}</div>
+                  <div style="padding:0 4px;">${esc(lg.bus || "-")}</div>
+                  <div style="padding:0 4px;font-weight:600;">${esc(lg.id || "-")}</div>
+                  <div style="padding:0 4px;font-weight:600;">${esc(lgDriver)}</div>
+                  <div style="padding:0 4px;font-size:11.5px;">${esc(fmtAdminDateTime(lg.connectedAt))}</div>
+                </div>`;
+              })
+              .join("");
+          }
+          noteBox.textContent = "구글 시트 접속로그 최근 100건 (최신순) 입니다.";
+        } catch (e) {
+          if (!document.getElementById("bm-admin-modal")) return;
+          if (cntLogsEl) cntLogsEl.textContent = "0";
+          logsBox.innerHTML = `<div style="padding:28px;text-align:center;font-size:13px;color:#dc2626;">접속로그 조회 실패: ${esc((e && e.message) ? e.message : e)}</div>`;
+          noteBox.textContent = "Apps Script(gas_active_users_Code.gs)를 새 버전으로 배포했는지 확인해 주세요.";
+        }
+      };
 
       const renderUsers = async () => {
-        const { source, users, error } = await fetchActiveUsers();
-        if (!document.getElementById("bm-admin-modal")) return;
-        countBox.textContent = `${users.length}명`;
+        const { source, users: rawUsers, error } = await fetchActiveUsers();
+        const users = (rawUsers || []).filter((u) => String(u && u.id || "").trim() !== ADMIN_ID);
+        if (!document.getElementById("bm-admin-modal") || activeTab !== "active") return;
+        if (cntActiveEl) cntActiveEl.textContent = String(users.length);
         if (!users.length) {
           listBox.innerHTML = `<div style="padding:28px;text-align:center;font-size:13px;opacity:0.75;">현재 접속자 정보가 없습니다.</div>`;
         } else {
           const driverUpdates = [];
           listBox.innerHTML = users
             .map((u, idx) => {
-              const matchedDriver = findDriverByBus(u.bus, data.rows);
+              const uid = String(u.id || "").trim();
+              const remoteRoute = String(u.route || "").trim();
+              const remoteBus = String(u.bus || "").trim();
               const remoteDriver = String(u.driver || u.name || u.crew || "").trim();
-              const displayDriver = matchedDriver || remoteDriver || "-";
-              if (source === "remote" && matchedDriver && matchedDriver !== remoteDriver && u.id) {
-                driverUpdates.push({ id: u.id, bus: u.bus, driver: matchedDriver });
+              const matchedDriver = findHlDriverById(uid, data.rows) || findDriverByBus(remoteBus, data.rows);
+              const displayRoute = remoteRoute || "-";
+              const displayBus = remoteBus || "-";
+              const displayDriver = findBestDriver(uid, remoteBus, remoteDriver, data.rows) || "-";
+              const hasRealField = (v) => Boolean(v && String(v).trim() && String(v).trim() !== "-");
+              const needsSync =
+                (hasRealField(displayDriver) && !hasRealField(remoteDriver)) ||
+                (hasRealField(displayDriver) && matchedDriver && matchedDriver !== remoteDriver) ||
+                (hasRealField(displayRoute) && !hasRealField(remoteRoute)) ||
+                (hasRealField(displayBus) && !hasRealField(remoteBus));
+              if (source === "remote" && uid && uid !== ADMIN_ID && needsSync) {
+                driverUpdates.push({
+                  id: uid,
+                  route: hasRealField(displayRoute) ? displayRoute : "",
+                  bus: hasRealField(displayBus) ? displayBus : "",
+                  driver: hasRealField(displayDriver) ? displayDriver : "",
+                });
               }
               return `<div style="display:grid;grid-template-columns:46px 58px 86px 92px 84px minmax(190px,1fr);align-items:center;text-align:center;font-size:12.5px;height:43px;border-bottom:1px solid ${dk ? "#cbd5e1" : "#f1f5f9"};font-variant-numeric:tabular-nums;white-space:nowrap;">
                 <div style="padding:0 4px;font-weight:700;">${idx + 1}</div>
-                <div style="padding:0 4px;font-weight:700;">${esc(u.route || "-")}</div>
-                <div style="padding:0 4px;">${esc(u.bus || "-")}</div>
-                <div style="padding:0 4px;font-weight:600;">${esc(u.id || "-")}</div>
+                <div style="padding:0 4px;font-weight:700;">${esc(displayRoute)}</div>
+                <div style="padding:0 4px;">${esc(displayBus)}</div>
+                <div style="padding:0 4px;font-weight:600;">${esc(uid || "-")}</div>
                 <div style="padding:0 4px;font-weight:600;">${esc(displayDriver)}</div>
                 <div style="padding:0 4px;font-size:11.5px;white-space:nowrap;">${esc(fmtAdminDateTime(u.connectedAt))}</div>
               </div>`;
@@ -2684,10 +3324,32 @@
         }
       };
 
-      modal.querySelector("#bm-admin-refresh").addEventListener("click", renderUsers);
-      modal.querySelector("#bm-admin-close").addEventListener("click", closeAdminModal);
+      const refreshCurrentTab = () => {
+        if (activeTab === "active") renderUsers();
+        else if (activeTab === "today") renderTodayUsers();
+        else renderLogs();
+      };
+      tabActiveBtn.addEventListener("click", () => {
+        if (activeTab === "active") return;
+        activeTab = "active";
+        updateTabUI();
+        renderUsers();
+      });
+      tabTodayBtn.addEventListener("click", () => {
+        if (activeTab === "today") return;
+        activeTab = "today";
+        updateTabUI();
+        renderTodayUsers();
+      });
+      tabLogsBtn.addEventListener("click", () => {
+        if (activeTab === "logs") return;
+        activeTab = "logs";
+        updateTabUI();
+        renderLogs();
+      });
+      updateTabUI();
       renderUsers();
-      adminModalTimer = setInterval(renderUsers, 5000);
+      adminModalTimer = setInterval(refreshCurrentTab, 10000);
     };
 
     const render = () => {
@@ -2728,18 +3390,21 @@
         const cBus = document.createElement("div");
         cBus.className = "bm-c-bus";
         cBus.style.cssText = "padding:10px 2px;";
+        const cSignal = document.createElement("div");
+        cSignal.className = "bm-c-signal";
+        cSignal.style.cssText = "padding:10px 2px;";
         const cDriver = document.createElement("div");
         cDriver.className = "bm-c-driver";
         cDriver.style.cssText = "padding:10px 2px;font-weight:600;";
         const cStop = document.createElement("div");
         cStop.className = "bm-c-stop";
-        cStop.style.cssText = "padding:8px 3px;min-width:0;";
+        cStop.style.cssText = "padding:6px 3px;min-width:0;overflow:hidden;";
         cStop.addEventListener("click", (e) => {
           e.stopPropagation();
           const busTxt = rowEl.querySelector(".bm-bus-main")?.textContent?.trim() || "";
           if (busTxt) openBimsMap(busTxt);
         });
-        rowEl.append(cTurn, cTime, cBus, cDriver, cStop);
+        rowEl.append(cTurn, cTime, cBus, cSignal, cDriver, cStop);
         return rowEl;
       };
 
@@ -2765,6 +3430,7 @@
         let prevActivePos = null;
         let prevDepMin = null;
         let outerNextInfo = null;
+        let originFirstMarked = false;
         for (let i = 0; i < list.length; i++) {
           const r = list[i];
           const isNext = r === nextRow;
@@ -2785,8 +3451,9 @@
           const cTurn = rowEl.children[0];
           const cTime = rowEl.children[1];
           const cBus = rowEl.children[2];
-          const cDriver = rowEl.children[3];
-          const cStop = rowEl.children[4];
+          const cSignal = rowEl.children[3];
+          const cDriver = rowEl.children[4];
+          const cStop = rowEl.children[5];
 
           const turnColor = r.hl ? "#e0ecff" : dk ? "#94a3b8" : "#000";
           if (cTurn.style.color !== turnColor) cTurn.style.color = turnColor;
@@ -2857,17 +3524,36 @@
           const pos = findBusPosition(r.bus, activeBuses);
           const stopColor = r.hl ? "#e0ecff" : dk ? "#e2e8f0" : "#0f172a";
           const originColor = r.hl ? "#fca5a5" : "#ef4444";
-          let nextStopHtml = `<div class="bm-stop-wrap"><span class="bm-stop-name" style="color:${originColor};">기점</span></div>`;
+          const originFirstGreen = r.hl ? "#bbf7d0" : dk ? "#4ade80" : "#166534";
+          let nextStopHtml = "";
           let nextStopTitle = "";
-          if (pos) {
+          let curEstMin = null;
+          let isOriginRow = false;
+          if (!onlyHl && i === 0) {
+            originFirstMarked = true;
+            nextStopHtml = `<div class="bm-stop-wrap"><span class="bm-stop-name bm-stop-origin-first" style="color:${originFirstGreen};">출발준비</span></div>`;
+            nextStopTitle = "출발준비";
+            if (pos && Number.isFinite(pos.bstopidx)) {
+              prevActivePos = { pos, bus: r.bus };
+            }
+          } else if (!pos) {
+            isOriginRow = true;
+            const isFirstOrigin = !originFirstMarked;
+            if (isFirstOrigin) originFirstMarked = true;
+            const cls = isFirstOrigin ? "bm-stop-name bm-stop-origin-first" : "bm-stop-name bm-stop-origin";
+            const col = isFirstOrigin ? originFirstGreen : originColor;
+            const originLabel = isFirstOrigin ? "출발준비" : "기점";
+            nextStopHtml = `<div class="bm-stop-wrap"><span class="${cls}" style="color:${col};">${originLabel}</span></div>`;
+          } else {
             const stopText = pos.stopNm || (pos.hasCoord ? "운행중" : "정보없음");
             const isOrigin = stopText.trim() === "기점" || stopText.includes("기점");
+            if (isOrigin) isOriginRow = true;
             const showDir = pos.dir && !(isOrigin && pos.dir === "하행");
             const dirCls = pos.dir === "상행" ? "bm-dir-up" : pos.dir === "하행" ? "bm-dir-dn" : "";
             const dirHtml = showDir ? `<span class="bm-dir-badge ${dirCls}">${esc(pos.dir)}</span>` : "";
             let gapBadgeHtml = "";
             let gapTitleText = "";
-            if (prevActivePos && Number.isFinite(pos.bstopidx) && Number.isFinite(prevActivePos.pos.bstopidx)) {
+            if (!isOrigin && prevActivePos && Number.isFinite(pos.bstopidx) && Number.isFinite(prevActivePos.pos.bstopidx)) {
               const stopDiff = Math.abs(prevActivePos.pos.bstopidx - pos.bstopidx);
               let estMin = null;
               let distKmText = "";
@@ -2887,18 +3573,57 @@
               } else {
                 estMin = stopDiff === 0 ? 0 : Math.round(stopDiff * 2);
               }
+              curEstMin = estMin;
               const gapLabel = stopDiff === 0 ? "동일정류소" : `${stopDiff}정류소·약${estMin}분`;
               gapBadgeHtml = `<span class="bm-stop-gap">${gapLabel}</span>`;
               gapTitleText = ` · 앞차(${prevActivePos.bus || "-"})와 ${stopDiff}정류소${distKmText} (실시간 약 ${estMin}분 추정)`;
             }
-            const metaHtml = (dirHtml || gapBadgeHtml) ? `<div class="bm-stop-meta">${dirHtml}${gapBadgeHtml}</div>` : "";
-            const finalStopColor = isOrigin ? originColor : stopColor;
-            nextStopHtml = `<div class="bm-stop-wrap"><span class="bm-stop-name" style="color:${finalStopColor};">${esc(stopText)}</span>${metaHtml}</div>`;
-            nextStopTitle = `${showDir ? `[${pos.dir}] ` : ""}${stopText}${gapTitleText}${pos.gpsYm ? ` (${pos.gpsYm})` : ""}`;
-            if (Number.isFinite(pos.bstopidx)) {
+            const metaHtml = !isOrigin && (dirHtml || gapBadgeHtml) ? `<div class="bm-stop-meta">${dirHtml}${gapBadgeHtml}</div>` : "";
+            let finalStopColor = stopColor;
+            let stopNameCls = "bm-stop-name";
+            let displayStopText = stopText;
+            if (isOrigin) {
+              const isFirstOrigin = !originFirstMarked;
+              if (isFirstOrigin) {
+                originFirstMarked = true;
+                displayStopText = "출발준비";
+              }
+              stopNameCls = isFirstOrigin ? "bm-stop-name bm-stop-origin-first" : "bm-stop-name bm-stop-origin";
+              finalStopColor = isFirstOrigin ? originFirstGreen : originColor;
+            }
+            nextStopHtml = `<div class="bm-stop-wrap"><span class="${stopNameCls}" style="color:${finalStopColor};">${esc(displayStopText)}</span>${metaHtml}</div>`;
+            nextStopTitle = isOrigin
+              ? `${displayStopText}${pos.gpsYm ? ` (${pos.gpsYm})` : ""}`
+              : `${showDir ? `[${pos.dir}] ` : ""}${displayStopText}${gapTitleText}${pos.gpsYm ? ` (${pos.gpsYm})` : ""}`;
+            if (!isOrigin && Number.isFinite(pos.bstopidx)) {
               prevActivePos = { pos, bus: r.bus };
             }
           }
+          const isFirstRowSignal = !onlyHl && i === 0;
+          const nextSignalHtml = isFirstRowSignal
+            ? `<span class="bm-sig-start" aria-label="출발">출발</span>`
+            : isOriginRow
+            ? `<span class="bm-sig-wait" aria-label="대기">대기</span>`
+            : curEstMin === null
+            ? ""
+            : curEstMin <= 3
+            ? `<span class="bm-sig-red" aria-label="앞차 간격 3분 이하"></span>`
+            : curEstMin <= 11
+            ? `<span class="bm-sig-green" aria-label="앞차 간격 4분~11분"></span>`
+            : `<span class="bm-sig-yellow" aria-label="앞차 간격 12분 이상"></span>`;
+          const nextSignalTitle = isFirstRowSignal
+            ? "다음 출발 차량"
+            : isOriginRow
+            ? "기점 대기"
+            : curEstMin === null
+            ? ""
+            : curEstMin <= 3
+            ? (curEstMin === 0 ? "동일정류소 (3분 이하)" : `앞차 간격 약 ${curEstMin}분 (3분 이하)`)
+            : curEstMin <= 11
+            ? `앞차 간격 약 ${curEstMin}분 (4분~11분)`
+            : `앞차 간격 약 ${curEstMin}분 (12분 이상)`;
+          if (cSignal.innerHTML !== nextSignalHtml) cSignal.innerHTML = nextSignalHtml;
+          if (cSignal.title !== nextSignalTitle) cSignal.title = nextSignalTitle;
           if (cStop.innerHTML !== nextStopHtml) cStop.innerHTML = nextStopHtml;
           if (cStop.title !== nextStopTitle) cStop.title = nextStopTitle;
           const ulTargets = [cTurn, timeMain, busMain, cDriver];
@@ -3251,6 +3976,16 @@
         clearInterval(tableBimsTimer);
         tableBimsTimer = null;
       }
+      if (presenceHeartbeatTimer) {
+        clearInterval(presenceHeartbeatTimer);
+        presenceHeartbeatTimer = null;
+      }
+      if (onPresenceReturnRef) {
+        document.removeEventListener("visibilitychange", onPresenceReturnRef);
+        window.removeEventListener("focus", onPresenceReturnRef);
+        window.removeEventListener("pageshow", onPresenceReturnRef);
+        onPresenceReturnRef = null;
+      }
       clearPendingTimers();
       if (gridDebounceTimer) clearTimeout(gridDebounceTimer);
       gridObserver.disconnect();
@@ -3326,7 +4061,30 @@
       });
     }
 
-    recordCurrentPresence();
+    onPresenceReturnRef = () => {
+      if (document.visibilityState && document.visibilityState !== "visible") return;
+      if (!document.getElementById(OVERLAY_ID)) return;
+      recordCurrentPresence(true, true);
+    };
+    document.addEventListener("visibilitychange", onPresenceReturnRef);
+    window.addEventListener("focus", onPresenceReturnRef);
+    window.addEventListener("pageshow", onPresenceReturnRef);
+    presenceHeartbeatTimer = setInterval(() => {
+      if (!document.getElementById(OVERLAY_ID)) {
+        clearInterval(presenceHeartbeatTimer);
+        presenceHeartbeatTimer = null;
+        if (onPresenceReturnRef) {
+          document.removeEventListener("visibilitychange", onPresenceReturnRef);
+          window.removeEventListener("focus", onPresenceReturnRef);
+          window.removeEventListener("pageshow", onPresenceReturnRef);
+          onPresenceReturnRef = null;
+        }
+        return;
+      }
+      recordCurrentPresence(true, true);
+    }, PRESENCE_HEARTBEAT_MS);
+
+    recordCurrentPresence(true, true);
     applyTheme(theme);
     startAuto(); // 실시간 갱신 자동 시작
     startTableBimsPolling(); // 메인 테이블 정류소/상·하행 자동 갱신
@@ -3345,8 +4103,19 @@
       } else {
         ensureFab();
       }
-    } else if (!hasGrid && !isOpen) {
-      removeFab();
+    } else if (!hasGrid) {
+      if (document.querySelector('input[type="password"]')) {
+        if (lastPresenceEntry) {
+          sendPresenceLeave("logout", true);
+        }
+        if (isOpen) {
+          const closeBtn = document.querySelector(`#${OVERLAY_ID} #bm-close`);
+          if (closeBtn) closeBtn.click();
+          else document.getElementById(OVERLAY_ID)?.remove();
+          dismissed = false;
+        }
+      }
+      if (!isOpen) removeFab();
     }
   }, 1500);
 })();
