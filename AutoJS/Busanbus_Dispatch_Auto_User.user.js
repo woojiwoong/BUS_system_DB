@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         태진여객_자동배차_자동실행
 // @namespace    https://gateapp.busanbus.or.kr/
-// @version      1.14.74
+// @version      1.14.90
 // @description  gateapp.busanbus.or.kr 자동배차 화면이 열리면 클릭 없이 자동으로 깔끔한 배차표를 띄우고 3초 실시간 자동갱신·즉시 반영·검색·시간간격·다음출발(본인) 표시·노선 선택·Light/Dark 화면 선택을 제공합니다.
 // @match        https://gateapp.busanbus.or.kr/*
 // @run-at       document-idle
@@ -23,7 +23,7 @@
   "use strict";
 
   const OVERLAY_ID = "bm-dispatch-overlay";
-  const SCRIPT_VER = "1.14.74";
+  const SCRIPT_VER = "1.14.90";
   const getScriptVersion = () => {
     try {
       if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) {
@@ -86,22 +86,37 @@
   };
 
   let pendingLoginInputId = "";
+  const findSitePasswordInput = (root = document) => {
+    const pws = Array.from(root.querySelectorAll('input[type="password"]'));
+    return pws.find((el) => !el.closest(`#${OVERLAY_ID}`)) || null;
+  };
+
   const findLoginInputValue = (root = document) => {
-    const pw = root.querySelector('input[type="password"]');
+    const pw = findSitePasswordInput(root);
     if (!pw) return "";
     const scope = pw.closest("form") || root;
     const inputs = Array.from(
-      scope.querySelectorAll('input[type="text"], input[type="tel"], input[type="number"], input:not([type])')
+      scope.querySelectorAll('input[type="text"], input[type="tel"], input[type="number"], input[type="search"], input:not([type])')
     );
     for (const el of inputs) {
-      if (el.disabled || el.readOnly) continue;
+      if (el.disabled || el.readOnly || el.closest(`#${OVERLAY_ID}`)) continue;
       const cand = extractIdCandidate(el.value);
       if (cand) return cand;
     }
     return "";
   };
 
+  const captureLoginField = (el) => {
+    if (!el || el.tagName !== "INPUT" || el.closest(`#${OVERLAY_ID}`)) return;
+    const t = (el.type || "text").toLowerCase();
+    if (t === "password" || t === "checkbox" || t === "radio" || t === "hidden") return;
+    if (!findSitePasswordInput(document)) return;
+    const cand = extractIdCandidate(el.value);
+    if (cand) pendingLoginInputId = cand;
+  };
+
   const commitLoginFormCapture = (target) => {
+    if (target && target.closest && target.closest(`#${OVERLAY_ID}`)) return;
     const form = target && target.closest ? target.closest("form") : null;
     const captured =
       findLoginInputValue(form || document) ||
@@ -112,44 +127,36 @@
     }
   };
 
-  document.addEventListener(
-    "input",
-    (e) => {
-      const el = e.target;
-      if (!el || el.tagName !== "INPUT") return;
-      const t = (el.type || "text").toLowerCase();
-      if (t === "password" || t === "checkbox" || t === "radio" || t === "hidden") return;
-      if (!document.querySelector('input[type="password"]')) return;
-      const cand = extractIdCandidate(el.value);
-      if (cand) pendingLoginInputId = cand;
-    },
-    true
-  );
+  ["input", "change", "blur"].forEach((evt) => {
+    document.addEventListener(evt, (e) => captureLoginField(e.target), true);
+  });
 
   document.addEventListener(
     "submit",
     (e) => {
-      if (!document.querySelector('input[type="password"]')) return;
+      if (!findSitePasswordInput(document)) return;
       commitLoginFormCapture(e.target);
     },
     true
   );
 
-  document.addEventListener(
-    "click",
-    (e) => {
-      if (!document.querySelector('input[type="password"]')) return;
-      const btn = e.target && e.target.closest ? e.target.closest('button, input[type="submit"], a[role="button"]') : null;
-      if (btn) commitLoginFormCapture(btn);
-    },
-    true
-  );
+  ["pointerdown", "click"].forEach((evt) => {
+    document.addEventListener(
+      evt,
+      (e) => {
+        if (!findSitePasswordInput(document)) return;
+        const btn = e.target && e.target.closest ? e.target.closest('button, input[type="submit"], a[role="button"]') : null;
+        if (btn) commitLoginFormCapture(btn);
+      },
+      true
+    );
+  });
 
   document.addEventListener(
     "keydown",
     (e) => {
       if (e.key !== "Enter") return;
-      if (!document.querySelector('input[type="password"]')) return;
+      if (!findSitePasswordInput(document)) return;
       commitLoginFormCapture(e.target);
     },
     true
@@ -256,6 +263,7 @@
       removeLocalActiveUser(id);
       lastPresenceEntry = null;
       if (clearSession) {
+        pendingLoginInputId = "";
         try {
           sessionStorage.removeItem(SESSION_LOGIN_ID_KEY);
           sessionStorage.removeItem(SESSION_ADMIN_PIN_KEY);
@@ -623,6 +631,9 @@
           font-size: 16px;
           outline: none;
           touch-action: manipulation;
+        }
+        #${OVERLAY_ID} #bm-q::placeholder {
+          font-size: 14px;
         }
         #${OVERLAY_ID} #bm-only,
         #${OVERLAY_ID} #bm-jump,
@@ -1358,7 +1369,7 @@
             <button id="bm-update-btn" type="button">업데이트</button>
           </div>
           <div class="bm-hrow bm-hrow-2">
-            <button id="bm-refresh" type="button">지금 갱신</button>
+            <button id="bm-refresh" type="button">휴무달력</button>
             <div class="bm-status">
               <span id="bm-live"><span class="bm-live-dot"></span>실시간 갱신중</span>
               <span id="bm-countdown">${AUTO_SEC}</span>
@@ -1467,6 +1478,31 @@
     let onPresenceReturnRef = null;
     let liveBuses = [];
     let liveBusesRoute = "";
+    // 타코 방식(1번): 정류소 통과 시각 차이 실측 저장소
+    const stopPassTimes = new Map(); // key: route|dir|bstopidx -> { ts, bus }
+    const busLastStop = new Map(); // key: route|bus -> bstopidx
+    const STOP_PASS_TTL_MS = 90 * 60 * 1000;
+
+    const recordLiveBusTracking = (routeNo, buses) => {
+      const nowMs = Date.now();
+      for (const [k, v] of stopPassTimes) {
+        if (!v || nowMs - v.ts > STOP_PASS_TTL_MS) stopPassTimes.delete(k);
+      }
+      (buses || []).forEach((b) => {
+        const busKey = String(b.carNo || b.busNo || b.bus || "").trim();
+        if (!busKey) return;
+        const dir = String(b.dir || "").trim();
+        if (Number.isFinite(b.bstopidx)) {
+          const lastIdxKey = `${routeNo}|${busKey}`;
+          const prevIdx = busLastStop.get(lastIdxKey);
+          if (prevIdx !== b.bstopidx) {
+            busLastStop.set(lastIdxKey, b.bstopidx);
+            const passKey = `${routeNo}|${dir}|${b.bstopidx}`;
+            stopPassTimes.set(passKey, { ts: nowMs, bus: busKey });
+          }
+        }
+      });
+    };
     let isTableBimsFetching = false;
     let leafletLoadPromise = null;
     let routeIdCache = {};
@@ -1735,6 +1771,7 @@
         if (!document.getElementById(OVERLAY_ID)) return;
         liveBuses = res.buses || [];
         liveBusesRoute = routeNo;
+        recordLiveBusTracking(routeNo, liveBuses);
         render();
       } catch (e) {
         // 정류소 자동 조회 실패 시 기존 화면 유지
@@ -2212,9 +2249,9 @@
       mapPollTimer = setInterval(updateMarkers, 10000);
     };
 
-    const setRefreshBusy = (busy) => {
-      refreshEl.textContent = busy ? "갱신 중…" : "지금 갱신";
-      refreshEl.style.opacity = busy ? "0.7" : "1";
+    const setRefreshBusy = (_busy) => {
+      refreshEl.textContent = "휴무달력";
+      refreshEl.style.opacity = "1";
     };
 
     const updateAutoButton = () => {
@@ -2383,12 +2420,7 @@
       if (!store.meta || typeof store.meta !== "object") store.meta = {};
       if (!store.meta[rk]) store.meta[rk] = { lastKey: "", lastSeenInLive: false };
       if (!rows || !rows.some((r) => r.hl)) {
-        // 메인 테이블에 강조행이 없으면 도착시간 누적 내역 제거
-        const hadData = Object.keys(store.routes[rk]).length > 0 || store.meta[rk].lastKey || store.meta[rk].lastSeenInLive;
-        store.routes[rk] = {};
-        store.meta[rk] = { lastKey: "", lastSeenInLive: false };
-        lastKnownDriver = "";
-        if (hadData) saveHlStore();
+        // 메인 테이블에 강조행이 없어도 기존 도착시간 누적 내역은 유지
         return;
       }
       const liveHl = rows.find((r) => r.hl && (r.driver || "").trim());
@@ -2438,17 +2470,6 @@
               meta.lastSeenInLive = true;
               dirty = true;
             }
-          } else if (meta.lastSeenInLive && !hasAnyLiveHl && meta.lastKey === lastKey) {
-            // 마지막 순번이 메인 테이블에서 사라지면 도착시간 누적 데이터도 즉시 삭제
-            Object.keys(bucket).forEach((k) => {
-              const row = bucket[k];
-              if (row && (row.driver || "").trim() === activeDriver) {
-                delete bucket[k];
-              }
-            });
-            meta.lastKey = "";
-            meta.lastSeenInLive = false;
-            dirty = true;
           }
         }
       }
@@ -2456,11 +2477,10 @@
     };
 
     const getMergedHlRows = (route, liveRows) => {
-      if (!liveRows || !liveRows.some((r) => r.hl)) return [];
       const rk = (route || "").trim();
       const store = loadHlStore();
       const bucket = (rk && store.routes[rk]) || {};
-      const activeDriver = getCurrentDriver(liveRows) || getStoredDriverFallback(bucket);
+      const activeDriver = (liveRows && liveRows.length ? getCurrentDriver(liveRows) : "") || lastKnownDriver || getStoredDriverFallback(bucket);
       if (!activeDriver) return [];
       const map = new Map();
       Object.keys(bucket).forEach((k) => {
@@ -2469,7 +2489,7 @@
           map.set(hlRowKey(row), { ...row, driver: activeDriver, hl: true });
         }
       });
-      liveRows.forEach((r) => {
+      (liveRows || []).forEach((r) => {
         if (r.hl && (r.driver || "").trim() === activeDriver) {
           map.set(hlRowKey(r), r);
         }
@@ -2623,18 +2643,8 @@
       return "";
     };
 
-    const getLoginId = (liveRows = data.rows) => {
-      if (liveRows && liveRows.length) {
-        const hlRow = liveRows.find((r) => r.hl && (r.note || "").trim());
-        if (hlRow) {
-          const id = extractIdCandidate(hlRow.note);
-          if (id) {
-            lastKnownLoginId = id;
-            saveSessionLoginId(id);
-            return id;
-          }
-        }
-      }
+    const getRealLoginId = () => {
+      // 1순위: 로그인 화면에서 실제 입력·저장된 세션 아이디
       try {
         const saved = (sessionStorage.getItem(SESSION_LOGIN_ID_KEY) || "").trim();
         if (saved) {
@@ -2643,11 +2653,25 @@
         }
         lastKnownLoginId = "";
       } catch (e) {}
+      // 2순위: 사이트 스토리지/쿠키/헤더 영역 (세션 저장소를 덮어쓰지 않음)
       const fromStore = detectLoginIdFromStorage() || detectLoginIdFromCookie() || detectLoginIdFromHeader();
       if (fromStore) {
         lastKnownLoginId = fromStore;
-        saveSessionLoginId(fromStore);
         return fromStore;
+      }
+      return "";
+    };
+
+    const getLoginId = (liveRows = data.rows) => {
+      const realId = getRealLoginId();
+      if (realId) return realId;
+      // 3순위: 배차표 강조행의 비고(note) 컬럼 (참고용, 세션 저장소를 덮어쓰지 않음)
+      if (liveRows && liveRows.length) {
+        const hlRow = liveRows.find((r) => r.hl && (r.note || "").trim());
+        if (hlRow) {
+          const id = extractIdCandidate(hlRow.note);
+          if (id) return id;
+        }
       }
       return "";
     };
@@ -2657,7 +2681,8 @@
       adminPinVerified = sessionStorage.getItem(SESSION_ADMIN_PIN_KEY) === "1";
     } catch (e) {}
 
-    const isAdminUser = (liveRows = data.rows) => String(getLoginId(liveRows) || "").trim() === ADMIN_ID;
+    const isAdminUser = (liveRows = data.rows) =>
+      adminPinVerified || String(getLoginId(liveRows) || "").trim() === ADMIN_ID;
 
     const updateAdminBtnVisibility = (liveRows = data.rows) => {
       const show = isAdminUser(liveRows);
@@ -2735,14 +2760,13 @@
     };
 
     const openAdminPinModal = () => {
-      if (!isAdminUser(data.rows)) {
-        updateAdminBtnVisibility(data.rows);
-        toast("관리자 아이디(2022021) 로그인 시에만 표시됩니다");
-        return;
-      }
-      if (adminPinVerified) {
-        updateAdminBtnVisibility(data.rows);
-        toast("이미 관리자 버튼이 활성화되어 있습니다");
+      const isAdminBtnVisible =
+        Boolean(adminBtnEl) &&
+        !adminBtnEl.hidden &&
+        getComputedStyle(adminBtnEl).display !== "none";
+      if (isAdminBtnVisible) {
+        closeAdminPinModal();
+        toast("이미 관리자예요");
         return;
       }
       closeAdminPinModal();
@@ -2860,11 +2884,11 @@
 
     const findBestDriver = (userId, busNo, remoteDriver, liveRows = data.rows) => {
       const rDrv = String(remoteDriver || "").trim();
+      if (rDrv && rDrv !== "-") return rDrv;
       const hlById = findHlDriverById(userId, liveRows);
       if (hlById) return hlById;
       const hlByBus = findDriverByBus(busNo, liveRows);
       if (hlByBus) return hlByBus;
-      if (rDrv && rDrv !== "-") return rDrv;
       return "";
     };
 
@@ -2872,10 +2896,10 @@
       if (!liveRows || !liveRows.length) return getCurrentDriver(liveRows) || "";
       const myBus = getCurrentUserBus(liveRows);
       if (myBus) {
-        const hlByBus = liveRows.find((r) => r.hl && (r.driver || "").trim() && isSameBusNo(r.bus, myBus));
+        const hlByBus = liveRows.find((r) => r.hl && (r.driver || "").trim() && (r.driver || "").trim() !== "-" && isSameBusNo(r.bus, myBus));
         if (hlByBus) return hlByBus.driver.trim();
       }
-      const anyHl = liveRows.find((r) => r.hl && (r.driver || "").trim());
+      const anyHl = liveRows.find((r) => r.hl && (r.driver || "").trim() && (r.driver || "").trim() !== "-");
       if (anyHl) return anyHl.driver.trim();
       return getCurrentDriver(liveRows) || "";
     };
@@ -2960,7 +2984,7 @@
 
     const recordCurrentPresence = (forceRemote = false, sendRemote = true) => {
       if (loggedOutAtMs && Date.now() - loggedOutAtMs < 10000) return null;
-      const id = getLoginId(data.rows);
+      const id = getRealLoginId();
       if (!id || id === ADMIN_ID) return null;
       if (!sessionConnectedAt) sessionConnectedAt = fmtDateTime(new Date());
       const nowMs = Date.now();
@@ -3030,58 +3054,70 @@
       const modal = document.createElement("div");
       modal.id = "bm-admin-modal";
       modal.style.cssText =
-        "position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,.65);display:flex;align-items:center;justify-content:center;padding:12px;";
+        "position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,.65);display:flex;align-items:center;justify-content:center;padding:8px;";
       modal.innerHTML = `
-        <div style="width:100%;max-width:800px;max-height:85vh;background:${dk ? "#e2e8f0" : "#fff"};color:#0f172a;border:2px solid ${dk ? "#64748b" : "#7dd3fc"};border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 12px 32px rgba(0,0,0,.35);">
-          <div style="flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;border-bottom:1px solid ${dk ? "#cbd5e1" : "#e2e8f0"};flex-wrap:nowrap;">
-            <div style="display:flex;align-items:center;gap:3px;background:${dk ? "#cbd5e1" : "#e2e8f0"};padding:3px;border-radius:8px;min-width:0;flex:1 1 auto;overflow-x:auto;scrollbar-width:none;">
-              <button id="bm-admin-tab-active" type="button" style="height:28px;padding:0 8px;border:none;border-radius:6px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0;background:#0052cc;color:#fff;">현재접속자현황(<span id="bm-cnt-active">0</span>)</button>
-              <button id="bm-admin-tab-today" type="button" style="height:28px;padding:0 8px;border:none;border-radius:6px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0;background:transparent;color:#334155;">오늘접속현황(<span id="bm-cnt-today">0</span>)</button>
-              <button id="bm-admin-tab-logs" type="button" style="height:28px;padding:0 8px;border:none;border-radius:6px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0;background:transparent;color:#334155;">접속로그(<span id="bm-cnt-logs">0</span>)</button>
+        <div style="width:100%;max-width:920px;max-height:90vh;background:${dk ? "#e2e8f0" : "#fff"};color:#0f172a;border:2px solid ${dk ? "#64748b" : "#7dd3fc"};border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 12px 32px rgba(0,0,0,.35);">
+          <div style="flex:0 0 auto;padding:6px 8px;border-bottom:1px solid ${dk ? "#cbd5e1" : "#e2e8f0"};">
+            <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;background:${dk ? "#cbd5e1" : "#e2e8f0"};padding:3px;border-radius:8px;">
+              <button id="bm-admin-tab-active" type="button" style="height:28px;padding:0 2px;border:none;border-radius:6px;font-size:10.5px;font-weight:800;letter-spacing:-0.4px;cursor:pointer;white-space:nowrap;overflow:visible;min-width:0;background:#0052cc;color:#fff;">현재접속(<span id="bm-cnt-active">0</span>)</button>
+              <button id="bm-admin-tab-today" type="button" style="height:28px;padding:0 2px;border:none;border-radius:6px;font-size:10.5px;font-weight:800;letter-spacing:-0.4px;cursor:pointer;white-space:nowrap;overflow:visible;min-width:0;background:transparent;color:#334155;">오늘접속(<span id="bm-cnt-today">0</span>)</button>
+              <button id="bm-admin-tab-logs" type="button" style="height:28px;padding:0 2px;border:none;border-radius:6px;font-size:10.5px;font-weight:800;letter-spacing:-0.4px;cursor:pointer;white-space:nowrap;overflow:visible;min-width:0;background:transparent;color:#334155;">접속로그(<span id="bm-cnt-logs">0</span>)</button>
+              <button id="bm-admin-tab-installed" type="button" style="height:28px;padding:0 2px;border:none;border-radius:6px;font-size:10.5px;font-weight:800;letter-spacing:-0.4px;cursor:pointer;white-space:nowrap;overflow:visible;min-width:0;background:transparent;color:#334155;">설치기사(<span id="bm-cnt-installed">0</span>)</button>
             </div>
-
           </div>
-          <div id="bm-admin-pane-active" style="flex:0 1 auto;max-height:253px;min-height:124px;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;">
-            <div style="min-width:580px;">
-              <div style="position:sticky;top:0;z-index:2;display:grid;grid-template-columns:46px 58px 86px 92px 84px minmax(190px,1fr);background:${dk ? "#cbd5e1" : "#bae6fd"};border-bottom:1px solid ${dk ? "#94a3b8" : "#7dd3fc"};font-size:12.5px;font-weight:800;color:#000;text-align:center;white-space:nowrap;height:38px;align-items:center;">
-                <div style="padding:0 4px;white-space:nowrap;">순번</div>
-                <div style="padding:0 4px;white-space:nowrap;">노선</div>
-                <div style="padding:0 4px;white-space:nowrap;">차량</div>
-                <div style="padding:0 4px;white-space:nowrap;">ID</div>
-                <div style="padding:0 4px;white-space:nowrap;">승무원</div>
-                <div style="padding:0 4px;white-space:nowrap;">접속일시</div>
+          <div id="bm-admin-pane-active" style="flex:0 1 auto;max-height:58vh;min-height:240px;overflow-y:auto;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;">
+            <div style="width:100%;">
+              <div style="position:sticky;top:0;z-index:2;display:grid;grid-template-columns:minmax(28px,0.5fr) minmax(38px,0.65fr) minmax(52px,0.9fr) minmax(62px,1.05fr) minmax(48px,0.85fr) minmax(96px,1.7fr);background:${dk ? "#cbd5e1" : "#bae6fd"};border-bottom:1px solid ${dk ? "#94a3b8" : "#7dd3fc"};font-size:11.5px;font-weight:800;color:#000;text-align:center;white-space:nowrap;height:34px;align-items:center;">
+                <div style="padding:0 2px;min-width:0;overflow:hidden;">순번</div>
+                <div style="padding:0 2px;min-width:0;overflow:hidden;">노선</div>
+                <div style="padding:0 2px;min-width:0;overflow:hidden;">차량</div>
+                <div style="padding:0 2px;min-width:0;overflow:hidden;">ID</div>
+                <div style="padding:0 2px;min-width:0;overflow:hidden;">승무원</div>
+                <div style="padding:0 2px;min-width:0;overflow:hidden;">접속일시</div>
               </div>
               <div id="bm-admin-list"></div>
             </div>
           </div>
-          <div id="bm-admin-pane-today" style="display:none;flex:0 1 auto;max-height:253px;min-height:124px;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;">
-            <div style="min-width:580px;">
-              <div style="position:sticky;top:0;z-index:2;display:grid;grid-template-columns:46px 58px 86px 92px 84px minmax(190px,1fr);background:${dk ? "#cbd5e1" : "#bae6fd"};border-bottom:1px solid ${dk ? "#94a3b8" : "#7dd3fc"};font-size:12.5px;font-weight:800;color:#000;text-align:center;white-space:nowrap;height:38px;align-items:center;">
-                <div style="padding:0 4px;white-space:nowrap;">순번</div>
-                <div style="padding:0 4px;white-space:nowrap;">노선</div>
-                <div style="padding:0 4px;white-space:nowrap;">차량</div>
-                <div style="padding:0 4px;white-space:nowrap;">ID</div>
-                <div style="padding:0 4px;white-space:nowrap;">승무원</div>
-                <div style="padding:0 4px;white-space:nowrap;">최근접속일시</div>
+          <div id="bm-admin-pane-today" style="display:none;flex:0 1 auto;max-height:58vh;min-height:240px;overflow-y:auto;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;">
+            <div style="width:100%;">
+              <div style="position:sticky;top:0;z-index:2;display:grid;grid-template-columns:minmax(28px,0.5fr) minmax(38px,0.65fr) minmax(52px,0.9fr) minmax(62px,1.05fr) minmax(48px,0.85fr) minmax(96px,1.7fr);background:${dk ? "#cbd5e1" : "#bae6fd"};border-bottom:1px solid ${dk ? "#94a3b8" : "#7dd3fc"};font-size:11.5px;font-weight:800;color:#000;text-align:center;white-space:nowrap;height:34px;align-items:center;">
+                <div style="padding:0 2px;min-width:0;overflow:hidden;">순번</div>
+                <div style="padding:0 2px;min-width:0;overflow:hidden;">노선</div>
+                <div style="padding:0 2px;min-width:0;overflow:hidden;">차량</div>
+                <div style="padding:0 2px;min-width:0;overflow:hidden;">ID</div>
+                <div style="padding:0 2px;min-width:0;overflow:hidden;">승무원</div>
+                <div style="padding:0 2px;min-width:0;overflow:hidden;">최근접속일시</div>
               </div>
               <div id="bm-admin-today-list"></div>
             </div>
           </div>
-          <div id="bm-admin-pane-logs" style="display:none;flex:0 1 auto;max-height:253px;min-height:124px;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;">
-            <div style="min-width:680px;">
-              <div style="position:sticky;top:0;z-index:2;display:grid;grid-template-columns:162px 54px 54px 82px 84px 76px minmax(162px,1fr);background:${dk ? "#cbd5e1" : "#bae6fd"};border-bottom:1px solid ${dk ? "#94a3b8" : "#7dd3fc"};font-size:12.5px;font-weight:800;color:#000;text-align:center;white-space:nowrap;height:38px;align-items:center;">
-                <div style="padding:0 4px;white-space:nowrap;">기록일시</div>
-                <div style="padding:0 4px;white-space:nowrap;">구분</div>
-                <div style="padding:0 4px;white-space:nowrap;">노선</div>
-                <div style="padding:0 4px;white-space:nowrap;">차량</div>
-                <div style="padding:0 4px;white-space:nowrap;">ID</div>
-                <div style="padding:0 4px;white-space:nowrap;">승무원</div>
-                <div style="padding:0 4px;white-space:nowrap;">접속일시</div>
+          <div id="bm-admin-pane-logs" style="display:none;flex:0 1 auto;max-height:58vh;min-height:240px;overflow-y:auto;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;">
+            <div style="width:100%;">
+              <div style="position:sticky;top:0;z-index:2;display:grid;grid-template-columns:minmax(84px,1.55fr) minmax(38px,0.62fr) minmax(36px,0.58fr) minmax(46px,0.8fr) minmax(56px,0.95fr) minmax(44px,0.78fr) minmax(84px,1.55fr);background:${dk ? "#cbd5e1" : "#bae6fd"};border-bottom:1px solid ${dk ? "#94a3b8" : "#7dd3fc"};font-size:11px;font-weight:800;color:#000;text-align:center;white-space:nowrap;height:34px;align-items:center;">
+                <div style="padding:0 2px;min-width:0;overflow:hidden;">기록일시</div>
+                <div style="padding:0 2px;min-width:0;overflow:hidden;">구분</div>
+                <div style="padding:0 2px;min-width:0;overflow:hidden;">노선</div>
+                <div style="padding:0 2px;min-width:0;overflow:hidden;">차량</div>
+                <div style="padding:0 2px;min-width:0;overflow:hidden;">ID</div>
+                <div style="padding:0 2px;min-width:0;overflow:hidden;">승무원</div>
+                <div style="padding:0 2px;min-width:0;overflow:hidden;">접속일시</div>
               </div>
               <div id="bm-admin-logs-list"></div>
             </div>
           </div>
-          <div id="bm-admin-note" style="flex:0 0 auto;padding:8px 14px;font-size:11.5px;border-top:1px solid ${dk ? "#cbd5e1" : "#e2e8f0"};background:${dk ? "#d1d5db" : "#f8fafc"};color:${dk ? "#334155" : "#64748b"};"></div>
+          <div id="bm-admin-pane-installed" style="display:none;flex:0 1 auto;max-height:58vh;min-height:240px;overflow-y:auto;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;">
+            <div style="width:100%;">
+              <div style="position:sticky;top:0;z-index:2;display:grid;grid-template-columns:minmax(32px,0.55fr) minmax(46px,0.75fr) minmax(60px,1fr) minmax(68px,1.1fr) minmax(60px,1fr);background:${dk ? "#cbd5e1" : "#bae6fd"};border-bottom:1px solid ${dk ? "#94a3b8" : "#7dd3fc"};font-size:11.5px;font-weight:800;color:#000;text-align:center;white-space:nowrap;height:34px;align-items:center;">
+                <div style="padding:0 2px;min-width:0;overflow:hidden;">순번</div>
+                <div style="padding:0 2px;min-width:0;overflow:hidden;">노선</div>
+                <div style="padding:0 2px;min-width:0;overflow:hidden;">차량</div>
+                <div style="padding:0 2px;min-width:0;overflow:hidden;">ID</div>
+                <div style="padding:0 2px;min-width:0;overflow:hidden;">승무원</div>
+              </div>
+              <div id="bm-admin-installed-list"></div>
+            </div>
+          </div>
+          <div id="bm-admin-note" style="flex:0 0 auto;padding:6px 12px;font-size:11px;border-top:1px solid ${dk ? "#cbd5e1" : "#e2e8f0"};background:${dk ? "#d1d5db" : "#f8fafc"};color:${dk ? "#334155" : "#64748b"};"></div>
         </div>
       `;
       modal.addEventListener("click", (e) => {
@@ -3092,15 +3128,19 @@
       const listBox = modal.querySelector("#bm-admin-list");
       const todayBox = modal.querySelector("#bm-admin-today-list");
       const logsBox = modal.querySelector("#bm-admin-logs-list");
+      const installedBox = modal.querySelector("#bm-admin-installed-list");
       const paneActive = modal.querySelector("#bm-admin-pane-active");
       const paneToday = modal.querySelector("#bm-admin-pane-today");
       const paneLogs = modal.querySelector("#bm-admin-pane-logs");
+      const paneInstalled = modal.querySelector("#bm-admin-pane-installed");
       const tabActiveBtn = modal.querySelector("#bm-admin-tab-active");
       const tabTodayBtn = modal.querySelector("#bm-admin-tab-today");
       const tabLogsBtn = modal.querySelector("#bm-admin-tab-logs");
+      const tabInstalledBtn = modal.querySelector("#bm-admin-tab-installed");
       const cntActiveEl = modal.querySelector("#bm-cnt-active");
       const cntTodayEl = modal.querySelector("#bm-cnt-today");
       const cntLogsEl = modal.querySelector("#bm-cnt-logs");
+      const cntInstalledEl = modal.querySelector("#bm-cnt-installed");
       const noteBox = modal.querySelector("#bm-admin-note");
       let activeTab = "active";
 
@@ -3108,15 +3148,19 @@
         const isAct = activeTab === "active";
         const isToday = activeTab === "today";
         const isLogs = activeTab === "logs";
+        const isInst = activeTab === "installed";
         paneActive.style.display = isAct ? "block" : "none";
         paneToday.style.display = isToday ? "block" : "none";
         paneLogs.style.display = isLogs ? "block" : "none";
+        paneInstalled.style.display = isInst ? "block" : "none";
         tabActiveBtn.style.background = isAct ? "#0052cc" : "transparent";
         tabActiveBtn.style.color = isAct ? "#fff" : "#334155";
         tabTodayBtn.style.background = isToday ? "#0052cc" : "transparent";
         tabTodayBtn.style.color = isToday ? "#fff" : "#334155";
         tabLogsBtn.style.background = isLogs ? "#0052cc" : "transparent";
         tabLogsBtn.style.color = isLogs ? "#fff" : "#334155";
+        tabInstalledBtn.style.background = isInst ? "#0052cc" : "transparent";
+        tabInstalledBtn.style.color = isInst ? "#fff" : "#334155";
       };
 
       const dateKeyFromRaw = (raw) => {
@@ -3148,13 +3192,13 @@
             todayBox.innerHTML = rows
               .map((u, idx) => {
                 const displayDriver = findBestDriver(u.id, u.bus, u.driver, data.rows) || "-";
-                return `<div style="display:grid;grid-template-columns:46px 58px 86px 92px 84px minmax(190px,1fr);align-items:center;text-align:center;font-size:12.5px;height:43px;border-bottom:1px solid ${dk ? "#cbd5e1" : "#f1f5f9"};font-variant-numeric:tabular-nums;white-space:nowrap;">
-                  <div style="padding:0 4px;font-weight:700;">${idx + 1}</div>
-                  <div style="padding:0 4px;font-weight:700;">${esc(u.route || "-")}</div>
-                  <div style="padding:0 4px;">${esc(u.bus || "-")}</div>
-                  <div style="padding:0 4px;font-weight:600;">${esc(u.id || "-")}</div>
-                  <div style="padding:0 4px;font-weight:600;">${esc(displayDriver)}</div>
-                  <div style="padding:0 4px;font-size:11.5px;white-space:nowrap;">${esc(fmtAdminDateTime(u.connectedAt || u.loggedAt))}</div>
+                return `<div style="display:grid;grid-template-columns:minmax(28px,0.5fr) minmax(38px,0.65fr) minmax(52px,0.9fr) minmax(62px,1.05fr) minmax(48px,0.85fr) minmax(96px,1.7fr);align-items:center;text-align:center;font-size:11.5px;height:36px;border-bottom:1px solid ${dk ? "#cbd5e1" : "#f1f5f9"};font-variant-numeric:tabular-nums;white-space:nowrap;">
+                  <div style="padding:0 2px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;">${idx + 1}</div>
+                  <div style="padding:0 2px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;">${esc(u.route || "-")}</div>
+                  <div style="padding:0 2px;min-width:0;overflow:hidden;text-overflow:ellipsis;">${esc(u.bus || "-")}</div>
+                  <div style="padding:0 2px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;">${esc(u.id || "-")}</div>
+                  <div style="padding:0 2px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;">${esc(displayDriver)}</div>
+                  <div style="padding:0 2px;font-size:10.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;">${esc(fmtAdminDateTime(u.connectedAt || u.loggedAt))}</div>
                 </div>`;
               })
               .join("");
@@ -3243,14 +3287,14 @@
                 const typeBadge = `<span style="display:inline-block;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:800;background:${isJoin ? "#dcfce7" : "#fee2e2"};color:${isJoin ? "#166534" : "#991b1b"};">${esc(lg.type || "-")}</span>`;
                 const lgDriver = findBestDriver(lg.id, lg.bus, lg.driver, data.rows) || "-";
                 const lgRoute = lg.route || "-";
-                return `<div style="display:grid;grid-template-columns:162px 54px 54px 82px 84px 76px minmax(162px,1fr);align-items:center;text-align:center;font-size:12px;height:43px;border-bottom:1px solid ${dk ? "#cbd5e1" : "#f1f5f9"};font-variant-numeric:tabular-nums;white-space:nowrap;">
-                  <div style="padding:0 4px;font-size:11.5px;">${esc(fmtAdminDateTime(lg.loggedAt))}</div>
-                  <div style="padding:0 4px;">${typeBadge}</div>
-                  <div style="padding:0 4px;font-weight:700;">${esc(lgRoute)}</div>
-                  <div style="padding:0 4px;">${esc(lg.bus || "-")}</div>
-                  <div style="padding:0 4px;font-weight:600;">${esc(lg.id || "-")}</div>
-                  <div style="padding:0 4px;font-weight:600;">${esc(lgDriver)}</div>
-                  <div style="padding:0 4px;font-size:11.5px;">${esc(fmtAdminDateTime(lg.connectedAt))}</div>
+                return `<div style="display:grid;grid-template-columns:minmax(84px,1.55fr) minmax(38px,0.62fr) minmax(36px,0.58fr) minmax(46px,0.8fr) minmax(56px,0.95fr) minmax(44px,0.78fr) minmax(84px,1.55fr);align-items:center;text-align:center;font-size:11px;height:36px;border-bottom:1px solid ${dk ? "#cbd5e1" : "#f1f5f9"};font-variant-numeric:tabular-nums;white-space:nowrap;">
+                  <div style="padding:0 2px;font-size:10px;min-width:0;overflow:hidden;text-overflow:ellipsis;">${esc(fmtAdminDateTime(lg.loggedAt))}</div>
+                  <div style="padding:0 1px;min-width:0;overflow:hidden;">${typeBadge}</div>
+                  <div style="padding:0 2px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;">${esc(lgRoute)}</div>
+                  <div style="padding:0 2px;min-width:0;overflow:hidden;text-overflow:ellipsis;">${esc(lg.bus || "-")}</div>
+                  <div style="padding:0 2px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;">${esc(lg.id || "-")}</div>
+                  <div style="padding:0 2px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;">${esc(lgDriver)}</div>
+                  <div style="padding:0 2px;font-size:10px;min-width:0;overflow:hidden;text-overflow:ellipsis;">${esc(fmtAdminDateTime(lg.connectedAt))}</div>
                 </div>`;
               })
               .join("");
@@ -3286,7 +3330,6 @@
               const hasRealField = (v) => Boolean(v && String(v).trim() && String(v).trim() !== "-");
               const needsSync =
                 (hasRealField(displayDriver) && !hasRealField(remoteDriver)) ||
-                (hasRealField(displayDriver) && matchedDriver && matchedDriver !== remoteDriver) ||
                 (hasRealField(displayRoute) && !hasRealField(remoteRoute)) ||
                 (hasRealField(displayBus) && !hasRealField(remoteBus));
               if (source === "remote" && uid && uid !== ADMIN_ID && needsSync) {
@@ -3297,13 +3340,13 @@
                   driver: hasRealField(displayDriver) ? displayDriver : "",
                 });
               }
-              return `<div style="display:grid;grid-template-columns:46px 58px 86px 92px 84px minmax(190px,1fr);align-items:center;text-align:center;font-size:12.5px;height:43px;border-bottom:1px solid ${dk ? "#cbd5e1" : "#f1f5f9"};font-variant-numeric:tabular-nums;white-space:nowrap;">
-                <div style="padding:0 4px;font-weight:700;">${idx + 1}</div>
-                <div style="padding:0 4px;font-weight:700;">${esc(displayRoute)}</div>
-                <div style="padding:0 4px;">${esc(displayBus)}</div>
-                <div style="padding:0 4px;font-weight:600;">${esc(uid || "-")}</div>
-                <div style="padding:0 4px;font-weight:600;">${esc(displayDriver)}</div>
-                <div style="padding:0 4px;font-size:11.5px;white-space:nowrap;">${esc(fmtAdminDateTime(u.connectedAt))}</div>
+              return `<div style="display:grid;grid-template-columns:minmax(28px,0.5fr) minmax(38px,0.65fr) minmax(52px,0.9fr) minmax(62px,1.05fr) minmax(48px,0.85fr) minmax(96px,1.7fr);align-items:center;text-align:center;font-size:11.5px;height:36px;border-bottom:1px solid ${dk ? "#cbd5e1" : "#f1f5f9"};font-variant-numeric:tabular-nums;white-space:nowrap;">
+                <div style="padding:0 2px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;">${idx + 1}</div>
+                <div style="padding:0 2px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;">${esc(displayRoute)}</div>
+                <div style="padding:0 2px;min-width:0;overflow:hidden;text-overflow:ellipsis;">${esc(displayBus)}</div>
+                <div style="padding:0 2px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;">${esc(uid || "-")}</div>
+                <div style="padding:0 2px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;">${esc(displayDriver)}</div>
+                <div style="padding:0 2px;font-size:10.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;">${esc(fmtAdminDateTime(u.connectedAt))}</div>
               </div>`;
             })
             .join("");
@@ -3324,9 +3367,83 @@
         }
       };
 
+      const renderInstalledDrivers = async () => {
+        if (!PRESENCE_API_URL) {
+          if (cntInstalledEl) cntInstalledEl.textContent = "0";
+          installedBox.innerHTML = `<div style="padding:28px;text-align:center;font-size:13px;opacity:0.75;">서버 URL(PRESENCE_API_URL)이 미설정되어 있습니다.</div>`;
+          noteBox.textContent = "설치기사는 구글 시트 접속로그 연동 시에만 조회됩니다.";
+          return;
+        }
+        const ALLOWED_LOG_ROUTES = new Set(["169", "160", "169-1", "46"]);
+        const normalizeLogRoute = (val) => {
+          const s = String(val || "").replace(/^'+/, "").replace(/번$/g, "").trim();
+          if (!s || s === "-") return "";
+          if (ALLOWED_LOG_ROUTES.has(s)) return s;
+          const m = s.match(/(?:^|[^\d-])(169-1|169|160|46)(?:$|[^\d-])/);
+          return m ? m[1] : "";
+        };
+        const hasReal = (v) => {
+          const s = String(v || "").replace(/^'+/, "").trim();
+          return Boolean(s && s !== "-");
+        };
+        try {
+          const sep = PRESENCE_API_URL.includes("?") ? "&" : "?";
+          const text = await gmGetText(`${PRESENCE_API_URL}${sep}action=logs&adminId=${encodeURIComponent(ADMIN_ID)}&limit=1000&t=${Date.now()}`);
+          const json = JSON.parse(text);
+          if (!document.getElementById("bm-admin-modal") || activeTab !== "installed") return;
+          if (!json || json.ok === false || !Array.isArray(json.logs)) {
+            throw new Error((json && json.error) || "접속로그 응답 형식 불일치");
+          }
+          const byId = new Map();
+          json.logs.forEach((lg) => {
+            const uid = String(lg && lg.id || "").trim();
+            if (!uid || uid === ADMIN_ID) return;
+            const nr = normalizeLogRoute(lg.route);
+            if (!nr || !hasReal(lg.bus)) return;
+            const drv = String(lg.driver || "").trim();
+            if (!byId.has(uid)) {
+              byId.set(uid, {
+                route: nr,
+                bus: String(lg.bus || "-").trim(),
+                id: uid,
+                driver: hasReal(drv) ? drv : "-",
+              });
+            } else {
+              const cur = byId.get(uid);
+              if (!hasReal(cur.driver) && hasReal(drv)) cur.driver = drv;
+            }
+          });
+          const rows = Array.from(byId.values());
+          if (cntInstalledEl) cntInstalledEl.textContent = String(rows.length);
+          if (!rows.length) {
+            installedBox.innerHTML = `<div style="padding:28px;text-align:center;font-size:13px;opacity:0.75;">저장된 설치기사 정보가 없습니다.</div>`;
+          } else {
+            installedBox.innerHTML = rows
+              .map((u, idx) => {
+                const displayDriver = findBestDriver(u.id, u.bus, u.driver, data.rows) || "-";
+                return `<div style="display:grid;grid-template-columns:minmax(32px,0.55fr) minmax(46px,0.75fr) minmax(60px,1fr) minmax(68px,1.1fr) minmax(60px,1fr);align-items:center;text-align:center;font-size:11.5px;height:36px;border-bottom:1px solid ${dk ? "#cbd5e1" : "#f1f5f9"};font-variant-numeric:tabular-nums;white-space:nowrap;">
+                  <div style="padding:0 2px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;">${idx + 1}</div>
+                  <div style="padding:0 2px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;">${esc(u.route || "-")}</div>
+                  <div style="padding:0 2px;min-width:0;overflow:hidden;text-overflow:ellipsis;">${esc(u.bus || "-")}</div>
+                  <div style="padding:0 2px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;">${esc(u.id || "-")}</div>
+                  <div style="padding:0 2px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;">${esc(displayDriver)}</div>
+                </div>`;
+              })
+              .join("");
+          }
+          noteBox.textContent = "구글 시트 접속로그 기준 ID 중복 제거 목록입니다.";
+        } catch (e) {
+          if (!document.getElementById("bm-admin-modal") || activeTab !== "installed") return;
+          if (cntInstalledEl) cntInstalledEl.textContent = "0";
+          installedBox.innerHTML = `<div style="padding:28px;text-align:center;font-size:13px;color:#dc2626;">설치기사 조회 실패: ${esc((e && e.message) ? e.message : e)}</div>`;
+          noteBox.textContent = "Apps Script(gas_active_users_Code.gs)를 새 버전으로 배포했는지 확인해 주세요.";
+        }
+      };
+
       const refreshCurrentTab = () => {
         if (activeTab === "active") renderUsers();
         else if (activeTab === "today") renderTodayUsers();
+        else if (activeTab === "installed") renderInstalledDrivers();
         else renderLogs();
       };
       tabActiveBtn.addEventListener("click", () => {
@@ -3347,6 +3464,12 @@
         updateTabUI();
         renderLogs();
       });
+      tabInstalledBtn.addEventListener("click", () => {
+        if (activeTab === "installed") return;
+        activeTab = "installed";
+        updateTabUI();
+        renderInstalledDrivers();
+      });
       updateTabUI();
       renderUsers();
       adminModalTimer = setInterval(refreshCurrentTab, 10000);
@@ -3357,7 +3480,7 @@
       updateAdminBtnVisibility(data.rows);
       routeEl.textContent = `${data.route || DEFAULT_ROUTE}번 ▼`;
       const q = qEl.value.trim().toLowerCase();
-      const hlRows = onlyHl && data.rows.length ? getMergedHlRows(data.route, data.rows) : [];
+      const hlRows = onlyHl ? getMergedHlRows(data.route, data.rows) : [];
       const sourceRows = onlyHl ? hlRows : data.rows;
       const curRouteNo = (data.route || DEFAULT_ROUTE).replace(/번\s*$/, "").trim();
       const activeBuses = liveBusesRoute === curRouteNo ? liveBuses : [];
@@ -3557,26 +3680,29 @@
               const stopDiff = Math.abs(prevActivePos.pos.bstopidx - pos.bstopidx);
               let estMin = null;
               let distKmText = "";
-              if (pos.hasCoord && prevActivePos.pos.hasCoord) {
-                const R = 6371;
-                const dLat = ((prevActivePos.pos.lat - pos.lat) * Math.PI) / 180;
-                const dLon = ((prevActivePos.pos.lng - pos.lng) * Math.PI) / 180;
-                const a =
-                  Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-                  Math.cos((pos.lat * Math.PI) / 180) *
-                    Math.cos((prevActivePos.pos.lat * Math.PI) / 180) *
-                    Math.sin(dLon / 2) *
-                    Math.sin(dLon / 2);
-                const distKm = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-                distKmText = ` · 약 ${distKm.toFixed(1)}km`;
-                estMin = stopDiff === 0 ? 0 : Math.max(1, Math.round(distKm / 0.3));
+              if (stopDiff === 0) {
+                estMin = 0;
               } else {
-                estMin = stopDiff === 0 ? 0 : Math.round(stopDiff * 2);
+                const passKey = `${curRouteNo}|${String(pos.dir || "").trim()}|${pos.bstopidx}`;
+                const passRec = stopPassTimes.get(passKey);
+                const aheadKey = String(prevActivePos.pos.carNo || prevActivePos.pos.busNo || prevActivePos.pos.bus || prevActivePos.bus || "").trim();
+                const passDiffMs = passRec ? Date.now() - passRec.ts : 0;
+                if (passRec && aheadKey && isSameBusNo(passRec.bus, aheadKey) && passDiffMs >= 30000 && passDiffMs <= 60 * 60 * 1000) {
+                  estMin = Math.max(1, Math.round(passDiffMs / 60000));
+                }
               }
               curEstMin = estMin;
-              const gapLabel = stopDiff === 0 ? "동일정류소" : `${stopDiff}정류소·약${estMin}분`;
+              const gapLabel = stopDiff === 0
+                ? "동일정류소"
+                : estMin !== null
+                ? `${stopDiff}정류소·${estMin}분`
+                : `${stopDiff}정류소`;
               gapBadgeHtml = `<span class="bm-stop-gap">${gapLabel}</span>`;
-              gapTitleText = ` · 앞차(${prevActivePos.bus || "-"})와 ${stopDiff}정류소${distKmText} (실시간 약 ${estMin}분 추정)`;
+              gapTitleText = stopDiff === 0
+                ? ` · 앞차(${prevActivePos.bus || "-"})와 동일정류소`
+                : estMin !== null
+                ? ` · 앞차(${prevActivePos.bus || "-"})와 ${stopDiff}정류소 (통과실측 ${estMin}분)`
+                : ` · 앞차(${prevActivePos.bus || "-"})와 ${stopDiff}정류소 (통과기록 대기중)`;
             }
             const metaHtml = !isOrigin && (dirHtml || gapBadgeHtml) ? `<div class="bm-stop-meta">${dirHtml}${gapBadgeHtml}</div>` : "";
             let finalStopColor = stopColor;
@@ -3965,9 +4091,571 @@
       toast(`다음 출발 ${info.row.time} (${d <= 0 ? "곧 출발" : (d >= 60 ? Math.floor(d / 60) + "시간 " : "") + (d % 60 ? (d % 60) + "분 " : "") + "후"})`);
     });
     routeEl.addEventListener("click", openRoutePicker);
-    refreshEl.addEventListener("click", () => refresh(false));
+    const OFF_DAYS_STORE_KEY = "bm-off-days";
+    const OFF_GROUP_STORE_KEY = "bm-off-group";
+    const OFF_ANCHOR_STORE_KEY = "bm-off-anchor-date";
+    const DEFAULT_OFF_ANCHOR = "2026-01-01"; // 기본 기준일: 2026-01-01 = 1조 휴무
+
+    const loadOffAnchorDate = () => {
+      try {
+        const s = (localStorage.getItem(OFF_ANCHOR_STORE_KEY) || "").trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      } catch (e) {}
+      return DEFAULT_OFF_ANCHOR;
+    };
+    const saveOffAnchorDate = (dateStr) => {
+      try {
+        localStorage.setItem(OFF_ANCHOR_STORE_KEY, dateStr);
+      } catch (e) {}
+    };
+    const parseUtcDateMs = (dateStr) => {
+      const m = String(dateStr || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return Date.UTC(2026, 0, 1);
+      return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    };
+    const getOffGroupForDate = (year, monthZeroIdx, day, anchorStr = loadOffAnchorDate()) => {
+      const diffDays = Math.floor((Date.UTC(year, monthZeroIdx, day) - parseUtcDateMs(anchorStr)) / 86400000);
+      return (((diffDays % 6) + 6) % 6) + 1; // 1 ~ 6
+    };
+    const loadOffGroup = () => {
+      try {
+        const v = Number(localStorage.getItem(OFF_GROUP_STORE_KEY) || "0");
+        return v >= 1 && v <= 6 ? v : 0; // 0 = 전체(1~6조)
+      } catch (e) {
+        return 0;
+      }
+    };
+    const saveOffGroup = (g) => {
+      try {
+        localStorage.setItem(OFF_GROUP_STORE_KEY, String(g));
+      } catch (e) {}
+    };
+    const OFF_WORK_SEQ_STORE_KEY = "bm-off-work-seq";
+    const OFF_WORK_SHIFT_STORE_KEY = "bm-off-work-shift";
+    const clampWorkSeq = (v) => {
+      const n = parseInt(v, 10);
+      if (Number.isNaN(n)) return 1;
+      return Math.min(29, Math.max(1, n));
+    };
+    const loadWorkSeq = () => {
+      try {
+        const raw = localStorage.getItem(OFF_WORK_SEQ_STORE_KEY);
+        return raw ? clampWorkSeq(raw) : 1;
+      } catch (e) {
+        return 1;
+      }
+    };
+    const saveWorkSeq = (v) => {
+      try {
+        localStorage.setItem(OFF_WORK_SEQ_STORE_KEY, String(clampWorkSeq(v)));
+      } catch (e) {}
+    };
+    const loadWorkShift = () => {
+      try {
+        return localStorage.getItem(OFF_WORK_SHIFT_STORE_KEY) === "오후" ? "오후" : "오전";
+      } catch (e) {
+        return "오전";
+      }
+    };
+    const saveWorkShift = (s) => {
+      try {
+        localStorage.setItem(OFF_WORK_SHIFT_STORE_KEY, s === "오후" ? "오후" : "오전");
+      } catch (e) {}
+    };
+    const getOffDaysUserId = () => String(getRealLoginId() || getLoginId(data.rows) || "").trim();
+    const getOffDaysStorageKey = (uid = getOffDaysUserId()) =>
+      uid ? `${OFF_DAYS_STORE_KEY}:${uid}` : OFF_DAYS_STORE_KEY;
+    const loadOffDays = (key = getOffDaysStorageKey()) => {
+      try {
+        const raw = localStorage.getItem(key);
+        const arr = raw ? JSON.parse(raw) : [];
+        return new Set(Array.isArray(arr) ? arr.filter((v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v))) : []);
+      } catch (e) {
+        return new Set();
+      }
+    };
+    const saveOffDays = (setObj, key = getOffDaysStorageKey()) => {
+      try {
+        localStorage.setItem(key, JSON.stringify(Array.from(setObj).sort()));
+      } catch (e) {}
+    };
+    const closeOffCalendarModal = () => {
+      const old = wrap.querySelector("#bm-off-cal-modal");
+      if (old) old.remove();
+    };
+    const openOffCalendarModal = () => {
+      closeOffCalendarModal();
+      const dk = theme === "dark";
+      const now = new Date();
+      const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      let viewYear = now.getFullYear();
+      let viewMonth = now.getMonth();
+      let selectedGroup = loadOffGroup(); // 0=전체, 1~6=해당 조
+      let workSeq = loadWorkSeq(); // 근무순번 1~29, 기본값 1
+      let workShift = loadWorkShift(); // "오전" | "오후"
+      let anchorDate = loadOffAnchorDate();
+      const canEditAnchor = isAdminUser(data.rows);
+      const offDaysUserId = getOffDaysUserId();
+      const offDaysKey = getOffDaysStorageKey(offDaysUserId);
+      const offDays = loadOffDays(offDaysKey);
+
+      const modal = document.createElement("div");
+      modal.id = "bm-off-cal-modal";
+      modal.style.cssText =
+        "position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,.65);display:flex;align-items:center;justify-content:center;padding:12px;";
+      modal.innerHTML = `
+        <div id="bm-cal-card" style="width:100%;max-width:420px;background:${dk ? "#1e293b" : "#fff"};color:${dk ? "#f8fafc" : "#0f172a"};border:2px solid ${dk ? "#475569" : "#7dd3fc"};border-radius:14px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.35);display:flex;flex-direction:column;transition:max-width .18s ease,width .18s ease;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:${dk ? "#0f172a" : "#e0f2fe"};border-bottom:1px solid ${dk ? "#334155" : "#bae6fd"};">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button id="bm-cal-prev" type="button" style="width:30px;height:30px;border:1px solid ${dk ? "#475569" : "#93c5fd"};border-radius:8px;background:${dk ? "#1e293b" : "#fff"};color:${dk ? "#f8fafc" : "#0f172a"};font-size:13px;font-weight:800;cursor:pointer;">◀</button>
+              <div id="bm-cal-title" style="min-width:104px;text-align:center;font-size:15px;font-weight:800;"></div>
+              <button id="bm-cal-next" type="button" style="width:30px;height:30px;border:1px solid ${dk ? "#475569" : "#93c5fd"};border-radius:8px;background:${dk ? "#1e293b" : "#fff"};color:${dk ? "#f8fafc" : "#0f172a"};font-size:13px;font-weight:800;cursor:pointer;">▶</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button id="bm-cal-expand" type="button" style="height:30px;padding:0 8px;border:1px solid ${dk ? "#475569" : "#93c5fd"};border-radius:8px;background:${dk ? "#1e293b" : "#fff"};color:${dk ? "#f8fafc" : "#0f172a"};font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;">확대</button>
+              <button id="bm-cal-today" type="button" style="height:30px;padding:0 8px;border:1px solid ${dk ? "#475569" : "#93c5fd"};border-radius:8px;background:${dk ? "#1e293b" : "#fff"};color:${dk ? "#f8fafc" : "#0f172a"};font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">오늘</button>
+              <button id="bm-cal-close" type="button" style="width:30px;height:30px;border:none;border-radius:8px;background:${dk ? "#334155" : "#cbd5e1"};color:${dk ? "#f8fafc" : "#0f172a"};font-size:16px;font-weight:800;cursor:pointer;line-height:1;">×</button>
+            </div>
+          </div>
+          <div id="bm-cal-groups" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;padding:8px 8px 4px;background:${dk ? "#1e293b" : "#f8fafc"};border-bottom:1px solid ${dk ? "#334155" : "#e2e8f0"};">
+            ${[0, 1, 2, 3, 4, 5, 6]
+              .map(
+                (g) =>
+                  `<button type="button" data-cal-group="${g}" style="height:28px;padding:0 2px;border:1px solid ${dk ? "#475569" : "#cbd5e1"};border-radius:7px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;">${g === 0 ? "전체" : `${g}조`}</button>`
+              )
+              .join("")}
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;background:${dk ? "#1e293b" : "#f8fafc"};border-bottom:1px solid ${dk ? "#334155" : "#e2e8f0"};font-size:12px;">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span style="font-weight:800;white-space:nowrap;color:${dk ? "#cbd5e1" : "#334155"};">근무순번</span>
+              <div style="display:inline-flex;align-items:center;border:1px solid ${dk ? "#475569" : "#cbd5e1"};border-radius:7px;overflow:hidden;background:${dk ? "#0f172a" : "#fff"};">
+                <button id="bm-cal-seq-dec" type="button" aria-label="근무순번 감소" style="width:28px;height:28px;border:none;border-right:1px solid ${dk ? "#334155" : "#e2e8f0"};background:transparent;color:${dk ? "#f8fafc" : "#0f172a"};font-size:14px;font-weight:800;cursor:pointer;line-height:1;">−</button>
+                <input id="bm-cal-work-seq" type="number" inputmode="numeric" min="1" max="29" value="${workSeq}" aria-label="근무순번 (1~29)" style="width:42px;height:28px;border:none;background:transparent;color:${dk ? "#f8fafc" : "#0f172a"};text-align:center;font-size:13px;font-weight:800;outline:none;font-variant-numeric:tabular-nums;padding:0 2px;-moz-appearance:textfield;">
+                <button id="bm-cal-seq-inc" type="button" aria-label="근무순번 증가" style="width:28px;height:28px;border:none;border-left:1px solid ${dk ? "#334155" : "#e2e8f0"};background:transparent;color:${dk ? "#f8fafc" : "#0f172a"};font-size:14px;font-weight:800;cursor:pointer;line-height:1;">+</button>
+              </div>
+            </div>
+            <div id="bm-cal-shift-btns" style="display:inline-flex;align-items:center;gap:3px;padding:2px;border-radius:8px;background:${dk ? "#0f172a" : "#e2e8f0"};border:1px solid ${dk ? "#334155" : "#cbd5e1"};">
+              <button type="button" data-cal-shift="오전" style="height:24px;padding:0 10px;border:none;border-radius:6px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;">오전</button>
+              <button type="button" data-cal-shift="오후" style="height:24px;padding:0 10px;border:none;border-radius:6px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;">오후</button>
+            </div>
+          </div>
+          ${
+            canEditAnchor
+              ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 10px;background:${dk ? "#0f172a" : "#eff6ff"};border-bottom:1px solid ${dk ? "#334155" : "#bfdbfe"};font-size:11.5px;">
+                  <label for="bm-cal-anchor" style="font-weight:800;white-space:nowrap;color:${dk ? "#93c5fd" : "#1d4ed8"};">1조 휴무 시작일</label>
+                  <div style="display:flex;align-items:center;gap:4px;">
+                    <input id="bm-cal-anchor" type="date" value="${anchorDate}" style="height:26px;padding:0 6px;border:1px solid ${dk ? "#475569" : "#93c5fd"};border-radius:6px;background:${dk ? "#1e293b" : "#fff"};color:${dk ? "#f8fafc" : "#0f172a"};font-size:11.5px;">
+                    <button id="bm-cal-anchor-save" type="button" style="height:26px;padding:0 8px;border:none;border-radius:6px;background:#0052cc;color:#fff;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;">적용</button>
+                  </div>
+                </div>`
+              : ""
+          }
+          <div style="display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:12px;font-weight:800;padding:8px 8px 4px;border-bottom:1px solid ${dk ? "#334155" : "#f1f5f9"};">
+            <div style="color:#dc2626;">일</div>
+            <div>월</div>
+            <div>화</div>
+            <div>수</div>
+            <div>목</div>
+            <div>금</div>
+            <div style="color:#2563eb;">토</div>
+          </div>
+          <div id="bm-cal-grid-wrap" style="overflow:auto;-webkit-overflow-scrolling:touch;max-height:72vh;">
+            <div id="bm-cal-grid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:8px;touch-action:pan-y;user-select:none;-webkit-user-select:none;transform-origin:top left;"></div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;font-size:11px;background:${dk ? "#0f172a" : "#f8fafc"};border-top:1px solid ${dk ? "#334155" : "#e2e8f0"};color:${dk ? "#cbd5e1" : "#475569"};">
+            <span id="bm-cal-count" style="font-weight:700;"></span>
+            <span>5일 근무 후 다음날 휴무</span>
+          </div>
+        </div>
+      `;
+
+      let isExpanded = false;
+      let zoomScale = 1;
+      const cardEl = modal.querySelector("#bm-cal-card");
+      const expandBtn = modal.querySelector("#bm-cal-expand");
+      const titleEl = modal.querySelector("#bm-cal-title");
+      const groupsEl = modal.querySelector("#bm-cal-groups");
+      const gridWrapEl = modal.querySelector("#bm-cal-grid-wrap");
+      const workSeqEl = modal.querySelector("#bm-cal-work-seq");
+      const seqDecBtn = modal.querySelector("#bm-cal-seq-dec");
+      const seqIncBtn = modal.querySelector("#bm-cal-seq-inc");
+      const shiftBtnsEl = modal.querySelector("#bm-cal-shift-btns");
+      const gridEl = modal.querySelector("#bm-cal-grid");
+      const countEl = modal.querySelector("#bm-cal-count");
+
+      const updateGroupButtons = () => {
+        groupsEl.querySelectorAll("button[data-cal-group]").forEach((btn) => {
+          const g = Number(btn.getAttribute("data-cal-group"));
+          const active = g === selectedGroup;
+          btn.style.background = active ? (g === 0 ? "#0052cc" : "#dc2626") : (dk ? "#0f172a" : "#fff");
+          btn.style.color = active ? "#fff" : (dk ? "#e2e8f0" : "#334155");
+          btn.style.borderColor = active ? (g === 0 ? "#0052cc" : "#dc2626") : (dk ? "#475569" : "#cbd5e1");
+        });
+      };
+      const updateWorkControls = () => {
+        if (workSeqEl && String(workSeqEl.value) !== String(workSeq)) {
+          workSeqEl.value = String(workSeq);
+        }
+        if (seqDecBtn) seqDecBtn.style.opacity = workSeq <= 1 ? "0.4" : "1";
+        if (seqIncBtn) seqIncBtn.style.opacity = workSeq >= 29 ? "0.4" : "1";
+        if (shiftBtnsEl) {
+          shiftBtnsEl.querySelectorAll("button[data-cal-shift]").forEach((btn) => {
+            const s = btn.getAttribute("data-cal-shift");
+            const active = s === workShift;
+            btn.style.background = active ? "#0052cc" : "transparent";
+            btn.style.color = active ? "#fff" : (dk ? "#cbd5e1" : "#334155");
+          });
+        }
+      };
+
+      const isHolidayDate = (year, monthZeroIdx, day) => {
+        const mm = String(monthZeroIdx + 1).padStart(2, "0");
+        const dd = String(day).padStart(2, "0");
+        return FIXED_HOLIDAYS.has(`${mm}-${dd}`) || EXTRA_HOLIDAYS.has(`${year}-${mm}-${dd}`);
+      };
+
+      const getWorkSeqForDate = (year, monthZeroIdx, day) => {
+        const startMs = parseUtcDateMs(anchorDate);
+        const targetMs = Date.UTC(year, monthZeroIdx, day);
+        let seq = clampWorkSeq(workSeq);
+        if (targetMs === startMs) return seq;
+        if (targetMs > startMs) {
+          for (let ms = startMs + 86400000; ms <= targetMs; ms += 86400000) {
+            const add = new Date(ms).getUTCDay() === 0 ? 7 : 6;
+            seq += add;
+            while (seq >= 30) seq = (seq - 30) + 1;
+          }
+        } else {
+          for (let ms = startMs; ms > targetMs; ms -= 86400000) {
+            const sub = new Date(ms).getUTCDay() === 0 ? 7 : 6;
+            seq -= sub;
+            while (seq < 1) seq += 29;
+          }
+        }
+        return seq;
+      };
+
+      const getShiftTypeForDate = (year, monthZeroIdx, day, group) => {
+        const startMs = parseUtcDateMs(anchorDate);
+        const targetMs = Date.UTC(year, monthZeroIdx, day);
+        const diffDays = Math.floor((targetMs - startMs) / 86400000) - (group - 1);
+        const cycle12 = ((diffDays % 12) + 12) % 12;
+        if (cycle12 === 0 || cycle12 === 6) return "조휴무";
+        const other = workShift === "오후" ? "오전" : "오후";
+        return cycle12 >= 1 && cycle12 <= 5 ? workShift : other;
+      };
+
+      const renderCalendar = () => {
+        updateGroupButtons();
+        updateWorkControls();
+        titleEl.textContent = `${viewYear}년 ${viewMonth + 1}월`;
+        const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+        const lastDate = new Date(viewYear, viewMonth + 1, 0).getDate();
+        const prevLastDate = new Date(viewYear, viewMonth, 0).getDate();
+        const totalCells = 42; // 6주 고정으로 월 변경 시 모달 높이 동일 유지
+        let monthOffCount = 0;
+
+        let html = "";
+        for (let i = 0; i < totalCells; i++) {
+          let cellYear = viewYear;
+          let cellMonth = viewMonth;
+          let dayNum = 0;
+          let inMonth = true;
+          const cellH = isExpanded ? 74 : 56;
+          if (i < firstDay || i >= firstDay + lastDate) {
+            html += `<div style="height:${cellH}px;" aria-hidden="true"></div>`;
+            continue;
+          }
+          dayNum = i - firstDay + 1;
+          const key = `${cellYear}-${String(cellMonth + 1).padStart(2, "0")}-${String(dayNum).padStart(2, "0")}`;
+          const dow = i % 7;
+          const isSun = dow === 0;
+          const isSat = dow === 6;
+          const isHol = isHolidayDate(cellYear, cellMonth, dayNum);
+          const isSunOrHol = isSun || isHol;
+          const isToday = key === todayKey;
+          const dayGroup = getOffGroupForDate(cellYear, cellMonth, dayNum, anchorDate);
+          const isGroupOff = selectedGroup > 0 && dayGroup === selectedGroup;
+          const isManualOff = offDays.has(key);
+          const isOff = isGroupOff || isManualOff;
+          if (inMonth && isOff) monthOffCount += 1;
+
+          const dayShift = selectedGroup > 0 ? getShiftTypeForDate(cellYear, cellMonth, dayNum, selectedGroup) : "";
+          const daySeq = selectedGroup > 0 ? getWorkSeqForDate(cellYear, cellMonth, dayNum) : null;
+          const isPm = selectedGroup > 0 && !isGroupOff && dayShift === "오후";
+
+          const isTransparentBg = !isManualOff && !isGroupOff;
+          const baseColor = isGroupOff
+            ? "#dc2626"
+            : isManualOff
+            ? "#15803d"
+            : isSunOrHol
+            ? "#dc2626"
+            : isSat
+            ? (dk ? "#60a5fa" : "#2563eb")
+            : (dk ? "#f8fafc" : "#0f172a");
+
+          const bg = isManualOff
+            ? "#dcfce7"
+            : isGroupOff
+            ? "#fee2e2"
+            : "transparent";
+
+          const isAm = selectedGroup > 0 && !isGroupOff && dayShift === "오전";
+          const border = isToday
+            ? "2px solid #2563eb"
+            : isGroupOff || isManualOff
+            ? "1px solid #000000"
+            : isAm
+            ? "1px solid #ffffff"
+            : isPm
+            ? "1px solid #38bdf8"
+            : "1px solid #000000";
+
+          let topRightHtml = "";
+          let bottomHtml = "";
+
+          if (selectedGroup > 0) {
+            if (isGroupOff) {
+              const seqLabel = daySeq !== null ? `[${daySeq}]` : "";
+              const subOffLine = isManualOff
+                ? `<div style="font-size:${isExpanded ? "10px" : "8px"};font-weight:800;color:#15803d;line-height:1.1;">지정휴</div>`
+                : "";
+              topRightHtml = `<span style="font-size:${isExpanded ? "10px" : "8px"};font-weight:800;color:#dc2626;letter-spacing:-0.5px;">[조휴무]</span>`;
+              bottomHtml = `<div style="display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.1;max-width:100%;overflow:hidden;">
+                <span style="font-size:${isExpanded ? "10.5px" : "8.8px"};font-weight:800;color:#dc2626;">${seqLabel}</span>${subOffLine}
+              </div>`;
+            } else {
+              const shiftColor = isTransparentBg && dk
+                ? (isPm ? "#7dd3fc" : "#cbd5e1")
+                : (isPm ? "#0369a1" : "#334155");
+              topRightHtml = `<span style="font-size:${isExpanded ? "10px" : "8px"};font-weight:800;color:${shiftColor};letter-spacing:-0.5px;">[${dayShift}]</span>`;
+              const inlineTags = [];
+              const nextLineTags = [];
+              const seqLabel = daySeq !== null ? `[${daySeq}]` : "";
+              const isShiftTag = !isSun && isPm && (daySeq === 1 || daySeq === 5 || daySeq === 18);
+              const isLastBus =
+                (!isSunOrHol && !isSat && daySeq === 28) ||
+                (!isSunOrHol && isSat && daySeq === 26) ||
+                (isSunOrHol && daySeq === 22) ||
+                (isSun && dayShift === "오전" && daySeq === 25);
+              const isTwoTrip = isSunOrHol && isPm && (daySeq === 23 || daySeq === 24 || daySeq === 25);
+              const isBundle = daySeq !== null && daySeq >= 29;
+              if (isShiftTag) nextLineTags.push(`<span style="color:#facc15;font-weight:800;">shift</span>`);
+              if (isTwoTrip) inlineTags.push(`<span style="color:#0369a1;font-weight:800;">2️⃣탕</span>`);
+              if (isManualOff) inlineTags.push(`<span style="color:#15803d;font-weight:800;">지정휴</span>`);
+              if (isLastBus) nextLineTags.push(`<span style="color:#facc15;font-weight:800;">막차</span>`);
+              if (isBundle) nextLineTags.push(`<span style="color:#facc15;font-weight:800;">보따리</span>`);
+              const nextLineHtml = nextLineTags.length
+                ? `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px;font-size:${isExpanded ? "9.5px" : "7.8px"};line-height:1.1;">${nextLineTags.join("")}</div>`
+                : "";
+              bottomHtml = `<div style="display:flex;flex-direction:column;align-items:center;gap:1px;max-width:100%;overflow:hidden;">
+                <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:1px;font-size:${isExpanded ? "9.5px" : "7.8px"};line-height:1.1;">
+                  <span style="font-size:${isExpanded ? "10.5px" : "8.8px"};font-weight:800;color:${isTransparentBg && dk ? "#f8fafc" : "#0f172a"};">${seqLabel}</span>${inlineTags.join("")}
+                </div>
+                ${nextLineHtml}
+              </div>`;
+            }
+          } else {
+            bottomHtml = isManualOff
+              ? `<span style="font-size:9.5px;font-weight:800;line-height:1;color:#15803d;">지정휴</span>`
+              : `<span style="font-size:9px;font-weight:700;line-height:1;color:#64748b;">${dayGroup}조</span>`;
+          }
+
+          html += `<button type="button" data-cal-key="${key}" style="height:${cellH}px;border:${border};border-radius:8px;background:${bg};color:${baseColor};display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:${isExpanded ? "5px" : "3px"};cursor:pointer;padding:${isExpanded ? "6px 2px 2px" : "4px 1px 2px"};font-variant-numeric:tabular-nums;opacity:1;overflow:hidden;">
+            <div style="display:flex;align-items:baseline;justify-content:center;gap:2px;line-height:1.1;white-space:nowrap;">
+              <span style="font-size:${isExpanded ? "14px" : "11.5px"};font-weight:${isToday || isOff ? "800" : "700"};">${dayNum}</span>${topRightHtml}
+            </div>
+            ${bottomHtml}
+          </button>`;
+        }
+        gridEl.innerHTML = html;
+        countEl.textContent = selectedGroup > 0
+          ? `${selectedGroup}조 선택 · 이번 달 휴무 ${monthOffCount}일`
+          : `전체(1~6조) · 지정휴무 ${monthOffCount}일`;
+      };
+
+      const anchorInputEl = modal.querySelector("#bm-cal-anchor");
+      const anchorSaveBtn = modal.querySelector("#bm-cal-anchor-save");
+      if (anchorInputEl && anchorSaveBtn) {
+        anchorSaveBtn.addEventListener("click", () => {
+          const v = (anchorInputEl.value || "").trim();
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) {
+            toast("올바른 날짜를 선택해 주세요");
+            return;
+          }
+          anchorDate = v;
+          saveOffAnchorDate(v);
+          renderCalendar();
+          toast(`1조 휴무 시작일이 ${v}로 설정되었습니다`);
+        });
+      }
+
+      groupsEl.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-cal-group]");
+        if (!btn) return;
+        selectedGroup = Number(btn.getAttribute("data-cal-group"));
+        saveOffGroup(selectedGroup);
+        renderCalendar();
+      });
+
+      const setWorkSeq = (val) => {
+        workSeq = clampWorkSeq(val);
+        saveWorkSeq(workSeq);
+        renderCalendar();
+      };
+      if (seqDecBtn) {
+        seqDecBtn.addEventListener("click", () => setWorkSeq(workSeq - 1));
+      }
+      if (seqIncBtn) {
+        seqIncBtn.addEventListener("click", () => setWorkSeq(workSeq + 1));
+      }
+      if (workSeqEl) {
+        workSeqEl.addEventListener("change", () => setWorkSeq(workSeqEl.value));
+        workSeqEl.addEventListener("blur", () => setWorkSeq(workSeqEl.value));
+      }
+      if (shiftBtnsEl) {
+        shiftBtnsEl.addEventListener("click", (e) => {
+          const btn = e.target.closest("button[data-cal-shift]");
+          if (!btn) return;
+          const nextShift = btn.getAttribute("data-cal-shift");
+          if (nextShift !== "오전" && nextShift !== "오후") return;
+          workShift = nextShift;
+          saveWorkShift(workShift);
+          renderCalendar();
+        });
+      }
+
+      const shiftMonth = (delta) => {
+        viewMonth += delta;
+        while (viewMonth < 0) {
+          viewMonth += 12;
+          viewYear -= 1;
+        }
+        while (viewMonth > 11) {
+          viewMonth -= 12;
+          viewYear += 1;
+        }
+        renderCalendar();
+      };
+
+      const applyCalZoom = (scale) => {
+        zoomScale = Math.min(2.2, Math.max(1, Number(scale) || 1));
+        if (zoomScale <= 1.01) {
+          zoomScale = 1;
+          gridEl.style.width = "";
+          gridEl.style.transform = "";
+          gridEl.style.touchAction = "pan-y";
+        } else {
+          gridEl.style.width = `${Math.round(zoomScale * 100)}%`;
+          gridEl.style.transform = "";
+          gridEl.style.touchAction = "pan-x pan-y";
+        }
+        if (expandBtn) expandBtn.textContent = (isExpanded || zoomScale > 1.05) ? "축소" : "확대";
+      };
+
+      const getTouchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+      let swipeStartX = 0;
+      let swipeStartY = 0;
+      let swipeActive = false;
+      let pinchActive = false;
+      let pinchStartDist = 0;
+      let pinchStartScale = 1;
+      let suppressNextGridClick = false;
+      const zoomTarget = gridWrapEl || gridEl;
+      zoomTarget.addEventListener("touchstart", (e) => {
+        if (!e.touches) return;
+        if (e.touches.length === 2) {
+          swipeActive = false;
+          pinchActive = true;
+          pinchStartDist = getTouchDist(e.touches[0], e.touches[1]);
+          pinchStartScale = zoomScale;
+          return;
+        }
+        if (e.touches.length === 1 && zoomScale <= 1.05) {
+          swipeStartX = e.touches[0].clientX;
+          swipeStartY = e.touches[0].clientY;
+          swipeActive = true;
+        }
+      }, { passive: true });
+      zoomTarget.addEventListener("touchmove", (e) => {
+        if (!pinchActive || !e.touches || e.touches.length !== 2 || pinchStartDist <= 0) return;
+        e.preventDefault();
+        const dist = getTouchDist(e.touches[0], e.touches[1]);
+        applyCalZoom(pinchStartScale * (dist / pinchStartDist));
+      }, { passive: false });
+      zoomTarget.addEventListener("touchend", (e) => {
+        if (pinchActive && (!e.touches || e.touches.length < 2)) {
+          pinchActive = false;
+          suppressNextGridClick = true;
+          setTimeout(() => { suppressNextGridClick = false; }, 250);
+          return;
+        }
+        if (!swipeActive || !e.changedTouches || !e.changedTouches.length) return;
+        swipeActive = false;
+        const dx = e.changedTouches[0].clientX - swipeStartX;
+        const dy = e.changedTouches[0].clientY - swipeStartY;
+        if (Math.abs(dx) >= 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          suppressNextGridClick = true;
+          shiftMonth(dx < 0 ? 1 : -1);
+          setTimeout(() => { suppressNextGridClick = false; }, 250);
+        }
+      }, { passive: true });
+      zoomTarget.addEventListener("touchcancel", () => {
+        swipeActive = false;
+        pinchActive = false;
+      }, { passive: true });
+
+      gridEl.addEventListener("click", (e) => {
+        if (suppressNextGridClick) return;
+        const btn = e.target.closest("button[data-cal-key]");
+        if (!btn) return;
+        const key = btn.getAttribute("data-cal-key");
+        if (!key) return;
+        if (offDays.has(key)) offDays.delete(key);
+        else offDays.add(key);
+        saveOffDays(offDays, offDaysKey);
+        renderCalendar();
+      });
+
+      modal.querySelector("#bm-cal-prev").addEventListener("click", () => shiftMonth(-1));
+      modal.querySelector("#bm-cal-next").addEventListener("click", () => shiftMonth(1));
+      if (expandBtn && cardEl) {
+        expandBtn.addEventListener("click", () => {
+          if (isExpanded || zoomScale > 1.05) {
+            isExpanded = false;
+            applyCalZoom(1);
+          } else {
+            isExpanded = true;
+          }
+          cardEl.style.maxWidth = isExpanded ? "98vw" : "420px";
+          cardEl.style.width = isExpanded ? "98vw" : "100%";
+          cardEl.style.maxHeight = isExpanded ? "94vh" : "";
+          cardEl.style.overflowY = isExpanded ? "auto" : "hidden";
+          modal.style.padding = isExpanded ? "4px" : "12px";
+          expandBtn.textContent = isExpanded ? "축소" : "확대";
+          renderCalendar();
+        });
+      }
+      modal.querySelector("#bm-cal-today").addEventListener("click", () => {
+        viewYear = now.getFullYear();
+        viewMonth = now.getMonth();
+        renderCalendar();
+      });
+      modal.querySelector("#bm-cal-close").addEventListener("click", closeOffCalendarModal);
+      modal.addEventListener("click", (e) => {
+        if (e.target === modal) closeOffCalendarModal();
+      });
+
+      wrap.appendChild(modal);
+      renderCalendar();
+    };
+
+    refreshEl.addEventListener("click", openOffCalendarModal);
 
     wrap.querySelector("#bm-close").addEventListener("click", () => {
+      closeOffCalendarModal();
       closeAdminPinModal();
       closeAdminModal();
       closeLineModal();
@@ -4104,7 +4792,7 @@
         ensureFab();
       }
     } else if (!hasGrid) {
-      if (document.querySelector('input[type="password"]')) {
+      if (findSitePasswordInput(document)) {
         if (lastPresenceEntry) {
           sendPresenceLeave("logout", true);
         }
