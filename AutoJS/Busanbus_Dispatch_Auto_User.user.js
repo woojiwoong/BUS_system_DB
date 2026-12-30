@@ -529,6 +529,28 @@
           white-space: nowrap;
           flex-shrink: 0;
         }
+        #${OVERLAY_ID} #bm-update-close {
+          width: 24px;
+          height: 24px;
+          padding: 0;
+          border: none;
+          border-radius: 6px;
+          background: rgba(20, 83, 45, 0.14);
+          color: inherit;
+          font-size: 15px;
+          font-weight: 800;
+          line-height: 1;
+          cursor: pointer;
+          flex-shrink: 0;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] #bm-update-close {
+          background: rgba(220, 252, 231, 0.16);
+        }
+        #${OVERLAY_ID} .bm-ver {
+          cursor: pointer;
+          text-decoration: underline dotted;
+          text-underline-offset: 2px;
+        }
         #${OVERLAY_ID} .bm-hrow-2 {
           gap: clamp(4px, 1.5vw, 8px);
           overflow: hidden;
@@ -1360,13 +1382,14 @@
               <strong class="bm-title">태진여객_자동배차_관리시스템</strong>
             </div>
             <div class="bm-hrow-1-right">
-              <span class="bm-ver">Ver ${esc(getScriptVersion())}</span>
+              <span class="bm-ver" title="클릭하여 업데이트 확인">Ver ${esc(getScriptVersion())}</span>
               <button id="bm-admin-btn" type="button">관리자</button>
             </div>
           </div>
-          <div id="bm-update-banner">
-            <span id="bm-update-text">새 버전이 있습니다</span>
-            <button id="bm-update-btn" type="button">업데이트</button>
+          <div id="bm-update-banner" role="alert">
+            <span id="bm-update-text" style="flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">새 버전이 있습니다</span>
+            <button id="bm-update-btn" type="button">지금 업데이트</button>
+            <button id="bm-update-close" type="button" aria-label="업데이트 알림 닫기">×</button>
           </div>
           <div class="bm-hrow bm-hrow-2">
             <button id="bm-refresh" type="button">휴무달력</button>
@@ -1416,9 +1439,11 @@
     const countdownEl = wrap.querySelector("#bm-countdown");
     const adminBtnEl = wrap.querySelector("#bm-admin-btn");
     const creditEl = wrap.querySelector(".bm-credit");
+    const verEl = wrap.querySelector(".bm-ver");
     const updateBannerEl = wrap.querySelector("#bm-update-banner");
     const updateTextEl = wrap.querySelector("#bm-update-text");
     const updateBtnEl = wrap.querySelector("#bm-update-btn");
+    const updateCloseEl = wrap.querySelector("#bm-update-close");
     const signalHeaderEl = wrap.querySelector(".bm-h-signal");
 
     let signalTipTimer = null;
@@ -4719,26 +4744,99 @@
 
     recordHlHistory(data.route, data.rows);
     updateAdminBtnVisibility(data.rows);
+    const UPDATE_FALLBACK_URL = "https://raw.githubusercontent.com/woojiwoong/BUS_system_DB/main/AutoJS/Busanbus_Dispatch_Auto_User.user.js";
     let latestRemoteVer = "";
+    let dismissedUpdateVer = "";
+    let lastUpdateCheckMs = 0;
+    let isCheckingUpdate = false;
     let updateCheckTimer = null;
 
-    const checkScriptUpdate = async () => {
-      if (!UPDATE_SCRIPT_URL || !updateBannerEl || !updateTextEl) return;
+    const showUpdateBanner = (remoteVer, curVer) => {
+      if (!updateBannerEl || !updateTextEl) return;
+      updateTextEl.textContent = `새 버전 Ver ${remoteVer} 업데이트 가능 (현재 Ver ${curVer})`;
+      updateBannerEl.style.setProperty("display", "flex", "important");
+    };
+
+    const hideUpdateBanner = () => {
+      if (!updateBannerEl) return;
+      updateBannerEl.style.setProperty("display", "none", "important");
+    };
+
+    const fetchTextWithFallback = async (baseUrl) => {
+      const sep = baseUrl.includes("?") ? "&" : "?";
+      const url = `${baseUrl}${sep}t=${Date.now()}`;
+      let lastErr = null;
       try {
-        const sep = UPDATE_SCRIPT_URL.includes("?") ? "&" : "?";
-        const text = await gmGetText(`${UPDATE_SCRIPT_URL}${sep}t=${Date.now()}`);
-        const m = String(text || "").match(/^\s*\/\/\s*@version\s+([^\s]+)/m);
-        if (!m || !m[1]) return;
-        const remoteVer = m[1].trim();
-        if (compareVersions(remoteVer, getScriptVersion()) > 0) {
-          latestRemoteVer = remoteVer;
-          updateTextEl.textContent = `새 버전 Ver ${remoteVer} 업데이트 가능 (현재 Ver ${getScriptVersion()})`;
-          updateBannerEl.style.display = "flex";
+        return await gmGetText(url);
+      } catch (e) {
+        lastErr = e;
+      }
+      if (typeof fetch === "function") {
+        try {
+          const resp = await fetch(url, { cache: "no-store", mode: "cors" });
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          return await resp.text();
+        } catch (e) {
+          lastErr = e;
+        }
+      }
+      throw lastErr || new Error("스크립트 조회 실패");
+    };
+
+    const parseRemoteVersion = (text) => {
+      const m = String(text || "").match(/^\s*\/\/\s*@version\s+([^\s]+)/m);
+      return m && m[1] ? m[1].trim() : "";
+    };
+
+    const checkScriptUpdate = async (manual = false) => {
+      if (!UPDATE_SCRIPT_URL || !updateBannerEl || !updateTextEl) return;
+      if (isCheckingUpdate) return;
+      isCheckingUpdate = true;
+      lastUpdateCheckMs = Date.now();
+      if (manual) toast("업데이트 확인 중…");
+      try {
+        const curVer = getScriptVersion();
+        const sources = [UPDATE_SCRIPT_URL, UPDATE_FALLBACK_URL];
+        let bestRemoteVer = "";
+        let fetchedAny = false;
+        let lastErr = null;
+
+        for (const src of sources) {
+          try {
+            const text = await fetchTextWithFallback(src);
+            const rv = parseRemoteVersion(text);
+            if (!rv) continue;
+            fetchedAny = true;
+            if (!bestRemoteVer || compareVersions(rv, bestRemoteVer) > 0) {
+              bestRemoteVer = rv;
+            }
+            if (compareVersions(rv, curVer) > 0) break;
+          } catch (e) {
+            lastErr = e;
+          }
+        }
+
+        if (!fetchedAny) {
+          throw lastErr || new Error("서버 버전 정보를 읽지 못했습니다");
+        }
+
+        if (compareVersions(bestRemoteVer, curVer) > 0) {
+          latestRemoteVer = bestRemoteVer;
+          if (manual || dismissedUpdateVer !== bestRemoteVer) {
+            showUpdateBanner(bestRemoteVer, curVer);
+          }
+          if (manual) toast(`새 버전 Ver ${bestRemoteVer} 발견`);
         } else {
-          updateBannerEl.style.display = "none";
+          hideUpdateBanner();
+          if (manual) toast(`최신 버전입니다 (Ver ${curVer})`);
         }
       } catch (e) {
         try { console.warn("[BM] 업데이트 확인 실패:", e); } catch (_) {}
+        if (manual) {
+          toast(`업데이트 확인 실패: ${(e && e.message) ? e.message : "네트워크 오류"}`);
+        }
+      } finally {
+        isCheckingUpdate = false;
       }
     };
 
@@ -4755,10 +4853,24 @@
       });
     }
 
+    if (updateCloseEl) {
+      updateCloseEl.addEventListener("click", () => {
+        dismissedUpdateVer = latestRemoteVer || dismissedUpdateVer;
+        hideUpdateBanner();
+      });
+    }
+
+    if (verEl) {
+      verEl.addEventListener("click", () => checkScriptUpdate(true));
+    }
+
     onPresenceReturnRef = () => {
       if (document.visibilityState && document.visibilityState !== "visible") return;
       if (!document.getElementById(OVERLAY_ID)) return;
       recordCurrentPresence(true, true);
+      if (Date.now() - lastUpdateCheckMs >= 60000) {
+        checkScriptUpdate(false);
+      }
     };
     document.addEventListener("visibilitychange", onPresenceReturnRef);
     window.addEventListener("focus", onPresenceReturnRef);
