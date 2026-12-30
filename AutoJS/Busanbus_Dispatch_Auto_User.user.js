@@ -1785,10 +1785,6 @@
         clearInterval(tableBimsTimer);
         tableBimsTimer = null;
       }
-      if (updateCheckTimer) {
-        clearInterval(updateCheckTimer);
-        updateCheckTimer = null;
-      }
       refreshTablePositions(true);
       tableBimsTimer = setInterval(() => refreshTablePositions(false), BIMS_POLL_MS);
     };
@@ -4664,6 +4660,10 @@
         clearInterval(tableBimsTimer);
         tableBimsTimer = null;
       }
+      if (updateCheckTimer) {
+        clearInterval(updateCheckTimer);
+        updateCheckTimer = null;
+      }
       if (presenceHeartbeatTimer) {
         clearInterval(presenceHeartbeatTimer);
         presenceHeartbeatTimer = null;
@@ -4727,7 +4727,7 @@
       try {
         const sep = UPDATE_SCRIPT_URL.includes("?") ? "&" : "?";
         const text = await gmGetText(`${UPDATE_SCRIPT_URL}${sep}t=${Date.now()}`);
-        const m = String(text || "").match(/^\/\/\s*@version\s+([^\s]+)/m);
+        const m = String(text || "").match(/^\s*\/\/\s*@version\s+([^\s]+)/m);
         if (!m || !m[1]) return;
         const remoteVer = m[1].trim();
         if (compareVersions(remoteVer, getScriptVersion()) > 0) {
@@ -4737,7 +4737,9 @@
         } else {
           updateBannerEl.style.display = "none";
         }
-      } catch (e) {}
+      } catch (e) {
+        try { console.warn("[BM] 업데이트 확인 실패:", e); } catch (_) {}
+      }
     };
 
     if (updateBtnEl) {
