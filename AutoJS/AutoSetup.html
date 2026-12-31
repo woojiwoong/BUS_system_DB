@@ -246,6 +246,29 @@
     .btn-iphone:hover {
       filter: brightness(1.08);
     }
+    .btn-pc {
+      background: linear-gradient(135deg, #0d9488, #0f766e);
+      color: #f0fdfa;
+      border: 1px solid #2dd4bf;
+    }
+    .btn-pc:hover {
+      filter: brightness(1.06);
+    }
+    .ez-panel.is-pc .ez-kicker {
+      color: #2dd4bf;
+    }
+    .ez-panel.is-pc.is-final .ez-kicker {
+      color: #4ade80;
+    }
+    .ez-dots.is-pc .ez-dot.active {
+      background: #0d9488;
+      border-color: #2dd4bf;
+      box-shadow: 0 0 0 4px rgba(13, 148, 136, 0.24);
+    }
+    .ez-big-btn.teal {
+      background: linear-gradient(135deg, #0d9488, #0f766e);
+      box-shadow: 0 6px 18px rgba(13, 148, 136, 0.28);
+    }
     .step-btn.iphone-primary-step {
       border-color: #60a5fa;
       background: rgba(59, 130, 246, 0.14);
@@ -644,6 +667,7 @@
     
     <button class="btn btn-android" type="button" id="android-install-btn">안드로이드 설치 <br>(Firefox · Tampermonkey)</button>
     <button class="btn btn-iphone" type="button" id="iphone-install-btn">아이폰 설치 <br>(Safari · Userscripts)</button>
+    <button class="btn btn-pc" type="button" id="pc-install-btn">PC 설치 <br>(Chrome · Edge · Tampermonkey)</button>
 <button class="btn" type="button" id="install-btn" style="display:none;">스크립트 설치</button>
 
     <a class="btn btn-sub" id="dispatch-site-btn" href="https://gateapp.busanbus.or.kr/" target="_blank" rel="noopener noreferrer" style="display:none;">배차 사이트 열기</a>
@@ -829,6 +853,72 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="pc-modal" role="dialog" aria-modal="true" aria-labelledby="pc-modal-title">
+    <div class="modal-box">
+      <h2 id="pc-modal-title">PC 간편 설치</h2>
+      <div class="android-env-badge" id="pc-env-badge">Chrome · Edge · Tampermonkey</div>
+
+      <div class="ez-dots is-pc" id="pc-step-dots" aria-label="설치 진행 단계">
+        <span class="ez-dot active" data-dot="1">1</span>
+        <span class="ez-line" data-line="1"></span>
+        <span class="ez-dot" data-dot="2">2</span>
+        <span class="ez-line" data-line="2"></span>
+        <span class="ez-dot" data-dot="3">3</span>
+        <span class="ez-line" data-line="3"></span>
+        <span class="ez-dot" data-dot="4">4</span>
+      </div>
+
+      <div class="ez-panel is-pc active" id="pc-panel-1">
+        <div class="ez-kicker">1단계 / 4</div>
+        <h3 class="ez-title">Tampermonkey 설치</h3>
+        <p class="ez-sub">Chrome 또는 Edge 브라우저에<br>확장 프로그램을 추가해 주세요.</p>
+        <button class="ez-big-btn teal" type="button" id="pc-step-tm-btn">Tampermonkey 설치 페이지 열기</button>
+        <button class="ez-skip-btn" type="button" id="pc-skip-step-1-btn">이미 설치했어요 →</button>
+      </div>
+
+      <div class="ez-panel is-pc" id="pc-panel-2">
+        <div class="ez-kicker">2단계 / 4</div>
+        <h3 class="ez-title">확장 프로그램 허용 확인</h3>
+        <p class="ez-sub">아래 2가지만 한 번 확인해 주세요.</p>
+        <div class="ez-tip-box" style="margin:0 0 14px;">
+          <ol>
+            <li>우측 상단 <strong>확장(퍼즐)</strong> 아이콘에서 <strong>Tampermonkey</strong> 켜기</li>
+            <li><strong>개발자 모드</strong> 또는 <strong>사용자 스크립트 허용</strong> 안내가 보이면 켜기</li>
+          </ol>
+        </div>
+        <button class="ez-big-btn teal" type="button" id="pc-step-guide-btn">확인했어요 · 다음 단계</button>
+      </div>
+
+      <div class="ez-panel is-pc" id="pc-panel-3">
+        <div class="ez-kicker">3단계 / 4</div>
+        <h3 class="ez-title">자동배차 스크립트 설치</h3>
+        <p class="ez-sub">보안 코드를 입력하면<br>새 탭에서 설치 화면이 열립니다.</p>
+        <button class="ez-big-btn blue" type="button" id="pc-step-script-btn">스크립트 설치하기</button>
+        <div class="ez-url-box">
+          <div class="ez-url-label">복사한주소를 브라우저에서 열어도 됩니다</div>
+          <div class="ez-url-text" id="pc-step-script-url">https://woojiwoong.github.io/BUS_system_DB/AutoJS/Busanbus_Dispatch_Auto_User.user.js</div>
+          <button class="ez-copy-btn" type="button" id="pc-step-copy-btn">스크립트 주소 복사</button>
+        </div>
+      </div>
+
+      <div class="ez-panel is-pc is-final" id="pc-panel-4">
+        <div class="ez-kicker">마지막 4단계 / 4</div>
+        <h3 class="ez-title">자동배차 사이트 열기</h3>
+        <p class="ez-sub">버튼을 누르면 새 탭으로<br><strong>gateapp.busanbus.or.kr</strong>이 열립니다.</p>
+        <button class="ez-big-btn green" type="button" id="pc-step-dispatch-btn">자동배차 사이트 열기</button>
+        <div class="ez-tip-box" id="pc-home-howto">
+          <strong>북마크 추가:</strong> 열린 화면에서 <strong>Ctrl + D</strong> (Mac: <strong>⌘ + D</strong>)
+        </div>
+      </div>
+
+      <div class="android-status-msg" id="pc-status-msg"></div>
+      <div class="modal-actions">
+        <button class="btn btn-sub btn-reset-steps hidden" type="button" id="pc-reset-btn">다시처음부터</button>
+        <button class="btn btn-sub" type="button" id="pc-close-btn">닫기</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="success-modal" role="dialog" aria-modal="true" aria-labelledby="success-modal-title">
     <div class="modal-box">
       <div class="success-icon">✓</div>
@@ -900,6 +990,8 @@
           openAndroidModal();
         } else if (target === "iphone") {
           openIphoneModal();
+        } else if (target === "pc") {
+          openPcModal();
         }
       };
 
@@ -1086,6 +1178,9 @@
           iphoneFlow.advanceTo(4);
           setFlag(IPHONE_REOPEN_KEY, true);
           openIphoneModal(msg);
+        } else if (helper === "pc") {
+          pcFlow.advanceTo(4);
+          openPcModal(msg);
         } else {
           androidFlow.advanceTo(4);
           setFlag(ANDROID_REOPEN_KEY, true);
@@ -1583,6 +1678,114 @@
       iphoneCloseBtn.addEventListener("click", closeIphoneModal);
       iphoneModal.addEventListener("click", (e) => {
         if (e.target === iphoneModal) closeIphoneModal();
+      });
+
+      const TAMPERMONKEY_PC_URL = "https://www.tampermonkey.net/";
+
+      const pcInstallBtn = document.getElementById("pc-install-btn");
+      const pcModal = document.getElementById("pc-modal");
+      const pcCloseBtn = document.getElementById("pc-close-btn");
+      const pcResetBtn = document.getElementById("pc-reset-btn");
+      const pcEnvBadge = document.getElementById("pc-env-badge");
+      const pcStatusMsg = document.getElementById("pc-status-msg");
+      const pcStepTmBtn = document.getElementById("pc-step-tm-btn");
+      const pcSkipStep1Btn = document.getElementById("pc-skip-step-1-btn");
+      const pcStepGuideBtn = document.getElementById("pc-step-guide-btn");
+      const pcStepCopyBtn = document.getElementById("pc-step-copy-btn");
+      const pcStepScriptUrlEl = document.getElementById("pc-step-script-url");
+      const pcStepScriptBtn = document.getElementById("pc-step-script-btn");
+      const pcStepDispatchBtn = document.getElementById("pc-step-dispatch-btn");
+
+      const pcFlow = createWizardFlow({
+        storageKey: "autosetup_pc_step",
+        totalSteps: 4,
+        panelPrefix: "pc-panel-",
+        dotsContainer: document.getElementById("pc-step-dots"),
+        resetBtn: pcResetBtn,
+      });
+
+      if (pcStepScriptUrlEl) {
+        pcStepScriptUrlEl.textContent = getScriptFullUrl();
+      }
+
+      const isEdge = /Edg\//i.test(ua);
+      const isChrome = /Chrome\//i.test(ua) && !isEdge;
+      const isDesktop = !isAndroid && !isIOS;
+
+      const openPcModal = (statusOverride = "") => {
+        pcStatusMsg.textContent = statusOverride;
+        if (isDesktop && isEdge) {
+          pcEnvBadge.textContent = "✓ PC Edge 브라우저 감지";
+          pcEnvBadge.classList.add("ready");
+        } else if (isDesktop && isChrome) {
+          pcEnvBadge.textContent = "✓ PC Chrome 브라우저 감지";
+          pcEnvBadge.classList.add("ready");
+        } else if (isDesktop) {
+          pcEnvBadge.textContent = "PC 브라우저 간편 설치 (Chrome · Edge 권장)";
+          pcEnvBadge.classList.remove("ready");
+        } else {
+          pcEnvBadge.textContent = "PC 전용 간편 설치 안내";
+          pcEnvBadge.classList.remove("ready");
+        }
+        pcFlow.render();
+        pcModal.classList.add("open");
+      };
+
+      const closePcModal = () => {
+        pcModal.classList.remove("open");
+        pcStatusMsg.textContent = "";
+      };
+
+      pcStepTmBtn.addEventListener("click", () => {
+        pcFlow.advanceTo(2);
+        pcStatusMsg.textContent = "새 탭에서 Tampermonkey 설치 페이지를 열었습니다. 설치 후 다음 단계를 눌러주세요.";
+        window.open(TAMPERMONKEY_PC_URL, "_blank", "noopener,noreferrer");
+      });
+
+      if (pcSkipStep1Btn) {
+        pcSkipStep1Btn.addEventListener("click", () => {
+          pcFlow.advanceTo(2);
+          pcStatusMsg.textContent = "";
+        });
+      }
+
+      pcStepGuideBtn.addEventListener("click", () => {
+        pcFlow.advanceTo(3);
+        pcStatusMsg.textContent = "";
+      });
+
+      pcStepCopyBtn.addEventListener("click", async () => {
+        const scriptUrl = getScriptFullUrl();
+        if (pcStepScriptUrlEl) pcStepScriptUrlEl.textContent = scriptUrl;
+        await copyTextSafe(scriptUrl);
+        pcStepCopyBtn.textContent = "복사되었습니다 ✓";
+        pcStepCopyBtn.classList.add("copied");
+        pcStatusMsg.textContent = "스크립트 주소를 복사했습니다. 브라우저 주소창에 붙여넣어 열 수도 있습니다.";
+        setTimeout(() => {
+          pcStepCopyBtn.textContent = "스크립트 주소 복사";
+          pcStepCopyBtn.classList.remove("copied");
+        }, 1800);
+      });
+
+      pcStepScriptBtn.addEventListener("click", () => {
+        closePcModal();
+        openAuthModal("pc");
+      });
+
+      pcStepDispatchBtn.addEventListener("click", () => {
+        pcStatusMsg.textContent = "새 탭에서 gateapp.busanbus.or.kr 페이지를 열었습니다.";
+        window.open(DISPATCH_SITE_URL, "_blank", "noopener,noreferrer");
+      });
+
+      pcResetBtn.addEventListener("click", () => {
+        pcFlow.reset();
+        pcStatusMsg.textContent = "1단계부터 다시 시작합니다.";
+      });
+
+      pcInstallBtn.addEventListener("click", () => openPcModal(""));
+      pcCloseBtn.addEventListener("click", closePcModal);
+      pcModal.addEventListener("click", (e) => {
+        if (e.target === pcModal) closePcModal();
       });
 
       installBtn.addEventListener("click", () => openAuthModal(null));
