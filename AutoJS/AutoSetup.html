@@ -841,7 +841,7 @@
         <p class="ez-sub">버튼을 누르면 Safari로<br><strong>gateapp.busanbus.or.kr</strong>이 열립니다.</p>
         <button class="ez-big-btn green" type="button" id="iphone-step-dispatch-btn">자동배차 사이트 열기 (Safari)</button>
         <div class="ez-tip-box" id="iphone-home-howto">
-          <strong>바탕화면 추가:</strong> Safari 하단 <strong>공유(□↑)</strong> → <strong>홈 화면에 추가</strong> → <strong>추가</strong>
+          <strong>즐겨찾기 등록:</strong> 홈 화면 추가를 지원하지 않으니 <strong>Safari의 즐겨찾기</strong>로 등록하세요.
         </div>
       </div>
 
@@ -1662,7 +1662,7 @@
       });
 
       iphoneStepDispatchBtn.addEventListener("click", () => {
-        iphoneStatusMsg.textContent = "gateapp.busanbus.or.kr 페이지를 열었습니다. 아래 안내대로 홈 화면에 추가하세요.";
+        iphoneStatusMsg.textContent = "gateapp.busanbus.or.kr 페이지를 열었습니다. Safari의 즐겨찾기로 등록하세요.";
         window.open(DISPATCH_SITE_URL, "_blank", "noopener,noreferrer");
       });
 
