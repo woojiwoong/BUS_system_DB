@@ -496,6 +496,24 @@
     .ez-panel.is-final .ez-kicker {
       color: #4ade80;
     }
+    .ez-panel.is-iphone .ez-kicker {
+      color: #60a5fa;
+    }
+    .ez-panel.is-iphone.is-final .ez-kicker {
+      color: #4ade80;
+    }
+    .ez-dots.is-iphone .ez-dot.active {
+      background: #2563eb;
+      border-color: #60a5fa;
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.22);
+    }
+    .ez-tip-box ol {
+      margin: 4px 0 0;
+      padding-left: 16px;
+    }
+    .ez-tip-box li {
+      margin-bottom: 2px;
+    }
     .ez-title {
       margin: 0 0 6px;
       font-size: 18px;
@@ -746,73 +764,63 @@
 
   <div class="modal-backdrop" id="iphone-modal" role="dialog" aria-modal="true" aria-labelledby="iphone-modal-title">
     <div class="modal-box">
-      <h2 id="iphone-modal-title">아이폰 설치 도우미</h2>
+      <h2 id="iphone-modal-title">아이폰 간편 설치</h2>
       <div class="android-env-badge" id="iphone-env-badge">기기 환경 확인 중…</div>
-      <div class="android-note">
-        보안 정책상 웹페이지가 App Store 앱을 자동 설치하거나 Safari 확장을 직접 켤 수는 없습니다. <strong>1번</strong>을 진행하면 다음 단계가 순서대로 나타납니다.
+
+      <div class="ez-dots is-iphone" id="iphone-step-dots" aria-label="설치 진행 단계">
+        <span class="ez-dot active" data-dot="1">1</span>
+        <span class="ez-line" data-line="1"></span>
+        <span class="ez-dot" data-dot="2">2</span>
+        <span class="ez-line" data-line="2"></span>
+        <span class="ez-dot" data-dot="3">3</span>
+        <span class="ez-line" data-line="3"></span>
+        <span class="ez-dot" data-dot="4">4</span>
       </div>
-      <div class="step-progress" id="iphone-step-progress">
-        <div class="step-progress-text">
-          <span id="iphone-progress-label">1단계 진행 중 · 1번 완료 후 2번이 나타납니다</span>
-          <span id="iphone-progress-count">1 / 4</span>
-        </div>
-        <div class="step-progress-track">
-          <div class="step-progress-bar" id="iphone-progress-bar"></div>
-        </div>
+
+      <div class="ez-panel is-iphone active" id="iphone-panel-1">
+        <div class="ez-kicker">1단계 / 4</div>
+        <h3 class="ez-title">Userscripts 앱 설치</h3>
+        <p class="ez-sub">App Store에서 무료 설치 후 돌아오면<br>다음 단계가 자동으로 열립니다.</p>
+        <button class="ez-big-btn blue" type="button" id="iphone-step-appstore-btn">Userscripts 설치하기</button>
+        <button class="ez-skip-btn" type="button" id="iphone-skip-step-1-btn">이미 설치했어요 →</button>
       </div>
-      <div class="step-list">
-        <button class="step-btn iphone-primary-step" type="button" id="iphone-step-appstore-btn">
-          <span class="step-num">1</span>
-          <span class="step-meta">
-            <span>App Store에서 Userscripts 설치</span>
-            <span class="step-desc">무료 오픈소스 Safari 스크립트 확장 앱</span>
-          </span>
-        </button>
-        <button class="step-btn step-hidden" type="button" id="iphone-step-guide-btn" aria-expanded="false">
-          <span class="step-num">2</span>
-          <span class="step-meta">
-            <span>Safari 확장 허용 방법 보기</span>
-            <span class="step-desc">설치 후 Userscripts 앱 실행 및 권한 켜기</span>
-          </span>
-        </button>
-        <div class="inline-howto" id="iphone-inline-howto">
+
+      <div class="ez-panel is-iphone" id="iphone-panel-2">
+        <div class="ez-kicker">2단계 / 4</div>
+        <h3 class="ez-title">Safari 확장 켜기</h3>
+        <p class="ez-sub">아래 순서대로 한 번만 허용해 주세요.</p>
+        <div class="ez-tip-box" style="margin:0 0 14px;">
           <ol>
-            <li>설치한 <strong>Userscripts</strong> 앱을 한 번 실행하세요.</li>
-            <li>iPhone <strong>설정</strong> → <strong>Safari</strong>(또는 앱 → Safari) → <strong>확장 프로그램</strong> → <strong>Userscripts</strong> 켜기</li>
-            <li><strong>모든 웹사이트</strong> 권한을 <strong>허용</strong>으로 변경하세요.</li>
-            <li>Safari 주소창 왼쪽(퍼즐/aA) 아이콘 → <strong>Userscripts</strong> → <strong>Install</strong> 클릭</li>
+            <li><strong>Userscripts</strong> 앱을 한 번 실행</li>
+            <li><strong>설정 → Safari → 확장 프로그램 → Userscripts</strong> 켜기</li>
+            <li><strong>모든 웹사이트 → 허용</strong> 선택</li>
           </ol>
         </div>
-        <button class="step-btn step-hidden" type="button" id="iphone-step-copy-btn">
-          <span class="step-num">3</span>
-          <span class="step-meta">
-            <span>Safari용 설치 주소 복사</span>
-            <span class="step-desc">카톡·네이버 앱에서 열었다면 Safari에 붙여넣기</span>
-          </span>
-        </button>
-        <button class="step-btn step-hidden" type="button" id="iphone-step-script-btn">
-          <span class="step-num">✓</span>
-          <span class="step-meta">
-            <span>허용 완료 · 스크립트 설치하기</span>
-            <span class="step-desc">보안 코드 확인 후 Safari에서 바로 설치</span>
-          </span>
-        </button>
-        <button class="step-btn done-step step-hidden" type="button" id="iphone-step-dispatch-btn">
-          <span class="step-num">4</span>
-          <span class="step-meta">
-            <span>자동배차 사이트 열기</span>
-            <span class="step-desc">Safari로 열고 홈 화면에 추가하기</span>
-          </span>
-        </button>
-        <div class="inline-howto" id="iphone-home-howto">
-          <div style="font-weight:700;color:#93c5fd;margin-bottom:4px;">홈 화면에 바로가기 추가 방법 (Safari)</div>
-          <ol>
-            <li>Safari에서 열린 <strong>gateapp.busanbus.or.kr</strong> 하단 <strong>공유(□↑)</strong> 버튼 누르기</li>
-            <li><strong>홈 화면에 추가</strong> 선택</li>
-            <li>우측 상단 <strong>추가</strong>를 누르면 바탕화면에 생성됩니다</li>
-          </ol>
+        <button class="ez-big-btn blue" type="button" id="iphone-step-guide-btn">설정했어요 · 다음 단계</button>
+      </div>
+
+      <div class="ez-panel is-iphone" id="iphone-panel-3">
+        <div class="ez-kicker">3단계 / 4</div>
+        <h3 class="ez-title">자동배차 스크립트 설치</h3>
+        <p class="ez-sub">보안 코드를 입력하면<br>Safari에서 바로 설치됩니다.</p>
+        <button class="ez-big-btn blue" type="button" id="iphone-step-script-btn">스크립트 설치하기</button>
+        <div class="ez-url-box">
+          <div class="ez-url-label">복사한주소를 Safari 에서 꼭 여세요</div>
+          <div class="ez-url-text" id="iphone-step-script-url">https://woojiwoong.github.io/BUS_system_DB/AutoJS/Busanbus_Dispatch_Auto_User.user.js</div>
+          <button class="ez-copy-btn" type="button" id="iphone-step-copy-btn">스크립트 주소 복사</button>
         </div>
       </div>
+
+      <div class="ez-panel is-iphone is-final" id="iphone-panel-4">
+        <div class="ez-kicker">마지막 4단계 / 4</div>
+        <h3 class="ez-title">자동배차 사이트 열기</h3>
+        <p class="ez-sub">버튼을 누르면 Safari로<br><strong>gateapp.busanbus.or.kr</strong>이 열립니다.</p>
+        <button class="ez-big-btn green" type="button" id="iphone-step-dispatch-btn">자동배차 사이트 열기 (Safari)</button>
+        <div class="ez-tip-box" id="iphone-home-howto">
+          <strong>바탕화면 추가:</strong> Safari 하단 <strong>공유(□↑)</strong> → <strong>홈 화면에 추가</strong> → <strong>추가</strong>
+        </div>
+      </div>
+
       <div class="android-status-msg" id="iphone-status-msg"></div>
       <div class="modal-actions">
         <button class="btn btn-sub btn-reset-steps hidden" type="button" id="iphone-reset-btn">다시처음부터</button>
@@ -1075,7 +1083,8 @@
             : "새 탭에서 스크립트 설치를 실행했습니다. 확인 후 4단계 [자동배차 사이트 열기]를 누르세요.";
 
         if (helper === "iphone") {
-          iphoneFlow.advanceTo(5);
+          iphoneFlow.advanceTo(4);
+          setFlag(IPHONE_REOPEN_KEY, true);
           openIphoneModal(msg);
         } else {
           androidFlow.advanceTo(4);
@@ -1431,34 +1440,20 @@
       const iphoneEnvBadge = document.getElementById("iphone-env-badge");
       const iphoneStatusMsg = document.getElementById("iphone-status-msg");
       const iphoneStepAppstoreBtn = document.getElementById("iphone-step-appstore-btn");
+      const iphoneSkipStep1Btn = document.getElementById("iphone-skip-step-1-btn");
       const iphoneStepGuideBtn = document.getElementById("iphone-step-guide-btn");
-      const iphoneInlineHowto = document.getElementById("iphone-inline-howto");
       const iphoneStepCopyBtn = document.getElementById("iphone-step-copy-btn");
+      const iphoneStepScriptUrlEl = document.getElementById("iphone-step-script-url");
       const iphoneStepScriptBtn = document.getElementById("iphone-step-script-btn");
       const iphoneStepDispatchBtn = document.getElementById("iphone-step-dispatch-btn");
-      const iphoneHomeHowto = document.getElementById("iphone-home-howto");
+      const IPHONE_REOPEN_KEY = "autosetup_iphone_reopen";
 
-      const iphoneFlow = createStepFlow({
+      const iphoneFlow = createWizardFlow({
         storageKey: "autosetup_iphone_step",
-        buttons: [iphoneStepAppstoreBtn, iphoneStepGuideBtn, iphoneStepCopyBtn, iphoneStepScriptBtn, iphoneStepDispatchBtn],
-        activeClass: "iphone-primary-step",
-        progressLabel: document.getElementById("iphone-progress-label"),
-        progressCount: document.getElementById("iphone-progress-count"),
-        progressBar: document.getElementById("iphone-progress-bar"),
+        totalSteps: 4,
+        panelPrefix: "iphone-panel-",
+        dotsContainer: document.getElementById("iphone-step-dots"),
         resetBtn: iphoneResetBtn,
-        finalCheckIcon: false,
-        labels: [
-          "1단계 진행 중 · 1번 완료 후 2번이 나타납니다",
-          "2단계 진행 중 · 2번 확인 후 3번이 나타납니다",
-          "3단계 진행 중 · 3번 복사 후 스크립트 설치 버튼이 나타납니다",
-          "스크립트 설치 · 설치 완료 후 4단계가 나타납니다",
-          "준비 완료 · 4단계 [자동배차 사이트 열기]를 누르세요",
-        ],
-        onReset: () => {
-          iphoneInlineHowto.classList.remove("open");
-          iphoneStepGuideBtn.setAttribute("aria-expanded", "false");
-          if (iphoneHomeHowto) iphoneHomeHowto.classList.remove("open");
-        },
       });
 
       const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -1480,56 +1475,90 @@
         }
       };
 
+      if (iphoneStepScriptUrlEl) {
+        iphoneStepScriptUrlEl.textContent = getScriptFullUrl();
+      }
+
       const openIphoneModal = (statusOverride = "") => {
         iphoneStatusMsg.textContent = statusOverride;
         if (isIOSSafari) {
-          iphoneEnvBadge.textContent = "✓ iPhone Safari 접속 중 · 1 → 2 → 3 → ✓ 순서로 진행하세요";
+          iphoneEnvBadge.textContent = "✓ Safari 접속 중";
           iphoneEnvBadge.classList.add("ready");
         } else if (isIOS) {
-          iphoneEnvBadge.textContent = "iPhone 다른 브라우저 감지 · Safari로 열어야 확장이 동작합니다";
+          iphoneEnvBadge.textContent = "아이폰 · Safari로 열면 바로 설치됩니다";
           iphoneEnvBadge.classList.remove("ready");
         } else {
-          iphoneEnvBadge.textContent = "PC/Android 환경 · 아이폰에서 누르면 App Store가 바로 열립니다";
+          iphoneEnvBadge.textContent = "아이폰 전용 간편 설치";
           iphoneEnvBadge.classList.remove("ready");
         }
         iphoneFlow.render();
-        if (iphoneHomeHowto) {
-          iphoneHomeHowto.classList.toggle("open", iphoneFlow.getStep() >= 5);
-        }
         iphoneModal.classList.add("open");
       };
 
       const closeIphoneModal = () => {
+        setFlag(IPHONE_REOPEN_KEY, false);
         iphoneModal.classList.remove("open");
         iphoneStatusMsg.textContent = "";
       };
 
+      const tryReopenIphoneModal = () => {
+        if (!getFlag(IPHONE_REOPEN_KEY)) return;
+        setFlag(IPHONE_REOPEN_KEY, false);
+        const step = iphoneFlow.getStep();
+        const msg =
+          step === 2
+            ? "설치 도우미로 돌아왔습니다. Safari 확장을 켜고 다음을 눌러주세요."
+            : step === 3
+              ? "이제 3단계 [스크립트 설치하기]를 눌러주세요."
+              : step >= 4
+                ? "이제 4단계 [자동배차 사이트 열기]를 눌러주세요."
+                : "";
+        openIphoneModal(msg);
+      };
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+          tryReopenIphoneModal();
+        }
+      });
+      window.addEventListener("focus", tryReopenIphoneModal);
+      window.addEventListener("pageshow", tryReopenIphoneModal);
+
       iphoneStepAppstoreBtn.addEventListener("click", () => {
         iphoneFlow.advanceTo(2);
+        setFlag(IPHONE_REOPEN_KEY, true);
         if (isIOS) {
-          iphoneStatusMsg.textContent = "App Store의 Userscripts 페이지를 여는 중… 완료 후 2번을 누르세요.";
+          iphoneStatusMsg.textContent = "App Store에서 설치 후 돌아오면 2단계가 바로 열립니다.";
           window.location.href = USERSCRIPTS_APPSTORE_URL;
         } else {
-          iphoneStatusMsg.textContent = "새 탭에서 App Store Userscripts 페이지를 열었습니다. 이제 2번이 나타났습니다.";
+          iphoneStatusMsg.textContent = "새 탭에서 App Store Userscripts 페이지를 열었습니다.";
           window.open(USERSCRIPTS_APPSTORE_URL, "_blank", "noopener,noreferrer");
         }
       });
 
+      if (iphoneSkipStep1Btn) {
+        iphoneSkipStep1Btn.addEventListener("click", () => {
+          iphoneFlow.advanceTo(2);
+          iphoneStatusMsg.textContent = "";
+        });
+      }
+
       iphoneStepGuideBtn.addEventListener("click", () => {
-        const opened = iphoneInlineHowto.classList.toggle("open");
-        iphoneStepGuideBtn.setAttribute("aria-expanded", opened ? "true" : "false");
         iphoneFlow.advanceTo(3);
-        iphoneStatusMsg.textContent = opened
-          ? "아래 순서대로 Safari 확장을 켜 주세요. 이제 3번이 나타났습니다."
-          : "안내를 닫았습니다. 아래 3번을 진행하세요.";
+        iphoneStatusMsg.textContent = "";
       });
 
       iphoneStepCopyBtn.addEventListener("click", async () => {
-        const urlEl = document.getElementById("script-url");
-        const scriptUrl = urlEl ? urlEl.textContent.trim() : SCRIPT_PUBLIC_URL;
+        const scriptUrl = getScriptFullUrl();
+        if (iphoneStepScriptUrlEl) iphoneStepScriptUrlEl.textContent = scriptUrl;
         await copyTextSafe(scriptUrl);
-        iphoneFlow.advanceTo(4);
-        iphoneStatusMsg.textContent = "설치 주소가 복사되었습니다. 이제 ✓ 버튼을 눌러 설치하세요.";
+        iphoneStepCopyBtn.textContent = "복사되었습니다 ✓";
+        iphoneStepCopyBtn.classList.add("copied");
+        iphoneStatusMsg.textContent = "주소를 복사했습니다. Safari 주소창에 붙여넣어 열 수도 있습니다.";
+        setTimeout(() => {
+          iphoneStepCopyBtn.textContent = "스크립트 주소 복사";
+          iphoneStepCopyBtn.classList.remove("copied");
+        }, 1800);
       });
 
       iphoneStepScriptBtn.addEventListener("click", () => {
@@ -1538,15 +1567,17 @@
       });
 
       iphoneStepDispatchBtn.addEventListener("click", () => {
-        if (iphoneHomeHowto) iphoneHomeHowto.classList.add("open");
         iphoneStatusMsg.textContent = "gateapp.busanbus.or.kr 페이지를 열었습니다. 아래 안내대로 홈 화면에 추가하세요.";
         window.open(DISPATCH_SITE_URL, "_blank", "noopener,noreferrer");
       });
 
       iphoneResetBtn.addEventListener("click", () => {
+        setFlag(IPHONE_REOPEN_KEY, false);
         iphoneFlow.reset();
         iphoneStatusMsg.textContent = "1단계부터 다시 시작합니다.";
       });
+
+      tryReopenIphoneModal();
 
       iphoneInstallBtn.addEventListener("click", openIphoneModal);
       iphoneCloseBtn.addEventListener("click", closeIphoneModal);
