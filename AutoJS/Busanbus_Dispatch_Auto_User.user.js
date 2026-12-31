@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         태진여객_자동배차_자동실행
 // @namespace    https://gateapp.busanbus.or.kr/
-// @version      1.14.92
+// @version      1.14.94
 // @description  gateapp.busanbus.or.kr 자동배차 화면이 열리면 클릭 없이 자동으로 깔끔한 배차표를 띄우고 3초 실시간 자동갱신·즉시 반영·검색·시간간격·다음출발(본인) 표시·노선 선택·Light/Dark 화면 선택을 제공합니다.
 // @match        https://gateapp.busanbus.or.kr/*
 // @run-at       document-idle
@@ -23,7 +23,7 @@
   "use strict";
 
   const OVERLAY_ID = "bm-dispatch-overlay";
-  const SCRIPT_VER = "1.14.92";
+  const SCRIPT_VER = "1.14.94";
   const getScriptVersion = () => {
     try {
       if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) {
@@ -794,9 +794,9 @@
           width: 14px;
           height: 14px;
           border-radius: 50%;
-          background: radial-gradient(circle at 35% 35%, #bbf7d0 0%, #22c55e 45%, #15803d 100%);
-          border: 1px solid #14532d;
-          box-shadow: 0 0 6px rgba(34, 197, 94, 0.7);
+          background: radial-gradient(circle at 35% 35%, #bfdbfe 0%, #3b82f6 45%, #1d4ed8 100%);
+          border: 1px solid #1e40af;
+          box-shadow: 0 0 6px rgba(59, 130, 246, 0.7);
           display: inline-block;
           flex-shrink: 0;
         }
@@ -1392,7 +1392,7 @@
             <button id="bm-update-close" type="button" aria-label="업데이트 알림 닫기">×</button>
           </div>
           <div class="bm-hrow bm-hrow-2">
-            <button id="bm-refresh" type="button">휴무달력</button>
+            <button id="bm-refresh" type="button">휴무스케쥴표</button>
             <div class="bm-status">
               <span id="bm-live"><span class="bm-live-dot"></span>실시간 갱신중</span>
               <span id="bm-countdown">${AUTO_SEC}</span>
@@ -1418,7 +1418,7 @@
             <div style="padding:10px 2px;">회차</div>
             <div style="padding:10px 2px;">출발시간</div>
             <div style="padding:10px 2px;">차량번호</div>
-            <div class="bm-h-signal" style="padding:6px 2px;" title="클릭하여 신호등 기준 보기"><span class="bm-tl-icon" aria-label="신호등"><span class="bm-tl-dot" style="background:#ef4444;"></span><span class="bm-tl-dot" style="background:#facc15;"></span><span class="bm-tl-dot" style="background:#22c55e;"></span></span><span class="bm-h-signal-sub">(3분이하)</span></div>
+            <div class="bm-h-signal" style="padding:6px 2px;" title="클릭하여 신호등 기준 보기"><span class="bm-tl-icon" aria-label="신호등"><span class="bm-tl-dot" style="background:#ef4444;"></span><span class="bm-tl-dot" style="background:#facc15;"></span><span class="bm-tl-dot" style="background:#3b82f6;"></span></span><span class="bm-h-signal-sub">(5분이하)</span></div>
             <div style="padding:10px 2px;">승무원</div>
             <div class="bm-h-stop" style="padding:10px 2px;white-space:nowrap;">현재버스위치</div>
           </div>
@@ -1467,9 +1467,9 @@
       tip.id = "bm-sig-tip";
       tip.className = "bm-sig-tip";
       tip.innerHTML = `
-        <div class="bm-sig-tip-row"><span class="bm-sig-red" style="flex-shrink:0;"></span><span>3분 이하</span></div>
-        <div class="bm-sig-tip-row"><span class="bm-sig-green"></span><span>4분~11분</span></div>
-        <div class="bm-sig-tip-row"><span class="bm-sig-yellow"></span><span>12분 이상</span></div>
+        <div class="bm-sig-tip-row"><span class="bm-sig-red" style="flex-shrink:0;"></span><span>5분 이하</span></div>
+        <div class="bm-sig-tip-row"><span class="bm-sig-green"></span><span>6분~10분</span></div>
+        <div class="bm-sig-tip-row"><span class="bm-sig-yellow"></span><span>11분 이상</span></div>
       `;
       tip.addEventListener("click", (ev) => ev.stopPropagation());
       wrap.appendChild(tip);
@@ -1503,18 +1503,30 @@
     let onPresenceReturnRef = null;
     let liveBuses = [];
     let liveBusesRoute = "";
-    // 타코 방식(1번): 정류소 통과 시각 차이 실측 저장소
-    const stopPassTimes = new Map(); // key: route|dir|bstopidx -> { ts, bus }
-    const busLastStop = new Map(); // key: route|bus -> bstopidx
+    // 타코 방식(1번): 정류소별 차량 통과 시각 실측 저장소 (뒤차가 앞차 기록을 덮어쓰지 않도록 차량별 분리 저장)
+    const stopPassTimes = new Map(); // key: route|dir|bstopidx -> Map<normBusKey, ts>
+    const busLastStop = new Map(); // key: route|normBusKey -> bstopidx
     const STOP_PASS_TTL_MS = 90 * 60 * 1000;
+    const normPassBusKey = (busNo) => {
+      const s = String(busNo || "").trim();
+      const d = s.replace(/\D/g, "");
+      return d.length >= 4 ? d.slice(-4) : s;
+    };
 
     const recordLiveBusTracking = (routeNo, buses) => {
       const nowMs = Date.now();
-      for (const [k, v] of stopPassTimes) {
-        if (!v || nowMs - v.ts > STOP_PASS_TTL_MS) stopPassTimes.delete(k);
+      for (const [k, busMap] of stopPassTimes) {
+        if (!(busMap instanceof Map)) {
+          stopPassTimes.delete(k);
+          continue;
+        }
+        for (const [bk, ts] of busMap) {
+          if (!ts || nowMs - ts > STOP_PASS_TTL_MS) busMap.delete(bk);
+        }
+        if (busMap.size === 0) stopPassTimes.delete(k);
       }
       (buses || []).forEach((b) => {
-        const busKey = String(b.carNo || b.busNo || b.bus || "").trim();
+        const busKey = normPassBusKey(b.carNo || b.busNo || b.bus || "");
         if (!busKey) return;
         const dir = String(b.dir || "").trim();
         if (Number.isFinite(b.bstopidx)) {
@@ -1523,7 +1535,12 @@
           if (prevIdx !== b.bstopidx) {
             busLastStop.set(lastIdxKey, b.bstopidx);
             const passKey = `${routeNo}|${dir}|${b.bstopidx}`;
-            stopPassTimes.set(passKey, { ts: nowMs, bus: busKey });
+            let busMap = stopPassTimes.get(passKey);
+            if (!busMap) {
+              busMap = new Map();
+              stopPassTimes.set(passKey, busMap);
+            }
+            busMap.set(busKey, nowMs);
           }
         }
       });
@@ -2271,7 +2288,7 @@
     };
 
     const setRefreshBusy = (_busy) => {
-      refreshEl.textContent = "휴무달력";
+      refreshEl.textContent = "휴무스케쥴표";
       refreshEl.style.opacity = "1";
     };
 
@@ -2433,22 +2450,32 @@
       return "";
     };
 
+    const normHlRoute = (route) => String(route || "").replace(/번\s*$/, "").trim();
+
     const recordHlHistory = (route, rows) => {
-      const rk = (route || "").trim();
+      const rk = normHlRoute(route);
       if (!rk) return;
       const store = loadHlStore();
       if (!store.routes[rk]) store.routes[rk] = {};
       if (!store.meta || typeof store.meta !== "object") store.meta = {};
       if (!store.meta[rk]) store.meta[rk] = { lastKey: "", lastSeenInLive: false };
       if (!rows || !rows.some((r) => r.hl)) {
-        // 메인 테이블에 강조행이 없어도 기존 도착시간 누적 내역은 유지
+        // 메인 테이블에 강조행이 없어도 기존 당일 도착시간 누적 내역은 삭제하지 않고 유지
+        if (!lastKnownDriver && store.lastDriver) lastKnownDriver = String(store.lastDriver).trim();
         return;
       }
       const liveHl = rows.find((r) => r.hl && (r.driver || "").trim());
-      if (liveHl) lastKnownDriver = liveHl.driver.trim();
+      let dirty = false;
+      if (liveHl) {
+        const drvName = liveHl.driver.trim();
+        if (lastKnownDriver !== drvName) lastKnownDriver = drvName;
+        if (store.lastDriver !== drvName) {
+          store.lastDriver = drvName;
+          dirty = true;
+        }
+      }
       const bucket = store.routes[rk];
       const meta = store.meta[rk];
-      let dirty = false;
       rows.forEach((r) => {
         const drv = (r.driver || "").trim();
         if (!r.hl || !drv) return;
@@ -2498,10 +2525,15 @@
     };
 
     const getMergedHlRows = (route, liveRows) => {
-      const rk = (route || "").trim();
+      const rk = normHlRoute(route);
       const store = loadHlStore();
       const bucket = (rk && store.routes[rk]) || {};
-      const activeDriver = (liveRows && liveRows.length ? getCurrentDriver(liveRows) : "") || lastKnownDriver || getStoredDriverFallback(bucket);
+      const storedDriver = (store.lastDriver || "").trim();
+      const activeDriver =
+        (liveRows && liveRows.length ? getCurrentDriver(liveRows) : "") ||
+        lastKnownDriver ||
+        storedDriver ||
+        getStoredDriverFallback(bucket);
       if (!activeDriver) return [];
       const map = new Map();
       Object.keys(bucket).forEach((k) => {
@@ -3701,29 +3733,50 @@
               const stopDiff = Math.abs(prevActivePos.pos.bstopidx - pos.bstopidx);
               let estMin = null;
               let distKmText = "";
+              let estSource = "";
               if (stopDiff === 0) {
                 estMin = 0;
+                estSource = "동일정류소";
               } else {
                 const passKey = `${curRouteNo}|${String(pos.dir || "").trim()}|${pos.bstopidx}`;
-                const passRec = stopPassTimes.get(passKey);
-                const aheadKey = String(prevActivePos.pos.carNo || prevActivePos.pos.busNo || prevActivePos.pos.bus || prevActivePos.bus || "").trim();
-                const passDiffMs = passRec ? Date.now() - passRec.ts : 0;
-                if (passRec && aheadKey && isSameBusNo(passRec.bus, aheadKey) && passDiffMs >= 30000 && passDiffMs <= 60 * 60 * 1000) {
+                const busMap = stopPassTimes.get(passKey);
+                const aheadKey = normPassBusKey(prevActivePos.pos.carNo || prevActivePos.pos.busNo || prevActivePos.pos.bus || prevActivePos.bus || "");
+                const aheadTs = busMap && aheadKey ? busMap.get(aheadKey) : null;
+                const passDiffMs = aheadTs ? Date.now() - aheadTs : 0;
+                if (aheadTs && passDiffMs >= 30000 && passDiffMs <= 60 * 60 * 1000) {
                   estMin = Math.max(1, Math.round(passDiffMs / 60000));
+                  estSource = "통과실측";
+                } else if (pos.hasCoord && prevActivePos.pos.hasCoord) {
+                  const toRad = (deg) => (deg * Math.PI) / 180;
+                  const dLat = toRad(prevActivePos.pos.lat - pos.lat);
+                  const dLng = toRad(prevActivePos.pos.lng - pos.lng);
+                  const a =
+                    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                    Math.cos(toRad(pos.lat)) *
+                      Math.cos(toRad(prevActivePos.pos.lat)) *
+                      Math.sin(dLng / 2) *
+                      Math.sin(dLng / 2);
+                  const distKm = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+                  distKmText = `약 ${distKm.toFixed(1)}km`;
+                  // 도로 우회계수 1.3, 시내버스 평균속도 18km/h 기준 즉시 추정
+                  estMin = Math.max(1, Math.round(((distKm * 1.3) / 18) * 60));
+                  estSource = `거리추정 ${distKmText}`;
+                } else {
+                  // 좌표 없을 때 정류소당 평균 1.5분 기준 즉시 추정
+                  estMin = Math.max(1, Math.round(stopDiff * 1.5));
+                  estSource = "정류소추정";
                 }
               }
               curEstMin = estMin;
               const gapLabel = stopDiff === 0
                 ? "동일정류소"
-                : estMin !== null
+                : estSource === "통과실측"
                 ? `${stopDiff}정류소·${estMin}분`
-                : `${stopDiff}정류소`;
+                : `${stopDiff}정류소·약${estMin}분`;
               gapBadgeHtml = `<span class="bm-stop-gap">${gapLabel}</span>`;
               gapTitleText = stopDiff === 0
                 ? ` · 앞차(${prevActivePos.bus || "-"})와 동일정류소`
-                : estMin !== null
-                ? ` · 앞차(${prevActivePos.bus || "-"})와 ${stopDiff}정류소 (통과실측 ${estMin}분)`
-                : ` · 앞차(${prevActivePos.bus || "-"})와 ${stopDiff}정류소 (통과기록 대기중)`;
+                : ` · 앞차(${prevActivePos.bus || "-"})와 ${stopDiff}정류소 (${estSource} ${estMin}분)`;
             }
             const metaHtml = !isOrigin && (dirHtml || gapBadgeHtml) ? `<div class="bm-stop-meta">${dirHtml}${gapBadgeHtml}</div>` : "";
             let finalStopColor = stopColor;
@@ -3753,22 +3806,22 @@
             ? `<span class="bm-sig-wait" aria-label="대기">대기</span>`
             : curEstMin === null
             ? ""
-            : curEstMin <= 3
-            ? `<span class="bm-sig-red" aria-label="앞차 간격 3분 이하"></span>`
-            : curEstMin <= 11
-            ? `<span class="bm-sig-green" aria-label="앞차 간격 4분~11분"></span>`
-            : `<span class="bm-sig-yellow" aria-label="앞차 간격 12분 이상"></span>`;
+            : curEstMin <= 5
+            ? `<span class="bm-sig-red" aria-label="앞차 간격 5분 이하"></span>`
+            : curEstMin <= 10
+            ? `<span class="bm-sig-green" aria-label="앞차 간격 6분~10분"></span>`
+            : `<span class="bm-sig-yellow" aria-label="앞차 간격 11분 이상"></span>`;
           const nextSignalTitle = isFirstRowSignal
             ? "다음 출발 차량"
             : isOriginRow
             ? "기점 대기"
             : curEstMin === null
             ? ""
-            : curEstMin <= 3
-            ? (curEstMin === 0 ? "동일정류소 (3분 이하)" : `앞차 간격 약 ${curEstMin}분 (3분 이하)`)
-            : curEstMin <= 11
-            ? `앞차 간격 약 ${curEstMin}분 (4분~11분)`
-            : `앞차 간격 약 ${curEstMin}분 (12분 이상)`;
+            : curEstMin <= 5
+            ? (curEstMin === 0 ? "동일정류소 (5분 이하)" : `앞차 간격 약 ${curEstMin}분 (5분 이하)`)
+            : curEstMin <= 10
+            ? `앞차 간격 약 ${curEstMin}분 (6분~10분)`
+            : `앞차 간격 약 ${curEstMin}분 (11분 이상)`;
           if (cSignal.innerHTML !== nextSignalHtml) cSignal.innerHTML = nextSignalHtml;
           if (cSignal.title !== nextSignalTitle) cSignal.title = nextSignalTitle;
           if (cStop.innerHTML !== nextStopHtml) cStop.innerHTML = nextStopHtml;
