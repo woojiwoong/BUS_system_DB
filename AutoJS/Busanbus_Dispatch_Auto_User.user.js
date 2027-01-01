@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         태진여객_자동배차_자동실행
 // @namespace    https://gateapp.busanbus.or.kr/
-// @version      1.14.96
+// @version      1.15.7
 // @description  gateapp.busanbus.or.kr 자동배차 화면이 열리면 클릭 없이 자동으로 깔끔한 배차표를 띄우고 3초 실시간 자동갱신·즉시 반영·검색·시간간격·다음출발(본인) 표시·노선 선택·Light/Dark 화면 선택을 제공합니다.
 // @match        https://gateapp.busanbus.or.kr/*
 // @run-at       document-idle
@@ -23,7 +23,7 @@
   "use strict";
 
   const OVERLAY_ID = "bm-dispatch-overlay";
-  const SCRIPT_VER = "1.14.96";
+  const SCRIPT_VER = "1.15.7";
   const getScriptVersion = () => {
     try {
       if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) {
@@ -67,6 +67,8 @@
   const FIREBASE_API_KEY = "AIzaSyAy9KNZBUbVrQ_8GdtWBPlQSjEEyIj3EpU";
   const FIRESTORE_PIN_DOC_PATH = "config/SECRET_CODE";
   const FIRESTORE_PIN_FIELD = "PIN_CODE";
+  const FIRESTORE_ANCHOR_DOC_PATH = "config/OFF_ANCHOR";
+  const FIRESTORE_ANCHOR_FIELD = "GROUP1_START_DATE";
 
   // 로그인 화면 입력값/제출값 감지하여 세션 아이디로 저장 (배차 행에 본인 표시가 없어도 관리자 판별 가능)
   const extractIdCandidate = (val) => {
@@ -451,7 +453,7 @@
           justify-content: center;
         }
         #${OVERLAY_ID} .bm-title {
-          font-size: clamp(12.5px, 3.7vw, 14.5px);
+          font-size: clamp(13.5px, 3.9vw, 15.5px);
           font-weight: 700;
           white-space: nowrap;
           overflow: hidden;
@@ -488,6 +490,11 @@
           justify-content: center;
           white-space: nowrap;
           flex-shrink: 0;
+        }
+        #${OVERLAY_ID}[data-is-pc="1"] #bm-admin-btn,
+        #${OVERLAY_ID}[data-is-pc="1"] #bm-cal-anchor-save,
+        #${OVERLAY_ID}[data-is-pc="1"] #bm-only {
+          display: none !important;
         }
         #${OVERLAY_ID}[data-is-admin="1"] #bm-admin-btn {
           display: inline-flex !important;
@@ -640,13 +647,85 @@
           flex-shrink: 0;
           white-space: nowrap;
         }
+        #${OVERLAY_ID} .bm-hrow-2 {
+          gap: 5px;
+        }
+        #${OVERLAY_ID} .bm-hrow-2 #bm-refresh,
+        #${OVERLAY_ID} .bm-hrow-2 #bm-only,
+        #${OVERLAY_ID} .bm-hrow-2 #bm-line-btn,
+        #${OVERLAY_ID} .bm-hrow-2 #bm-map,
+        #${OVERLAY_ID} .bm-hrow-2 #bm-close {
+          flex: 1 1 0;
+          min-width: 0;
+          height: 33px;
+          padding: 0 4px;
+          font-size: clamp(11px, 3vw, 13px);
+        }
         #${OVERLAY_ID} .bm-hrow-3 {
-          gap: 6px;
+          gap: 4px;
+          flex-wrap: nowrap;
+        }
+        #${OVERLAY_ID} .bm-hrow-3 .bm-status {
+          flex-shrink: 0;
+          gap: 3px;
+        }
+        #${OVERLAY_ID} .bm-hrow-3 #bm-live {
+          font-size: 10.5px;
+          gap: 3px;
+        }
+        #${OVERLAY_ID} .bm-hrow-3 .bm-theme {
+          flex-shrink: 0;
+          font-size: 10.5px;
+          gap: 4px;
+        }
+        #${OVERLAY_ID} .bm-hrow-3 .bm-theme input[type="radio"] {
+          width: 13px;
+          height: 13px;
+        }
+        #${OVERLAY_ID} .bm-font-ctrl {
+          display: inline-flex;
+          align-items: center;
+          gap: 3px;
+          flex-shrink: 0;
+          font-size: clamp(10.5px, 2.8vw, 11.5px);
+          font-weight: 700;
+          color: #334155;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-font-ctrl {
+          color: #e2e8f0;
+        }
+        #${OVERLAY_ID} .bm-font-btn {
+          width: 22px;
+          height: 22px;
+          padding: 0;
+          border: 1px solid #cbd5e1;
+          border-radius: 6px;
+          background: #f8fafc;
+          color: #0f172a;
+          font-size: 13px;
+          font-weight: 800;
+          line-height: 1;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-font-btn {
+          background: #1e293b;
+          border-color: #475569;
+          color: #f8fafc;
+        }
+        #${OVERLAY_ID} #bm-font-val {
+          min-width: 26px;
+          text-align: center;
+          font-variant-numeric: tabular-nums;
+          font-weight: 800;
+          font-size: 11px;
         }
         #${OVERLAY_ID} #bm-q {
           flex: 1 1 0;
-          min-width: 0;
-          height: 36px;
+          min-width: 68px;
+          height: 32px;
           padding: 0 10px;
           border: 1px solid #cbd5e1;
           border-radius: 8px;
@@ -738,7 +817,8 @@
         }
         #${OVERLAY_ID} .bm-grid-cols {
           display: grid;
-          grid-template-columns: minmax(0, 0.46fr) minmax(0, 0.72fr) minmax(0, 0.82fr) minmax(0, 0.52fr) minmax(0, 0.74fr) minmax(0, 1.24fr);
+          grid-template-columns: minmax(0, 0.46fr) minmax(0, 0.76fr) minmax(0, 0.88fr) minmax(0, 0.50fr) minmax(0, 0.62fr) minmax(0, 0.44fr) minmax(0, 1.04fr);
+          column-gap: 4px;
           align-items: center;
           width: 100%;
           max-width: 100%;
@@ -749,10 +829,14 @@
           overflow: hidden;
         }
         #${OVERLAY_ID} .bm-row {
-          min-height: 52px;
+          min-height: 51px;
           width: 100%;
           max-width: 100%;
           touch-action: pan-y;
+          font-size: var(--bm-font-px, 14.5px) !important;
+        }
+        #${OVERLAY_ID} .bm-stop-name {
+          font-size: max(10px, calc(var(--bm-font-px, 14.5px) - 3px));
         }
         #${OVERLAY_ID} .bm-h-signal {
           position: relative;
@@ -766,6 +850,7 @@
           -webkit-user-select: none;
         }
         #${OVERLAY_ID} .bm-h-signal-sub {
+          display: none;
           font-size: 9.5px;
           font-weight: 700;
           line-height: 1.1;
@@ -775,7 +860,7 @@
           display: flex;
           align-items: center;
           justify-content: center;
-          min-height: 36px;
+          min-height: 35px;
         }
         #${OVERLAY_ID} .bm-bus-main {
           font-weight: 800;
@@ -938,27 +1023,39 @@
           flex-direction: column;
           align-items: center;
           justify-content: center;
+          text-align: center;
           gap: 2px;
           min-width: 0;
           line-height: 1.15;
           cursor: pointer;
         }
+        #${OVERLAY_ID} .bm-stop-wrap.is-origin {
+          align-items: center;
+          text-align: center;
+        }
         #${OVERLAY_ID} .bm-dir-badge {
-          display: inline-block;
-          padding: 1px 5px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          padding: 3px 7px;
           border-radius: 999px;
-          font-size: 10px;
+          border: 1px solid transparent;
+          font-size: 10.5px;
           font-weight: 800;
-          line-height: 1.25;
+          letter-spacing: 0.04em;
+          line-height: 1.1;
           color: #fff;
           white-space: nowrap;
         }
         #${OVERLAY_ID} .bm-dir-up { background: #2563eb; }
         #${OVERLAY_ID} .bm-dir-dn { background: #059669; }
+        #${OVERLAY_ID} .bm-dir-gray { background: #e2e8f0; color: #475569; border-color: #cbd5e1; }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-dir-gray { background: #1e293b; color: #cbd5e1; border-color: #475569; }
         #${OVERLAY_ID} .bm-hl .bm-dir-up { background: #1d4ed8; box-shadow: inset 0 0 0 1px rgba(255,255,255,.65); }
         #${OVERLAY_ID} .bm-hl .bm-dir-dn { background: #059669; box-shadow: inset 0 0 0 1px rgba(255,255,255,.65); }
+        #${OVERLAY_ID} .bm-hl .bm-dir-gray { background: rgba(255, 255, 255, 0.2); color: #e0f2fe; border-color: rgba(255, 255, 255, 0.45); }
         #${OVERLAY_ID} .bm-stop-meta { display: inline-flex; align-items: center; justify-content: center; gap: 3px; flex-wrap: nowrap; max-width: 100%; }
-        #${OVERLAY_ID} .bm-stop-gap { display: inline-block; padding: 1px 5px; border-radius: 999px; font-size: 9.5px; font-weight: 800; line-height: 1.25; background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; white-space: nowrap; }
+        #${OVERLAY_ID} .bm-stop-gap { display: inline-flex; align-items: center; justify-content: center; width: 84px; max-width: 100%; height: 17px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; font-size: 9.5px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         #${OVERLAY_ID}[data-theme="dark"] .bm-stop-gap { background: #451a03; color: #fde68a; border-color: #d97706; }
         #${OVERLAY_ID} .bm-hl .bm-stop-gap { background: #facc15; color: #0f172a; border-color: #fde047; }
         #${OVERLAY_ID} .bm-time-main { display: inline-flex; align-items: baseline; justify-content: center; gap: 1px; white-space: nowrap; }
@@ -985,6 +1082,8 @@
         #${OVERLAY_ID}[data-only-hl="1"] .bm-grid-cols {
           grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr);
         }
+        #${OVERLAY_ID}[data-only-hl="1"] .bm-h-dir,
+        #${OVERLAY_ID}[data-only-hl="1"] .bm-c-dir,
         #${OVERLAY_ID}[data-only-hl="1"] .bm-h-stop,
         #${OVERLAY_ID}[data-only-hl="1"] .bm-c-stop,
         #${OVERLAY_ID}[data-only-hl="1"] .bm-h-signal,
@@ -993,13 +1092,13 @@
         }
         @media (max-width: 390px) {
           #${OVERLAY_ID} .bm-grid-cols {
-            grid-template-columns: minmax(0, 0.42fr) minmax(0, 0.70fr) minmax(0, 0.80fr) minmax(0, 0.56fr) minmax(0, 0.70fr) minmax(0, 1.20fr);
+            grid-template-columns: minmax(0, 0.44fr) minmax(0, 0.74fr) minmax(0, 0.86fr) minmax(0, 0.50fr) minmax(0, 0.60fr) minmax(0, 0.44fr) minmax(0, 1.00fr);
           }
           #${OVERLAY_ID}[data-only-hl="1"] .bm-grid-cols {
             grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr);
           }
-          #${OVERLAY_ID} .bm-row { font-size: 13.5px !important; }
-          #${OVERLAY_ID} .bm-stop-name { font-size: 10.5px; }
+          #${OVERLAY_ID} .bm-row { font-size: var(--bm-font-px, 13.5px) !important; }
+          #${OVERLAY_ID} .bm-stop-name { font-size: max(9.5px, calc(var(--bm-font-px, 13.5px) - 3px)); }
         }
         #${OVERLAY_ID} #bm-list { padding-bottom: 34px; width: 100%; max-width: 100%; overflow-y: auto; overflow-x: hidden; overscroll-behavior-x: none; touch-action: pan-y; -webkit-overflow-scrolling: touch; scrollbar-gutter: stable; }
         #${OVERLAY_ID}[data-theme="dark"] .bm-top{background:#111827!important;border-color:#1f2937!important;}
@@ -1393,33 +1492,39 @@
           </div>
           <div class="bm-hrow bm-hrow-2">
             <button id="bm-refresh" type="button">휴무스케쥴표</button>
+            <button id="bm-only" type="button">도착시간</button>
+            <button id="bm-line-btn" type="button">노선도</button>
+            <button id="bm-map" type="button">위치지도</button>
+            <button id="bm-close" type="button">닫기</button>
+          </div>
+          <div class="bm-hrow bm-hrow-3">
+            <input id="bm-q" type="text" placeholder="회차·시간·차량·승무원·정류소 검색">
+            <button id="bm-jump" type="button">다음출발</button>
             <div class="bm-status">
               <span id="bm-live"><span class="bm-live-dot"></span>실시간 갱신중</span>
               <span id="bm-countdown">${AUTO_SEC}</span>
+            </div>
+            <div class="bm-font-ctrl" title="배차표 글자 크기 조절">
+              <button id="bm-font-dec" class="bm-font-btn" type="button" aria-label="글자 작게">−</button>
+              <span id="bm-font-val">14.5</span>
+              <button id="bm-font-inc" class="bm-font-btn" type="button" aria-label="글자 크게">+</button>
             </div>
             <div class="bm-theme">
               <label><input type="radio" name="bm-theme" value="white">Light</label>
               <label><input type="radio" name="bm-theme" value="dark">Dark</label>
             </div>
-            <button id="bm-close" type="button">닫기</button>
-          </div>
-          <div class="bm-hrow bm-hrow-3">
-            <input id="bm-q" type="text" placeholder="회차·시간·차량·승무원·정류소 검색">
-            <button id="bm-only" type="button">도착시간</button>
-            <button id="bm-jump" type="button">다음출발</button>
-            <button id="bm-line-btn" type="button">노선도</button>
-            <button id="bm-map" type="button">버스위치</button>
           </div>
         </div>
       </div>
       <div class="bm-body">
         <div class="bm-card" style="flex:1 1 auto;min-height:0;width:100%;max-width:100%;display:flex;flex-direction:column;background:#fff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;touch-action:pan-y;overscroll-behavior-x:none;">
-          <div class="bm-grid-cols" style="flex:0 0 auto;background:#e2e8f0;border-bottom:1px solid #cbd5e1;font-weight:800;font-size:14px;color:#000;text-align:center;scrollbar-gutter:stable;overflow-y:hidden;">
+          <div class="bm-grid-cols" style="flex:0 0 auto;background:#e2e8f0;border-bottom:1px solid #cbd5e1;font-weight:900;font-size:13px;color:#000;text-align:center;scrollbar-gutter:stable;overflow-y:hidden;">
             <div style="padding:10px 2px;">회차</div>
             <div style="padding:10px 2px;">출발시간</div>
             <div style="padding:10px 2px;">차량번호</div>
             <div class="bm-h-signal" style="padding:6px 2px;" title="클릭하여 신호등 기준 보기"><span class="bm-tl-icon" aria-label="신호등"><span class="bm-tl-dot" style="background:#ef4444;"></span><span class="bm-tl-dot" style="background:#facc15;"></span><span class="bm-tl-dot" style="background:#3b82f6;"></span></span><span class="bm-h-signal-sub">(5분이하)</span></div>
             <div style="padding:10px 2px;">승무원</div>
+            <div class="bm-h-dir" style="padding:10px 2px;white-space:nowrap;">방향</div>
             <div class="bm-h-stop" style="padding:10px 2px;white-space:nowrap;">현재버스위치</div>
           </div>
           <div id="bm-list" style="flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;"></div>
@@ -1437,6 +1542,13 @@
     const listEl = wrap.querySelector("#bm-list");
     const toastEl = wrap.querySelector("#bm-toast");
     const countdownEl = wrap.querySelector("#bm-countdown");
+    const isPc = (() => {
+      const ua = navigator.userAgent || "";
+      const isMobileUa = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(ua);
+      const isIPadOs = navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+      return !isMobileUa && !isIPadOs;
+    })();
+    wrap.setAttribute("data-is-pc", isPc ? "1" : "0");
     const adminBtnEl = wrap.querySelector("#bm-admin-btn");
     const creditEl = wrap.querySelector(".bm-credit");
     const verEl = wrap.querySelector(".bm-ver");
@@ -2730,6 +2842,7 @@
     };
 
     let adminPinVerified = false;
+    let adminBtnHiddenByDblClick = false;
     try {
       adminPinVerified = sessionStorage.getItem(SESSION_ADMIN_PIN_KEY) === "1";
     } catch (e) {}
@@ -2738,7 +2851,7 @@
       adminPinVerified || String(getLoginId(liveRows) || "").trim() === ADMIN_ID;
 
     const updateAdminBtnVisibility = (liveRows = data.rows) => {
-      const show = isAdminUser(liveRows);
+      const show = !isPc && !adminBtnHiddenByDblClick && isAdminUser(liveRows);
       wrap.setAttribute("data-is-admin", show ? "1" : "0");
       if (!adminBtnEl) return;
       adminBtnEl.hidden = !show;
@@ -2873,6 +2986,7 @@
           if (!document.getElementById("bm-pin-modal")) return;
           if (result.matched) {
             adminPinVerified = true;
+            adminBtnHiddenByDblClick = false;
             try {
               sessionStorage.setItem(SESSION_ADMIN_PIN_KEY, "1");
             } catch (err) {}
@@ -3529,6 +3643,7 @@
     };
 
     const render = () => {
+      if (isPc) onlyHl = false;
       wrap.setAttribute("data-only-hl", onlyHl ? "1" : "0");
       updateAdminBtnVisibility(data.rows);
       routeEl.textContent = `${data.route || DEFAULT_ROUTE}번 ▼`;
@@ -3559,28 +3674,31 @@
           "text-align:center;font-size:14.5px;font-variant-numeric:tabular-nums;";
         const cTurn = document.createElement("div");
         cTurn.className = "bm-c-turn";
-        cTurn.style.cssText = "padding:10px 2px;font-weight:600;";
+        cTurn.style.cssText = "padding:9px 2px;font-weight:600;";
         const cTime = document.createElement("div");
         cTime.className = "bm-c-time";
-        cTime.style.cssText = "padding:10px 2px;font-weight:700;";
+        cTime.style.cssText = "padding:9px 2px;font-weight:700;";
         const cBus = document.createElement("div");
         cBus.className = "bm-c-bus";
-        cBus.style.cssText = "padding:10px 2px;";
+        cBus.style.cssText = "padding:9px 2px;";
         const cSignal = document.createElement("div");
         cSignal.className = "bm-c-signal";
-        cSignal.style.cssText = "padding:10px 2px;";
+        cSignal.style.cssText = "padding:9px 2px;";
         const cDriver = document.createElement("div");
         cDriver.className = "bm-c-driver";
-        cDriver.style.cssText = "padding:10px 2px;font-weight:600;";
+        cDriver.style.cssText = "padding:9px 2px;font-weight:600;";
+        const cDir = document.createElement("div");
+        cDir.className = "bm-c-dir";
+        cDir.style.cssText = "padding:9px 2px;display:flex;align-items:center;justify-content:center;min-width:0;overflow:hidden;";
         const cStop = document.createElement("div");
         cStop.className = "bm-c-stop";
-        cStop.style.cssText = "padding:6px 3px;min-width:0;overflow:hidden;";
+        cStop.style.cssText = "padding:5px 2px;min-width:0;overflow:hidden;";
         cStop.addEventListener("click", (e) => {
           e.stopPropagation();
           const busTxt = rowEl.querySelector(".bm-bus-main")?.textContent?.trim() || "";
           if (busTxt) openBimsMap(busTxt);
         });
-        rowEl.append(cTurn, cTime, cBus, cSignal, cDriver, cStop);
+        rowEl.append(cTurn, cTime, cBus, cSignal, cDriver, cDir, cStop);
         return rowEl;
       };
 
@@ -3616,22 +3734,24 @@
             listEl.appendChild(rowEl);
           }
 
-          const nextClass = `bm-row bm-grid-cols${r.hl ? " bm-hl" : ""}${isNext ? " bm-next" : ""}`;
+          const rowHl = r.hl && !isPc;
+          const nextClass = `bm-row bm-grid-cols${rowHl ? " bm-hl" : ""}${isNext ? " bm-next" : ""}`;
           if (rowEl.className !== nextClass) rowEl.className = nextClass;
           rowEl.style.outline = isNext ? "3px solid #f59e0b" : "none";
           rowEl.style.outlineOffset = isNext ? "-3px" : "";
-          rowEl.style.borderBottom = `1px solid ${r.hl ? "rgba(255,255,255,.18)" : dk ? "#1f2937" : "#f1f5f9"}`;
-          rowEl.style.background = r.hl ? "#0052cc" : dk ? "#111827" : "#fff";
-          rowEl.style.color = r.hl ? "#fff" : dk ? "#e5e7eb" : "#000";
+          rowEl.style.borderBottom = `1px solid ${rowHl ? "rgba(255,255,255,.18)" : dk ? "#1f2937" : "#f1f5f9"}`;
+          rowEl.style.background = rowHl ? "#0052cc" : dk ? "#111827" : "#fff";
+          rowEl.style.color = rowHl ? "#fff" : dk ? "#e5e7eb" : "#000";
 
           const cTurn = rowEl.children[0];
           const cTime = rowEl.children[1];
           const cBus = rowEl.children[2];
           const cSignal = rowEl.children[3];
           const cDriver = rowEl.children[4];
-          const cStop = rowEl.children[5];
+          const cDir = rowEl.children[5];
+          const cStop = rowEl.children[6];
 
-          const turnColor = r.hl ? "#e0ecff" : dk ? "#94a3b8" : "#000";
+          const turnColor = rowHl ? "#e0ecff" : dk ? "#94a3b8" : "#000";
           if (cTurn.style.color !== turnColor) cTurn.style.color = turnColor;
           if (cTurn.textContent !== r.turn) cTurn.textContent = r.turn;
           let timeMain = cTime.querySelector(".bm-time-main");
@@ -3689,7 +3809,7 @@
                 "font-size:12px;font-weight:500;margin-top:2px;line-height:1.1;opacity:0.85;";
               cBus.appendChild(idEl);
             }
-            const idColor = r.hl ? "#e0ecff" : dk ? "#94a3b8" : "#475569";
+            const idColor = rowHl ? "#e0ecff" : dk ? "#94a3b8" : "#475569";
             if (idEl.style.color !== idColor) idEl.style.color = idColor;
             if (idEl.textContent !== driverId) idEl.textContent = driverId;
           } else if (idEl) {
@@ -3698,16 +3818,18 @@
           if (cDriver.textContent !== r.driver) cDriver.textContent = r.driver;
           if (cDriver.title) cDriver.title = "";
           const pos = findBusPosition(r.bus, activeBuses);
-          const stopColor = r.hl ? "#e0ecff" : dk ? "#e2e8f0" : "#0f172a";
-          const originColor = r.hl ? "#fca5a5" : "#ef4444";
-          const originFirstGreen = r.hl ? "#bbf7d0" : dk ? "#4ade80" : "#166534";
+          const stopColor = rowHl ? "#e0ecff" : dk ? "#e2e8f0" : "#0f172a";
+          const originColor = rowHl ? "#fca5a5" : "#ef4444";
+          const originFirstGreen = rowHl ? "#bbf7d0" : dk ? "#4ade80" : "#166534";
+          let nextDirHtml = "";
+          let nextDirTitle = "";
           let nextStopHtml = "";
           let nextStopTitle = "";
           let curEstMin = null;
           let isOriginRow = false;
           if (!onlyHl && i === 0) {
             originFirstMarked = true;
-            nextStopHtml = `<div class="bm-stop-wrap"><span class="bm-stop-name bm-stop-origin-first" style="color:${originFirstGreen};">출발준비</span></div>`;
+            nextStopHtml = `<div class="bm-stop-wrap is-origin"><span class="bm-stop-name bm-stop-origin-first" style="color:${originFirstGreen};">출발준비</span></div>`;
             nextStopTitle = "출발준비";
             if (pos && Number.isFinite(pos.bstopidx)) {
               prevActivePos = { pos, bus: r.bus };
@@ -3719,7 +3841,7 @@
             const cls = isFirstOrigin ? "bm-stop-name bm-stop-origin-first" : "bm-stop-name bm-stop-origin";
             const col = isFirstOrigin ? originFirstGreen : originColor;
             const originLabel = isFirstOrigin ? "출발준비" : "기점";
-            nextStopHtml = `<div class="bm-stop-wrap"><span class="${cls}" style="color:${col};">${originLabel}</span></div>`;
+            nextStopHtml = `<div class="bm-stop-wrap is-origin"><span class="${cls}" style="color:${col};">${originLabel}</span></div>`;
           } else {
             const stopText = pos.stopNm || (pos.hasCoord ? "운행중" : "정보없음");
             const isOrigin = stopText.trim() === "기점" || stopText.includes("기점");
@@ -3727,6 +3849,8 @@
             const showDir = pos.dir && !(isOrigin && pos.dir === "하행");
             const dirCls = pos.dir === "상행" ? "bm-dir-up" : pos.dir === "하행" ? "bm-dir-dn" : "";
             const dirHtml = showDir ? `<span class="bm-dir-badge ${dirCls}">${esc(pos.dir)}</span>` : "";
+            nextDirHtml = dirHtml;
+            nextDirTitle = showDir ? pos.dir : "";
             let gapBadgeHtml = "";
             let gapTitleText = "";
             if (!isOrigin && prevActivePos && Number.isFinite(pos.bstopidx) && Number.isFinite(prevActivePos.pos.bstopidx)) {
@@ -3778,7 +3902,7 @@
                 ? ` · 앞차(${prevActivePos.bus || "-"})와 동일정류소`
                 : ` · 앞차(${prevActivePos.bus || "-"})와 ${stopDiff}정류소 (${estSource} ${estMin}분)`;
             }
-            const metaHtml = !isOrigin && (dirHtml || gapBadgeHtml) ? `<div class="bm-stop-meta">${dirHtml}${gapBadgeHtml}</div>` : "";
+            const metaHtml = !isOrigin && gapBadgeHtml ? `<div class="bm-stop-meta">${gapBadgeHtml}</div>` : "";
             let finalStopColor = stopColor;
             let stopNameCls = "bm-stop-name";
             let displayStopText = stopText;
@@ -3791,7 +3915,7 @@
               stopNameCls = isFirstOrigin ? "bm-stop-name bm-stop-origin-first" : "bm-stop-name bm-stop-origin";
               finalStopColor = isFirstOrigin ? originFirstGreen : originColor;
             }
-            nextStopHtml = `<div class="bm-stop-wrap"><span class="${stopNameCls}" style="color:${finalStopColor};">${esc(displayStopText)}</span>${metaHtml}</div>`;
+            nextStopHtml = `<div class="bm-stop-wrap${isOrigin ? " is-origin" : ""}"><span class="${stopNameCls}" style="color:${finalStopColor};">${esc(displayStopText)}</span>${metaHtml}</div>`;
             nextStopTitle = isOrigin
               ? `${displayStopText}${pos.gpsYm ? ` (${pos.gpsYm})` : ""}`
               : `${showDir ? `[${pos.dir}] ` : ""}${displayStopText}${gapTitleText}${pos.gpsYm ? ` (${pos.gpsYm})` : ""}`;
@@ -3800,6 +3924,13 @@
             }
           }
           const isFirstRowSignal = !onlyHl && i === 0;
+          if (isFirstRowSignal) {
+            nextDirHtml = `<span class="bm-dir-badge bm-dir-up">상행</span>`;
+            nextDirTitle = "상행";
+          } else if (isOriginRow) {
+            nextDirHtml = `<span class="bm-dir-badge bm-dir-gray">상행</span>`;
+            nextDirTitle = "상행 (기점)";
+          }
           const nextSignalHtml = isFirstRowSignal
             ? `<span class="bm-sig-start" aria-label="출발">출발</span>`
             : isOriginRow
@@ -3824,11 +3955,13 @@
             : `앞차 간격 약 ${curEstMin}분 (11분 이상)`;
           if (cSignal.innerHTML !== nextSignalHtml) cSignal.innerHTML = nextSignalHtml;
           if (cSignal.title !== nextSignalTitle) cSignal.title = nextSignalTitle;
+          if (cDir.innerHTML !== nextDirHtml) cDir.innerHTML = nextDirHtml;
+          if (cDir.title !== nextDirTitle) cDir.title = nextDirTitle;
           if (cStop.innerHTML !== nextStopHtml) cStop.innerHTML = nextStopHtml;
           if (cStop.title !== nextStopTitle) cStop.title = nextStopTitle;
           const ulTargets = [cTurn, timeMain, busMain, cDriver];
           if (!onlyHl && i === 0) {
-            const firstGreen = r.hl ? "#bbf7d0" : dk ? "#4ade80" : "#166534";
+            const firstGreen = rowHl ? "#bbf7d0" : dk ? "#4ade80" : "#166534";
             ulTargets.forEach((el) => {
               el.style.color = firstGreen;
               el.style.fontWeight = "800";
@@ -4150,7 +4283,24 @@
       render();
     });
     adminBtnEl.addEventListener("click", openAdminModal);
-    if (creditEl) creditEl.addEventListener("click", openAdminPinModal);
+    if (creditEl) {
+      let creditClickTimer = null;
+      creditEl.addEventListener("click", () => {
+        if (creditClickTimer) {
+          clearTimeout(creditClickTimer);
+          creditClickTimer = null;
+          adminBtnHiddenByDblClick = true;
+          closeAdminPinModal();
+          updateAdminBtnVisibility();
+          toast("관리자 버튼이 숨겨졌습니다");
+          return;
+        }
+        creditClickTimer = setTimeout(() => {
+          creditClickTimer = null;
+          openAdminPinModal();
+        }, 280);
+      });
+    }
     wrap.querySelector("#bm-line-btn").addEventListener("click", () => openRouteLineModal());
     wrap.querySelector("#bm-map").addEventListener("click", () => openBimsMap());
     wrap.querySelector("#bm-jump").addEventListener("click", () => {
@@ -4181,6 +4331,52 @@
       try {
         localStorage.setItem(OFF_ANCHOR_STORE_KEY, dateStr);
       } catch (e) {}
+    };
+    const fetchSharedOffAnchorDate = async () => {
+      try {
+        const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/${FIRESTORE_ANCHOR_DOC_PATH}?key=${encodeURIComponent(FIREBASE_API_KEY)}&t=${Date.now()}`;
+        const resText = await gmGetText(url);
+        const json = JSON.parse(resText);
+        const remote = String(json?.fields?.[FIRESTORE_ANCHOR_FIELD]?.stringValue || "").trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(remote)) {
+          saveOffAnchorDate(remote);
+          return remote;
+        }
+      } catch (e) {}
+      return null;
+    };
+    const saveSharedOffAnchorDate = (dateStr) => {
+      const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/${FIRESTORE_ANCHOR_DOC_PATH}?updateMask.fieldPaths=${encodeURIComponent(FIRESTORE_ANCHOR_FIELD)}&key=${encodeURIComponent(FIREBASE_API_KEY)}`;
+      const body = JSON.stringify({
+        fields: {
+          [FIRESTORE_ANCHOR_FIELD]: { stringValue: dateStr },
+        },
+      });
+      return new Promise((resolve, reject) => {
+        if (typeof GM_xmlhttpRequest === "function") {
+          GM_xmlhttpRequest({
+            method: "PATCH",
+            url,
+            headers: { "Content-Type": "application/json" },
+            data: body,
+            timeout: 10000,
+            onload: (res) => {
+              if (res.status >= 200 && res.status < 300) resolve(true);
+              else reject(new Error(`HTTP ${res.status}`));
+            },
+            onerror: () => reject(new Error("네트워크 오류")),
+            ontimeout: () => reject(new Error("시간 초과")),
+          });
+          return;
+        }
+        fetch(url, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body,
+        })
+          .then((res) => (res.ok ? resolve(true) : reject(new Error(`HTTP ${res.status}`))))
+          .catch((e) => reject(e));
+      });
     };
     const parseUtcDateMs = (dateStr) => {
       const m = String(dateStr || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -4301,10 +4497,10 @@
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;background:${dk ? "#1e293b" : "#f8fafc"};border-bottom:1px solid ${dk ? "#334155" : "#e2e8f0"};font-size:12px;">
             <div style="display:flex;align-items:center;gap:6px;">
-              <span style="font-weight:800;white-space:nowrap;color:${dk ? "#cbd5e1" : "#334155"};">근무순번</span>
+              <span style="font-weight:800;white-space:nowrap;color:${dk ? "#cbd5e1" : "#334155"};">조추첨때 배차순번</span>
               <div style="display:inline-flex;align-items:center;border:1px solid ${dk ? "#475569" : "#cbd5e1"};border-radius:7px;overflow:hidden;background:${dk ? "#0f172a" : "#fff"};">
                 <button id="bm-cal-seq-dec" type="button" aria-label="근무순번 감소" style="width:28px;height:28px;border:none;border-right:1px solid ${dk ? "#334155" : "#e2e8f0"};background:transparent;color:${dk ? "#f8fafc" : "#0f172a"};font-size:14px;font-weight:800;cursor:pointer;line-height:1;">−</button>
-                <input id="bm-cal-work-seq" type="number" inputmode="numeric" min="1" max="29" value="${workSeq}" aria-label="근무순번 (1~29)" style="width:42px;height:28px;border:none;background:transparent;color:${dk ? "#f8fafc" : "#0f172a"};text-align:center;font-size:13px;font-weight:800;outline:none;font-variant-numeric:tabular-nums;padding:0 2px;-moz-appearance:textfield;">
+                <input id="bm-cal-work-seq" type="number" inputmode="numeric" min="1" max="29" value="${workSeq}" aria-label="조추첨때 배차순번 (1~29)" style="width:42px;height:28px;border:none;background:transparent;color:${dk ? "#f8fafc" : "#0f172a"};text-align:center;font-size:16px;font-weight:800;outline:none;font-variant-numeric:tabular-nums;padding:0 2px;-moz-appearance:textfield;">
                 <button id="bm-cal-seq-inc" type="button" aria-label="근무순번 증가" style="width:28px;height:28px;border:none;border-left:1px solid ${dk ? "#334155" : "#e2e8f0"};background:transparent;color:${dk ? "#f8fafc" : "#0f172a"};font-size:14px;font-weight:800;cursor:pointer;line-height:1;">+</button>
               </div>
             </div>
@@ -4493,11 +4689,11 @@
             if (isGroupOff) {
               const seqLabel = daySeq !== null ? `[${daySeq}]` : "";
               const subOffLine = isManualOff
-                ? `<div style="font-size:${isExpanded ? "10px" : "8px"};font-weight:800;color:#15803d;line-height:1.1;">지정휴</div>`
+                ? `<div style="margin-top:auto;font-size:${isExpanded ? "10px" : "8px"};font-weight:800;color:#15803d;line-height:1.1;">지정휴</div>`
                 : "";
               topRightHtml = `<span style="font-size:${isExpanded ? "10px" : "8px"};font-weight:800;color:#dc2626;letter-spacing:-0.5px;">[조휴무]</span>`;
-              bottomHtml = `<div style="display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.1;max-width:100%;overflow:hidden;">
-                <span style="font-size:${isExpanded ? "10.5px" : "8.8px"};font-weight:800;color:#dc2626;">${seqLabel}</span>${subOffLine}
+              bottomHtml = `<div style="flex:1 1 auto;width:100%;display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.1;max-width:100%;overflow:hidden;">
+                <span style="font-size:${isExpanded ? "11.5px" : "9.8px"};font-weight:900;color:#dc2626;">${seqLabel}</span>${subOffLine}
               </div>`;
             } else {
               const shiftColor = isTransparentBg && dk
@@ -4505,7 +4701,7 @@
                 : (isPm ? "#0369a1" : "#334155");
               topRightHtml = `<span style="font-size:${isExpanded ? "10px" : "8px"};font-weight:800;color:${shiftColor};letter-spacing:-0.5px;">[${dayShift}]</span>`;
               const inlineTags = [];
-              const nextLineTags = [];
+              const bottomTags = [];
               const seqLabel = daySeq !== null ? `[${daySeq}]` : "";
               const isShiftTag = !isSun && isPm && (daySeq === 1 || daySeq === 5 || daySeq === 18);
               const isLastBus =
@@ -4515,24 +4711,24 @@
                 (isSun && dayShift === "오전" && daySeq === 25);
               const isTwoTrip = isSunOrHol && isPm && (daySeq === 23 || daySeq === 24 || daySeq === 25);
               const isBundle = daySeq !== null && daySeq >= 29;
-              if (isShiftTag) nextLineTags.push(`<span style="color:#facc15;font-weight:800;">shift</span>`);
+              if (isShiftTag) bottomTags.push(`<span style="color:#facc15;font-weight:800;">shift</span>`);
               if (isTwoTrip) inlineTags.push(`<span style="color:#0369a1;font-weight:800;">2️⃣탕</span>`);
-              if (isManualOff) inlineTags.push(`<span style="color:#15803d;font-weight:800;">지정휴</span>`);
-              if (isLastBus) nextLineTags.push(`<span style="color:#facc15;font-weight:800;">막차</span>`);
-              if (isBundle) nextLineTags.push(`<span style="color:#facc15;font-weight:800;">보따리</span>`);
-              const nextLineHtml = nextLineTags.length
-                ? `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px;font-size:${isExpanded ? "9.5px" : "7.8px"};line-height:1.1;">${nextLineTags.join("")}</div>`
+              if (isManualOff) bottomTags.push(`<span style="color:#15803d;font-weight:800;">지정휴</span>`);
+              if (isLastBus) bottomTags.push(`<span style="color:#facc15;font-weight:800;">막차</span>`);
+              if (isBundle) bottomTags.push(`<span style="color:#facc15;font-weight:800;">보따리</span>`);
+              const bottomTagsHtml = bottomTags.length
+                ? `<div style="margin-top:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px;font-size:${isExpanded ? "9.5px" : "7.8px"};line-height:1.1;">${bottomTags.join("")}</div>`
                 : "";
-              bottomHtml = `<div style="display:flex;flex-direction:column;align-items:center;gap:1px;max-width:100%;overflow:hidden;">
+              bottomHtml = `<div style="flex:1 1 auto;width:100%;display:flex;flex-direction:column;align-items:center;gap:1px;max-width:100%;overflow:hidden;">
                 <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:1px;font-size:${isExpanded ? "9.5px" : "7.8px"};line-height:1.1;">
-                  <span style="font-size:${isExpanded ? "10.5px" : "8.8px"};font-weight:800;color:${isTransparentBg && dk ? "#f8fafc" : "#0f172a"};">${seqLabel}</span>${inlineTags.join("")}
+                  <span style="font-size:${isExpanded ? "11.5px" : "9.8px"};font-weight:900;color:${isTransparentBg && dk ? "#f8fafc" : "#0f172a"};">${seqLabel}</span>${inlineTags.join("")}
                 </div>
-                ${nextLineHtml}
+                ${bottomTagsHtml}
               </div>`;
             }
           } else {
             bottomHtml = isManualOff
-              ? `<span style="font-size:9.5px;font-weight:800;line-height:1;color:#15803d;">지정휴</span>`
+              ? `<div style="flex:1 1 auto;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;"><span style="font-size:9.5px;font-weight:800;line-height:1;color:#15803d;">지정휴</span></div>`
               : `<span style="font-size:9px;font-weight:700;line-height:1;color:#64748b;">${dayGroup}조</span>`;
           }
 
@@ -4552,7 +4748,7 @@
       const anchorInputEl = modal.querySelector("#bm-cal-anchor");
       const anchorSaveBtn = modal.querySelector("#bm-cal-anchor-save");
       if (anchorInputEl && anchorSaveBtn) {
-        anchorSaveBtn.addEventListener("click", () => {
+        anchorSaveBtn.addEventListener("click", async () => {
           const v = (anchorInputEl.value || "").trim();
           if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) {
             toast("올바른 날짜를 선택해 주세요");
@@ -4561,9 +4757,25 @@
           anchorDate = v;
           saveOffAnchorDate(v);
           renderCalendar();
-          toast(`1조 휴무 시작일이 ${v}로 설정되었습니다`);
+          anchorSaveBtn.disabled = true;
+          try {
+            await saveSharedOffAnchorDate(v);
+            toast(`1조 휴무 시작일이 전체 사용자에게 적용되었습니다 (${v})`);
+          } catch (e) {
+            toast(`로컬 적용 완료 (서버 저장 실패: ${e?.message || "권한 확인 필요"})`);
+          } finally {
+            anchorSaveBtn.disabled = false;
+          }
         });
       }
+      fetchSharedOffAnchorDate().then((remoteDate) => {
+        if (!remoteDate || !wrap.contains(modal)) return;
+        if (remoteDate !== anchorDate) {
+          anchorDate = remoteDate;
+          if (anchorInputEl) anchorInputEl.value = remoteDate;
+          renderCalendar();
+        }
+      });
 
       groupsEl.addEventListener("click", (e) => {
         const btn = e.target.closest("button[data-cal-group]");
@@ -4778,6 +4990,31 @@
     wrap.querySelectorAll('input[name="bm-theme"]').forEach((r) => {
       r.addEventListener("change", () => applyTheme(r.value));
     });
+    const FONT_SIZE_STORE_KEY = "bm-font-size-px";
+    const FONT_SIZES = [12, 13, 14, 14.5, 15.5, 16.5, 18];
+    const fontDecEl = wrap.querySelector("#bm-font-dec");
+    const fontIncEl = wrap.querySelector("#bm-font-inc");
+    const fontValEl = wrap.querySelector("#bm-font-val");
+    let fontIdx = 3; // 기본 14.5px
+    try {
+      const savedFs = parseFloat(localStorage.getItem(FONT_SIZE_STORE_KEY) || "");
+      const foundIdx = FONT_SIZES.findIndex((s) => s === savedFs);
+      if (foundIdx >= 0) fontIdx = foundIdx;
+    } catch (e) {}
+    const applyFontSize = (idx) => {
+      fontIdx = Math.max(0, Math.min(FONT_SIZES.length - 1, idx));
+      const px = FONT_SIZES[fontIdx];
+      wrap.style.setProperty("--bm-font-px", `${px}px`);
+      if (fontValEl) fontValEl.textContent = `${px}`;
+      if (fontDecEl) fontDecEl.style.opacity = fontIdx <= 0 ? "0.4" : "1";
+      if (fontIncEl) fontIncEl.style.opacity = fontIdx >= FONT_SIZES.length - 1 ? "0.4" : "1";
+      try {
+        localStorage.setItem(FONT_SIZE_STORE_KEY, String(px));
+      } catch (e) {}
+    };
+    if (fontDecEl) fontDecEl.addEventListener("click", () => applyFontSize(fontIdx - 1));
+    if (fontIncEl) fontIncEl.addEventListener("click", () => applyFontSize(fontIdx + 1));
+    applyFontSize(fontIdx);
     const autoSelectDefaultRoute = async () => {
       if ((data.route || "").trim() === DEFAULT_ROUTE) return;
       const tg = getSiteToggle();
