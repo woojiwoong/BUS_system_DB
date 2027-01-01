@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         태진여객_자동배차_자동실행
 // @namespace    https://gateapp.busanbus.or.kr/
-// @version      1.15.7
+// @version      1.15.8
 // @description  gateapp.busanbus.or.kr 자동배차 화면이 열리면 클릭 없이 자동으로 깔끔한 배차표를 띄우고 3초 실시간 자동갱신·즉시 반영·검색·시간간격·다음출발(본인) 표시·노선 선택·Light/Dark 화면 선택을 제공합니다.
 // @match        https://gateapp.busanbus.or.kr/*
 // @run-at       document-idle
@@ -23,7 +23,7 @@
   "use strict";
 
   const OVERLAY_ID = "bm-dispatch-overlay";
-  const SCRIPT_VER = "1.15.7";
+  const SCRIPT_VER = "1.15.8";
   const getScriptVersion = () => {
     try {
       if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) {
@@ -492,8 +492,7 @@
           flex-shrink: 0;
         }
         #${OVERLAY_ID}[data-is-pc="1"] #bm-admin-btn,
-        #${OVERLAY_ID}[data-is-pc="1"] #bm-cal-anchor-save,
-        #${OVERLAY_ID}[data-is-pc="1"] #bm-only {
+        #${OVERLAY_ID}[data-is-pc="1"] #bm-cal-anchor-save {
           display: none !important;
         }
         #${OVERLAY_ID}[data-is-admin="1"] #bm-admin-btn {
@@ -3737,8 +3736,9 @@
           const rowHl = r.hl && !isPc;
           const nextClass = `bm-row bm-grid-cols${rowHl ? " bm-hl" : ""}${isNext ? " bm-next" : ""}`;
           if (rowEl.className !== nextClass) rowEl.className = nextClass;
-          rowEl.style.outline = isNext ? "3px solid #f59e0b" : "none";
-          rowEl.style.outlineOffset = isNext ? "-3px" : "";
+          const showNextBox = isNext && !isPc;
+          rowEl.style.outline = showNextBox ? "3px solid #f59e0b" : "none";
+          rowEl.style.outlineOffset = showNextBox ? "-3px" : "";
           rowEl.style.borderBottom = `1px solid ${rowHl ? "rgba(255,255,255,.18)" : dk ? "#1f2937" : "#f1f5f9"}`;
           rowEl.style.background = rowHl ? "#0052cc" : dk ? "#111827" : "#fff";
           rowEl.style.color = rowHl ? "#fff" : dk ? "#e5e7eb" : "#000";
