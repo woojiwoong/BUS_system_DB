@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         태진여객_자동배차_자동실행
 // @namespace    https://gateapp.busanbus.or.kr/
-// @version      1.15.8
+// @version      1.15.24
 // @description  gateapp.busanbus.or.kr 자동배차 화면이 열리면 클릭 없이 자동으로 깔끔한 배차표를 띄우고 3초 실시간 자동갱신·즉시 반영·검색·시간간격·다음출발(본인) 표시·노선 선택·Light/Dark 화면 선택을 제공합니다.
 // @match        https://gateapp.busanbus.or.kr/*
 // @run-at       document-idle
@@ -23,7 +23,7 @@
   "use strict";
 
   const OVERLAY_ID = "bm-dispatch-overlay";
-  const SCRIPT_VER = "1.15.8";
+  const SCRIPT_VER = "1.15.24";
   const getScriptVersion = () => {
     try {
       if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) {
@@ -398,12 +398,12 @@
     const wrap = document.createElement("div");
     wrap.id = OVERLAY_ID;
     wrap.style.cssText =
-      'position:fixed;inset:0;z-index:2147483647;background:#f1f5f9;display:flex;flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#0f172a;';
+      'position:fixed;top:0;right:0;bottom:0;left:0;overflow:hidden;z-index:2147483647;background:#f1f5f9;display:flex;flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#0f172a;';
 
     wrap.innerHTML = `
       <style>
         #${OVERLAY_ID}, #${OVERLAY_ID} * { box-sizing: border-box; }
-        #${OVERLAY_ID} { overflow-x: hidden; overscroll-behavior-x: none; }
+        #${OVERLAY_ID} { overflow: hidden; overscroll-behavior: none; }
         #${OVERLAY_ID} .bm-top {
           flex: 0 0 auto;
           background: #fff;
@@ -416,6 +416,8 @@
         #${OVERLAY_ID} .bm-top-inner {
           width: 100%;
           max-width: 960px;
+          margin: 0 auto;
+          min-width: 0;
           display: flex;
           flex-direction: column;
           gap: 8px;
@@ -661,8 +663,27 @@
           font-size: clamp(11px, 3vw, 13px);
         }
         #${OVERLAY_ID} .bm-hrow-3 {
-          gap: 4px;
+          gap: 5px;
           flex-wrap: nowrap;
+          min-width: 0;
+        }
+        #${OVERLAY_ID} .bm-q-wrap {
+          flex: 1 1 0;
+          min-width: 0;
+          display: flex;
+          align-items: center;
+          gap: 5px;
+        }
+        @media (max-width: 480px) {
+          #${OVERLAY_ID} .bm-hrow-3 {
+            flex-wrap: wrap;
+            row-gap: 6px;
+            justify-content: space-between;
+          }
+          #${OVERLAY_ID} .bm-hrow-3 .bm-q-wrap {
+            flex: 1 1 100%;
+            width: 100%;
+          }
         }
         #${OVERLAY_ID} .bm-hrow-3 .bm-status {
           flex-shrink: 0;
@@ -723,7 +744,7 @@
         }
         #${OVERLAY_ID} #bm-q {
           flex: 1 1 0;
-          min-width: 68px;
+          min-width: 0;
           height: 32px;
           padding: 0 10px;
           border: 1px solid #cbd5e1;
@@ -764,6 +785,7 @@
         #${OVERLAY_ID} .bm-body {
           flex: 1 1 auto;
           min-height: 0;
+          min-width: 0;
           display: flex;
           flex-direction: column;
           width: 100%;
@@ -1430,6 +1452,26 @@
           white-space: nowrap;
         }
         #${OVERLAY_ID}[data-theme="dark"] .bm-vt-name { color: #f1f5f9; }
+        #${OVERLAY_ID} .bm-vt-eta {
+          display: inline-flex;
+          align-items: center;
+          padding: 2px 6px;
+          border-radius: 6px;
+          background: #fef3c7;
+          color: #92400e;
+          border: 1px solid #f59e0b;
+          font-size: 11.5px;
+          font-weight: 800;
+          line-height: 1.15;
+          white-space: nowrap;
+          flex-shrink: 0;
+          font-variant-numeric: tabular-nums;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-vt-eta {
+          background: #451a03;
+          color: #fde68a;
+          border-color: #d97706;
+        }
         #${OVERLAY_ID} .bm-vt-buses {
           display: flex;
           align-items: center;
@@ -1471,6 +1513,337 @@
           }
         }
 
+
+        /* ===== 1:1 승무원 채팅 & 안 읽음 배지 ===== */
+        #${OVERLAY_ID} .bm-c-driver {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          position: relative;
+          min-width: 0;
+          min-height: 36px;
+          overflow: hidden;
+        }
+        #${OVERLAY_ID} .bm-c-driver:active {
+          opacity: 0.72;
+        }
+        #${OVERLAY_ID} .bm-driver-name {
+          display: inline-block;
+          min-width: 0;
+          max-width: 100%;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        #${OVERLAY_ID} #bm-chat-status {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          height: 22px;
+          padding: 0 7px;
+          border-radius: 999px;
+          font-size: 10.5px;
+          font-weight: 800;
+          letter-spacing: -0.2px;
+          white-space: nowrap;
+          flex-shrink: 0;
+          border: 1px solid #cbd5e1;
+          background: #e2e8f0;
+          color: #475569;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] #bm-chat-status {
+          background: #1e293b;
+          border-color: #475569;
+          color: #94a3b8;
+        }
+        #${OVERLAY_ID} #bm-chat-status.is-on {
+          background: #dcfce7;
+          border-color: #22c55e;
+          color: #166534;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] #bm-chat-status.is-on {
+          background: #14532d;
+          border-color: #22c55e;
+          color: #bbf7d0;
+        }
+        #${OVERLAY_ID} .bm-online-dot {
+          position: absolute;
+          left: 3px;
+          top: 50%;
+          transform: translateY(-50%);
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          background: #22c55e;
+          box-shadow: 0 0 5px rgba(34, 197, 94, 0.75);
+          pointer-events: none;
+          z-index: 2;
+        }
+        #${OVERLAY_ID} .bm-chat-badge {
+          position: absolute;
+          right: 2px;
+          top: 2px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-width: 15px;
+          height: 15px;
+          padding: 0 4px;
+          border-radius: 999px;
+          background: #ef4444;
+          color: #fff;
+          font-size: 9.5px;
+          font-weight: 800;
+          line-height: 1;
+          box-shadow: 0 1px 4px rgba(239, 68, 68, 0.5);
+          font-variant-numeric: tabular-nums;
+          pointer-events: none;
+          z-index: 3;
+          animation: bmChatBadgePop .2s ease-out;
+        }
+        @keyframes bmChatBadgePop {
+          from { transform: scale(0.6); opacity: 0.4; }
+          to { transform: scale(1); opacity: 1; }
+        }
+        #${OVERLAY_ID} .bm-chat-card {
+          pointer-events: auto;
+          width: 236px;
+          max-width: 100%;
+          height: min(35vh, 260px);
+          border-radius: 11px;
+          overflow: hidden;
+          display: flex;
+          flex-direction: column;
+          box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+          background: #bacee0;
+          color: #191919;
+          border: 1.5px solid #93b4d0;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-chat-card {
+          background: #141e2e;
+          color: #f1f5f9;
+          border-color: #334155;
+        }
+        #${OVERLAY_ID} .bm-chat-head {
+          flex: 0 0 auto;
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+          padding: 6px 8px;
+          background: #a9bdce;
+          border-bottom: 1px solid rgba(15, 23, 42, 0.09);
+        }
+        #${OVERLAY_ID} .bm-chat-head-top {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 5px;
+          min-width: 0;
+        }
+        #${OVERLAY_ID} .bm-chat-warn {
+          padding: 3px 5px;
+          border-radius: 5px;
+          background: #fef2f2;
+          color: #b91c1c;
+          border: 1px solid #fca5a5;
+          font-size: 10px;
+          font-weight: 800;
+          line-height: 1.25;
+          text-align: center;
+          letter-spacing: -0.2px;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-chat-warn {
+          background: #450a0a;
+          color: #fecaca;
+          border-color: #ef4444;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-chat-head {
+          background: #0f172a;
+          border-bottom-color: #1e293b;
+        }
+        #${OVERLAY_ID} .bm-chat-title-wrap {
+          display: flex;
+          flex-direction: column;
+          min-width: 0;
+          gap: 1px;
+        }
+        #${OVERLAY_ID} .bm-chat-title {
+          font-size: 12.5px;
+          font-weight: 800;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        #${OVERLAY_ID} .bm-chat-sub {
+          font-size: 10px;
+          font-weight: 600;
+          opacity: 0.72;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        #${OVERLAY_ID} .bm-chat-close {
+          height: 22px;
+          padding: 0 7px;
+          border: none;
+          border-radius: 6px;
+          background: rgba(15, 23, 42, 0.14);
+          color: inherit;
+          font-size: 11px;
+          font-weight: 800;
+          cursor: pointer;
+          flex-shrink: 0;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-chat-close {
+          background: #334155;
+          color: #f8fafc;
+        }
+        #${OVERLAY_ID} .bm-chat-body {
+          flex: 1 1 auto;
+          min-height: 0;
+          overflow-y: auto;
+          -webkit-overflow-scrolling: touch;
+          padding: 6px 7px 8px;
+          display: flex;
+          flex-direction: column;
+          gap: 5px;
+        }
+        #${OVERLAY_ID} .bm-chat-empty {
+          margin: auto;
+          padding: 20px 14px;
+          text-align: center;
+          font-size: 12.5px;
+          font-weight: 600;
+          opacity: 0.68;
+          line-height: 1.45;
+        }
+        #${OVERLAY_ID} .bm-chat-day {
+          align-self: center;
+          padding: 3px 10px;
+          margin: 4px 0;
+          border-radius: 999px;
+          background: rgba(15, 23, 42, 0.16);
+          color: #fff;
+          font-size: 10.5px;
+          font-weight: 700;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-chat-day {
+          background: rgba(148, 163, 184, 0.18);
+          color: #cbd5e1;
+        }
+        #${OVERLAY_ID} .bm-msg-row {
+          display: flex;
+          flex-direction: column;
+          max-width: 82%;
+          gap: 2px;
+        }
+        #${OVERLAY_ID} .bm-msg-row.mine {
+          align-self: flex-end;
+          align-items: flex-end;
+        }
+        #${OVERLAY_ID} .bm-msg-row.peer {
+          align-self: flex-start;
+          align-items: flex-start;
+        }
+        #${OVERLAY_ID} .bm-msg-sender {
+          font-size: 11px;
+          font-weight: 700;
+          opacity: 0.8;
+          padding: 0 4px;
+        }
+        #${OVERLAY_ID} .bm-msg-line {
+          display: flex;
+          align-items: flex-end;
+          gap: 5px;
+        }
+        #${OVERLAY_ID} .bm-msg-row.mine .bm-msg-line {
+          flex-direction: row-reverse;
+        }
+        #${OVERLAY_ID} .bm-msg-bubble {
+          padding: 5px 8px;
+          border-radius: 10px;
+          font-size: 11.5px;
+          line-height: 1.34;
+          word-break: break-word;
+          white-space: pre-wrap;
+          box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+        }
+        #${OVERLAY_ID} .bm-msg-row.mine .bm-msg-bubble {
+          background: #fee500;
+          color: #191919;
+          border-top-right-radius: 4px;
+        }
+        #${OVERLAY_ID} .bm-msg-row.peer .bm-msg-bubble {
+          background: #ffffff;
+          color: #111827;
+          border-top-left-radius: 4px;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-msg-row.peer .bm-msg-bubble {
+          background: #273449;
+          color: #f8fafc;
+        }
+        #${OVERLAY_ID} .bm-msg-time {
+          font-size: 10px;
+          font-weight: 600;
+          opacity: 0.65;
+          white-space: nowrap;
+          flex-shrink: 0;
+          font-variant-numeric: tabular-nums;
+        }
+        #${OVERLAY_ID} .bm-chat-foot {
+          flex: 0 0 auto;
+          display: flex;
+          align-items: flex-end;
+          gap: 4px;
+          padding: 5px 6px max(5px, env(safe-area-inset-bottom));
+          background: #ffffff;
+          border-top: 1px solid #cbd5e1;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-chat-foot {
+          background: #0f172a;
+          border-top-color: #1e293b;
+        }
+        #${OVERLAY_ID} .bm-chat-input {
+          flex: 1 1 auto;
+          min-width: 0;
+          min-height: 28px;
+          max-height: 64px;
+          padding: 5px 7px;
+          border: 1px solid #cbd5e1;
+          border-radius: 7px;
+          background: #f8fafc;
+          color: #0f172a;
+          font-size: 12.5px;
+          line-height: 1.35;
+          font-family: inherit;
+          resize: none;
+          outline: none;
+          touch-action: manipulation;
+        }
+        #${OVERLAY_ID}[data-theme="dark"] .bm-chat-input {
+          background: #1e293b;
+          color: #f8fafc;
+          border-color: #334155;
+        }
+        #${OVERLAY_ID} .bm-chat-send {
+          flex: 0 0 auto;
+          height: 28px;
+          padding: 0 9px;
+          border: none;
+          border-radius: 7px;
+          background: #fee500;
+          color: #191919;
+          font-size: 11.5px;
+          font-weight: 800;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+        #${OVERLAY_ID} .bm-chat-send:disabled {
+          opacity: 0.45;
+          cursor: default;
+        }
+
       </style>
       <div class="bm-top">
         <div class="bm-top-inner">
@@ -1497,7 +1870,10 @@
             <button id="bm-close" type="button">닫기</button>
           </div>
           <div class="bm-hrow bm-hrow-3">
-            <input id="bm-q" type="text" placeholder="회차·시간·차량·승무원·정류소 검색">
+            <div class="bm-q-wrap">
+              <input id="bm-q" type="text" placeholder="회차·시간·차량·승무원·정류소 검색">
+              <span id="bm-chat-status" title="현재 채팅 가능 승무원 0명">채팅 OFF</span>
+            </div>
             <button id="bm-jump" type="button">다음출발</button>
             <div class="bm-status">
               <span id="bm-live"><span class="bm-live-dot"></span>실시간 갱신중</span>
@@ -1551,6 +1927,7 @@
     const adminBtnEl = wrap.querySelector("#bm-admin-btn");
     const creditEl = wrap.querySelector(".bm-credit");
     const verEl = wrap.querySelector(".bm-ver");
+    const chatStatusEl = wrap.querySelector("#bm-chat-status");
     const updateBannerEl = wrap.querySelector("#bm-update-banner");
     const updateTextEl = wrap.querySelector("#bm-update-text");
     const updateBtnEl = wrap.querySelector("#bm-update-btn");
@@ -1596,7 +1973,13 @@
     if (signalHeaderEl) {
       signalHeaderEl.addEventListener("click", toggleSignalTip);
     }
-    wrap.addEventListener("click", closeSignalTip);
+    wrap.addEventListener("click", (e) => {
+      closeSignalTip();
+      const chatModal = wrap.querySelector("#bm-chat-modal");
+      if (chatModal && !chatModal.contains(e.target) && !(e.target && e.target.closest && e.target.closest(".bm-c-driver"))) {
+        closeDriverChatModal();
+      }
+    });
 
     let tTimer = null;
     const toast = (msg) => {
@@ -1797,6 +2180,42 @@
         }
       });
 
+    const gmRequest = ({ method = "GET", url, body = null, headers = {}, timeout = 10000 }) =>
+      new Promise((resolve, reject) => {
+        const dataStr = body === null ? undefined : (typeof body === "string" ? body : JSON.stringify(body));
+        if (typeof GM_xmlhttpRequest === "function") {
+          GM_xmlhttpRequest({
+            method,
+            url,
+            data: dataStr,
+            headers,
+            timeout,
+            onload: (res) => {
+              if (res.status >= 200 && res.status < 300) {
+                resolve({ status: res.status, text: res.responseText || "" });
+              } else {
+                reject(new Error(`HTTP ${res.status}`));
+              }
+            },
+            onerror: () => reject(new Error("네트워크 오류")),
+            ontimeout: () => reject(new Error("요청 시간 초과")),
+          });
+        } else {
+          fetch(url, {
+            method,
+            headers,
+            body: dataStr,
+          })
+            .then(async (r) => {
+              const text = await r.text();
+              if (!r.ok) throw new Error(`HTTP ${r.status}`);
+              return { status: r.status, text };
+            })
+            .then(resolve)
+            .catch(reject);
+        }
+      });
+
     const xmlText = (el, tags) => {
       const lowers = tags.map((t) => t.toLowerCase());
       const children = el.getElementsByTagName("*");
@@ -1977,9 +2396,9 @@
       modal.innerHTML = `
         <div class="bm-lm-card">
           <div class="bm-lm-head">
-            <span style="padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.22);font-size:13px;font-weight:900;letter-spacing:.02em;">${esc(routeNo)}번</span>
+            <span style="display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.22);font-size:13px;font-weight:900;letter-spacing:.02em;white-space:nowrap;flex-shrink:0;">${esc(routeNo)}번</span>
             <strong style="font-size:15px;margin-right:auto;white-space:nowrap;">실시간 노선도</strong>
-            <button id="bm-lm-mine" type="button" style="display:none;height:28px;padding:0 10px;border:none;border-radius:999px;background:#facc15;color:#0f172a;font-size:12px;font-weight:900;cursor:pointer;white-space:nowrap;">내 버스</button>
+            <button id="bm-lm-mine" type="button" style="display:none;align-items:center;justify-content:center;text-align:center;line-height:1;height:28px;padding:0 10px;border:none;border-radius:6px;background:#facc15;color:#0f172a;font-size:12px;font-weight:900;cursor:pointer;white-space:nowrap;">내 버스</button>
             <button id="bm-lm-refresh" type="button" style="height:28px;padding:0 10px;border:1px solid rgba(255,255,255,.45);border-radius:8px;background:rgba(255,255,255,.16);color:#fff;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">새로고침</button>
             <button id="bm-lm-close" type="button" style="height:28px;padding:0 10px;border:none;border-radius:8px;background:rgba(15,23,42,.65);color:#fff;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">닫기</button>
           </div>
@@ -2042,85 +2461,167 @@
         const hasMine = cachedBuses.some(isMyBusItem);
         mineBtn.style.display = hasMine ? "inline-flex" : "none";
 
-        const isWide = window.innerWidth >= 560 && modal.querySelector(".bm-lm-card").clientWidth >= 540;
-        if (isWide) {
-          const PER_ROW = 5;
-          let html = "";
-          for (let i = 0; i < filteredStops.length; i += PER_ROW) {
-            const chunk = filteredStops.slice(i, i + PER_ROW);
-            const rowIdx = Math.floor(i / PER_ROW);
-            const isRev = rowIdx % 2 === 1;
-            const rowStops = isRev ? [...chunk].reverse() : chunk;
-            const hasNextRow = i + PER_ROW < filteredStops.length;
-            const firstDir = chunk[0]?.dir || "상행";
-            const lastDir = chunk[chunk.length - 1]?.dir || firstDir;
-            const lineColor =
-              firstDir === "하행"
-                ? "#059669"
-                : lastDir === "하행"
-                ? "linear-gradient(90deg,#2563eb 0%,#f59e0b 50%,#059669 100%)"
-                : "#2563eb";
-            const uturnColor = lastDir === "하행" ? "#059669" : "#2563eb";
-            const uturnHtml = hasNextRow
-              ? `<div class="bm-sn-uturn ${isRev ? "left" : "right"}" style="border-color:${uturnColor};"></div>`
-              : "";
-            const cells = [];
-            if (isRev && chunk.length < PER_ROW) {
-              for (let k = 0; k < PER_ROW - chunk.length; k++) {
-                cells.push(`<div></div>`);
+        const ETA_TRIP_STORE_KEY = "bm-eta-active-trip";
+        const loadEtaTrip = () => {
+          try {
+            const raw = localStorage.getItem(ETA_TRIP_STORE_KEY);
+            const obj = raw ? JSON.parse(raw) : null;
+            return obj && typeof obj === "object" ? obj : null;
+          } catch (e) {
+            return null;
+          }
+        };
+        const saveEtaTrip = (trip) => {
+          try {
+            if (trip) localStorage.setItem(ETA_TRIP_STORE_KEY, JSON.stringify(trip));
+            else localStorage.removeItem(ETA_TRIP_STORE_KEY);
+          } catch (e) {}
+        };
+        const isAtOriginStop = (pos) => {
+          if (!pos) return true;
+          const nm = String(pos.stopNm || "").trim();
+          return !nm || nm.includes("기점");
+        };
+
+        const todayKey = getTodayKey();
+        const normRouteKey = String(routeNo || "").replace(/번\s*$/, "").trim();
+        let activeTrip = loadEtaTrip();
+        if (activeTrip && (activeTrip.date !== todayKey || activeTrip.route !== normRouteKey)) {
+          activeTrip = null;
+          saveEtaTrip(null);
+        }
+
+        // 현재 본인 버스 위치 확인 (activeTrip.bus 우선)
+        const trackBusNo = (activeTrip && activeTrip.bus) || myBusRaw || "";
+        const myBusPos = trackBusNo ? findBusPosition(trackBusNo, cachedBuses) : null;
+        const myBusOutOnRoad = Boolean(myBusPos && !isAtOriginStop(myBusPos));
+
+        // 1) 이미 출발해 운행 중인 기록이 있다면 한 바퀴 돌아 기점 도착 전까지 유지
+        if (activeTrip) {
+          if (myBusOutOnRoad) {
+            if (!activeTrip.hasLeftOrigin || !activeTrip.hasTurned) {
+              activeTrip.hasLeftOrigin = true;
+              if (myBusPos && myBusPos.dir === "하행") activeTrip.hasTurned = true;
+              saveEtaTrip(activeTrip);
+            }
+          } else if (activeTrip.hasLeftOrigin) {
+            // 기점에 다시 돌아왔을 때만 종료(출발 직후 3분 이내 GPS 튐은 무시)
+            const elapsedMs = Date.now() - Number(activeTrip.startedAtMs || 0);
+            if (elapsedMs >= 3 * 60 * 1000) {
+              activeTrip = null;
+              saveEtaTrip(null);
+            }
+          }
+        }
+
+        // 2) 활성 운행이 없으면 현재 강조행(본인 다음 출발 또는 당일 누적 강조행)에서 새로 설정
+        const nextHlInfo = calcNext();
+        const liveHlRow =
+          (nextHlInfo && nextHlInfo.row) ||
+          (data.rows && data.rows.find((r) => r.hl && String(r.time || "").trim())) ||
+          null;
+        if (!activeTrip && liveHlRow) {
+          const depStr = String(liveHlRow.time || "").trim();
+          const depM = toMin(depStr);
+          if (depM !== null) {
+            activeTrip = {
+              date: todayKey,
+              route: normRouteKey,
+              depTime: depStr,
+              depMin: depM,
+              bus: String(liveHlRow.bus || myBusRaw || "").trim(),
+              hasLeftOrigin: myBusOutOnRoad,
+              hasTurned: Boolean(myBusPos && myBusPos.dir === "하행"),
+              startedAtMs: Date.now(),
+            };
+            saveEtaTrip(activeTrip);
+          }
+        } else if (!activeTrip) {
+          // 메인 표에서 강조행이 방금 사라졌더라도 당일 이력 + 버스가 운행 중이면 복원 유지
+          const mergedHl = getMergedHlRows(routeNo, data.rows);
+          const lastHl = mergedHl && mergedHl.length ? mergedHl[mergedHl.length - 1] : null;
+          if (lastHl && String(lastHl.time || "").trim()) {
+            const lastBusPos = findBusPosition(lastHl.bus || myBusRaw, cachedBuses);
+            if (lastBusPos && !isAtOriginStop(lastBusPos)) {
+              const depStr = String(lastHl.time || "").trim();
+              const depM = toMin(depStr);
+              if (depM !== null) {
+                activeTrip = {
+                  date: todayKey,
+                  route: normRouteKey,
+                  depTime: depStr,
+                  depMin: depM,
+                  bus: String(lastHl.bus || myBusRaw || "").trim(),
+                  hasLeftOrigin: true,
+                  hasTurned: lastBusPos.dir === "하행",
+                  startedAtMs: Date.now() - 5 * 60 * 1000,
+                };
+                saveEtaTrip(activeTrip);
               }
             }
-            rowStops.forEach((st) => {
-              const busesHtml = st.buses.length
-                ? `<div class="bm-sn-buses">${st.buses.map(renderBusChip).join("")}</div>`
+          }
+        } else if (activeTrip && !activeTrip.hasLeftOrigin && liveHlRow) {
+          // 아직 기점 출발 전이면 최신 강조행 출발시간으로 동기화
+          const depStr = String(liveHlRow.time || "").trim();
+          const depM = toMin(depStr);
+          if (depM !== null && (depStr !== activeTrip.depTime || liveHlRow.bus !== activeTrip.bus)) {
+            activeTrip.depTime = depStr;
+            activeTrip.depMin = depM;
+            activeTrip.bus = String(liveHlRow.bus || activeTrip.bus || "").trim();
+            saveEtaTrip(activeTrip);
+          }
+        }
+
+        const baseDepTime = activeTrip ? String(activeTrip.depTime || "").trim() : "";
+        const baseDepMin = activeTrip && Number.isFinite(activeTrip.depMin) ? activeTrip.depMin : null;
+        const UP_ETA_OFFSETS = [
+          { match: (nm) => nm.includes("개금역") || nm.includes("개금초등학교"), min: 20 },
+          { match: (nm) => nm.includes("서부터미널") || nm.includes("사상역"), min: 30 },
+          { match: (nm) => nm.includes("구명역"), min: 50 },
+          { match: (nm) => nm.includes("주공입구"), min: 60 },
+          { match: (nm) => nm.includes("만덕역"), min: 70 },
+        ];
+
+        const rowsHtml = filteredStops
+          .map((st, idx) => {
+            const isDn = st.dir === "하행";
+            const nodeCls = `bm-vt-node${st.isTurnaround ? " turn" : isDn ? " dn" : ""}`;
+            const itemCls = `bm-vt-item${st.buses.length ? " has-bus" : ""}${st.isTurnaround ? " turn-row" : ""}`;
+            const spineStyle =
+              idx === 0
+                ? "top:50%;"
+                : idx === filteredStops.length - 1
+                ? "bottom:50%;"
                 : "";
-              const nodeCls = `bm-sn-node${st.isTurnaround ? " turn" : st.dir === "하행" ? " dn" : ""}${st.buses.length ? " active" : ""}`;
-              const turnTag = st.isTurnaround ? `<span class="bm-sn-turn-tag">회차</span>` : "";
-              cells.push(`
-                <div class="bm-sn-cell">
-                  ${busesHtml}
-                  <div class="${nodeCls}"></div>
-                  <div class="bm-sn-name">${esc(st.stopNm || "-")}</div>
+            const turnTag = st.isTurnaround
+              ? `<span class="bm-sn-turn-tag" style="margin-top:0;flex-shrink:0;">회차</span>`
+              : "";
+            const stopNmStr = String(st.stopNm || "");
+            const etaRule =
+              baseDepMin !== null && st.dir === "상행"
+                ? UP_ETA_OFFSETS.find((rule) => rule.match(stopNmStr))
+                : null;
+            const etaTag = etaRule
+              ? `<span class="bm-vt-eta">${esc(baseDepTime)}+${etaRule.min}=${esc(fmtClock(baseDepMin + etaRule.min))} 도착</span>`
+              : "";
+            const busesHtml = st.buses.length
+              ? `<div class="bm-vt-buses">${st.buses.map(renderBusChip).join("")}</div>`
+              : "";
+            return `
+              <div class="${itemCls}">
+                <div class="bm-vt-spine${isDn ? " dn" : ""}" style="${spineStyle}"></div>
+                <div class="${nodeCls}"></div>
+                <div class="bm-vt-name-wrap">
+                  <span class="bm-vt-name">${esc(st.stopNm || "-")}</span>
+                  ${etaTag}
                   ${turnTag}
                 </div>
-              `);
-            });
-            html += `<div class="bm-sn-row"><div class="bm-sn-line" style="background:${lineColor};"></div>${uturnHtml}${cells.join("")}</div>`;
-          }
-          bodyEl.innerHTML = html;
-        } else {
-          const rowsHtml = filteredStops
-            .map((st, idx) => {
-              const isDn = st.dir === "하행";
-              const nodeCls = `bm-vt-node${st.isTurnaround ? " turn" : isDn ? " dn" : ""}`;
-              const itemCls = `bm-vt-item${st.buses.length ? " has-bus" : ""}${st.isTurnaround ? " turn-row" : ""}`;
-              const spineStyle =
-                idx === 0
-                  ? "top:50%;"
-                  : idx === filteredStops.length - 1
-                  ? "bottom:50%;"
-                  : "";
-              const turnTag = st.isTurnaround
-                ? `<span class="bm-sn-turn-tag" style="margin-top:0;flex-shrink:0;">회차</span>`
-                : "";
-              const busesHtml = st.buses.length
-                ? `<div class="bm-vt-buses">${st.buses.map(renderBusChip).join("")}</div>`
-                : "";
-              return `
-                <div class="${itemCls}">
-                  <div class="bm-vt-spine${isDn ? " dn" : ""}" style="${spineStyle}"></div>
-                  <div class="${nodeCls}"></div>
-                  <div class="bm-vt-name-wrap">
-                    <span class="bm-vt-name">${esc(st.stopNm || "-")}</span>
-                    ${turnTag}
-                  </div>
-                  ${busesHtml}
-                </div>
-              `;
-            })
-            .join("");
-          bodyEl.innerHTML = `<div class="bm-vt-list">${rowsHtml}</div>`;
-        }
+                ${busesHtml}
+              </div>
+            `;
+          })
+          .join("");
+        bodyEl.innerHTML = `<div class="bm-vt-list">${rowsHtml}</div>`;
 
         bodyEl.querySelectorAll(".bm-bus-chip").forEach((btn) => {
           btn.addEventListener("click", (e) => {
@@ -3645,6 +4146,7 @@
       if (isPc) onlyHl = false;
       wrap.setAttribute("data-only-hl", onlyHl ? "1" : "0");
       updateAdminBtnVisibility(data.rows);
+      updateChatStatusBadge();
       routeEl.textContent = `${data.route || DEFAULT_ROUTE}번 ▼`;
       const q = qEl.value.trim().toLowerCase();
       const hlRows = onlyHl ? getMergedHlRows(data.route, data.rows) : [];
@@ -3686,6 +4188,13 @@
         const cDriver = document.createElement("div");
         cDriver.className = "bm-c-driver";
         cDriver.style.cssText = "padding:9px 2px;font-weight:600;";
+        cDriver.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const tName = rowEl.dataset.driverName || cDriver.querySelector(".bm-driver-name")?.textContent?.trim() || "";
+          const tId = rowEl.dataset.driverId || "";
+          if (!tName && !tId) return;
+          openDriverChatModal({ targetId: tId, targetName: tName });
+        });
         const cDir = document.createElement("div");
         cDir.className = "bm-c-dir";
         cDir.style.cssText = "padding:9px 2px;display:flex;align-items:center;justify-content:center;min-width:0;overflow:hidden;";
@@ -3815,8 +4324,48 @@
           } else if (idEl) {
             idEl.remove();
           }
-          if (cDriver.textContent !== r.driver) cDriver.textContent = r.driver;
-          if (cDriver.title) cDriver.title = "";
+          const rawDriverName = (r.driver || "").trim();
+          const rawDriverNoteId = extractIdCandidate(r.note) || (r.note || "").trim();
+          rowEl.dataset.driverName = rawDriverName;
+          rowEl.dataset.driverId = rawDriverNoteId;
+          const chatPeerKey = makeChatKey(rawDriverNoteId, rawDriverName);
+          const myChatInfo = getMyChatIdentity();
+          const isSelfDriver = Boolean(chatPeerKey && myChatInfo.key && chatPeerKey === myChatInfo.key);
+          const unreadCnt = !isSelfDriver && chatPeerKey ? (chatUnreadMap.get(chatPeerKey) || 0) : 0;
+          const isOnlineDriver = !isSelfDriver && chatPeerKey && chatOnlineSet.has(chatPeerKey);
+          let driverNameEl = cDriver.querySelector(".bm-driver-name");
+          if (!driverNameEl) {
+            driverNameEl = document.createElement("span");
+            driverNameEl.className = "bm-driver-name";
+            cDriver.textContent = "";
+            cDriver.appendChild(driverNameEl);
+          }
+          let onlineDotEl = cDriver.querySelector(".bm-online-dot");
+          if (isOnlineDriver) {
+            if (!onlineDotEl) {
+              onlineDotEl = document.createElement("span");
+              onlineDotEl.className = "bm-online-dot";
+              cDriver.insertBefore(onlineDotEl, driverNameEl);
+            }
+          } else if (onlineDotEl) {
+            onlineDotEl.remove();
+          }
+          if (driverNameEl.textContent !== r.driver) driverNameEl.textContent = r.driver;
+          let chatBadgeEl = cDriver.querySelector(".bm-chat-badge");
+          if (unreadCnt > 0) {
+            const badgeTxt = unreadCnt > 99 ? "99+" : String(unreadCnt);
+            if (!chatBadgeEl) {
+              chatBadgeEl = document.createElement("span");
+              chatBadgeEl.className = "bm-chat-badge";
+              cDriver.appendChild(chatBadgeEl);
+            }
+            if (chatBadgeEl.textContent !== badgeTxt) chatBadgeEl.textContent = badgeTxt;
+          } else if (chatBadgeEl) {
+            chatBadgeEl.remove();
+          }
+          cDriver.title = isSelfDriver
+            ? "본인"
+            : (rawDriverName ? `${rawDriverName} 승무원과 1:1 채팅${isOnlineDriver ? " · 접속 중" : ""}${unreadCnt > 0 ? ` (안 읽음 ${unreadCnt})` : ""}` : "");
           const pos = findBusPosition(r.bus, activeBuses);
           const stopColor = rowHl ? "#e0ecff" : dk ? "#e2e8f0" : "#0f172a";
           const originColor = rowHl ? "#fca5a5" : "#ef4444";
@@ -4449,6 +4998,591 @@
         localStorage.setItem(key, JSON.stringify(Array.from(setObj).sort()));
       } catch (e) {}
     };
+    // ===== 승무원 1:1 양방향 채팅 (Firestore REST + 안 읽음 배지) =====
+    const CHAT_COLLECTION = "chats";
+    const CHAT_ROOM_POLL_MS = 2500;   // 채팅창 열려 있을 때 메시지 갱신 주기(2.5초)
+    const CHAT_UNREAD_POLL_MS = 20000; // 배차표에서 안 읽음 배지 확인 주기(20초)
+    const CHAT_READ_STORE_KEY = "bm-chat-last-read";
+    const ONLINE_COLLECTION = "online";
+    const ONLINE_HEARTBEAT_MS = 60000; // 내 접속 상태 갱신 주기(1분)
+    const ONLINE_POLL_MS = 30000;      // 다른 승무원 접속 상태 조회 주기(30초)
+    const ONLINE_TTL_MS = 150000;      // 최근 2.5분 내 활동 시 접속 중으로 표시
+    let chatOnlineSet = new Set();     // online peerKey set
+    let onlineHeartbeatTimer = null;
+    let onlinePollTimer = null;
+    let isFetchingOnline = false;
+    let chatUnreadMap = new Map(); // peerKey -> unread count
+    let chatUnreadTimer = null;
+    let chatRoomTimer = null;
+    let activeChatRoomId = "";
+    let activeChatPeerKey = "";
+    let chatUnreadLoadedOnce = false;
+    let lastUnreadToastSig = "";
+    let isFetchingChatUnread = false;
+
+    const makeChatKey = (idVal, nameVal) => {
+      const cleanId = extractIdCandidate(idVal) || String(idVal || "").trim();
+      if (cleanId && cleanId !== "-") return `id:${cleanId}`;
+      const cleanName = String(nameVal || "").trim();
+      if (cleanName && cleanName !== "-") return `name:${cleanName}`;
+      return "";
+    };
+
+    const safeChatFieldSuffix = (key) =>
+      String(key || "").replace(/[^a-zA-Z0-9]/g, (ch) => `_${ch.charCodeAt(0).toString(16)}`);
+
+    const makeChatRoomId = (aKey, bKey) => {
+      const pair = [String(aKey || ""), String(bKey || "")].sort();
+      return pair.map((k) => encodeURIComponent(k).replace(/%/g, "_")).join("__");
+    };
+
+    const getMyChatIdentity = () => {
+      const myId = String(getRealLoginId() || getLoginId(data.rows) || "").trim();
+      const myName = String(getCurrentUserDriver(data.rows) || "").trim() || (myId ? `기사(${myId})` : "");
+      return {
+        id: myId,
+        name: myName || "나",
+        key: makeChatKey(myId, myName),
+      };
+    };
+
+    const loadLocalChatReads = () => {
+      try {
+        const raw = localStorage.getItem(CHAT_READ_STORE_KEY);
+        const obj = raw ? JSON.parse(raw) : {};
+        return obj && typeof obj === "object" ? obj : {};
+      } catch (e) {
+        return {};
+      }
+    };
+
+    const saveLocalChatRead = (roomId, tsMs) => {
+      if (!roomId) return;
+      try {
+        const map = loadLocalChatReads();
+        const prev = Number(map[roomId] || 0);
+        if (tsMs >= prev) {
+          map[roomId] = tsMs;
+          localStorage.setItem(CHAT_READ_STORE_KEY, JSON.stringify(map));
+        }
+      } catch (e) {}
+    };
+
+    const firestoreDocBase = () =>
+      `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents`;
+
+    const firestoreRunQueryUrl = () =>
+      `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents:runQuery?key=${encodeURIComponent(FIREBASE_API_KEY)}`;
+
+    const firestoreCommitUrl = () =>
+      `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents:commit?key=${encodeURIComponent(FIREBASE_API_KEY)}`;
+
+    const fmtChatClock = (tsMs) => {
+      if (!tsMs) return "";
+      const d = new Date(tsMs);
+      if (Number.isNaN(d.getTime())) return "";
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mm = String(d.getMinutes()).padStart(2, "0");
+      return `${hh}:${mm}`;
+    };
+
+    const fmtChatDay = (tsMs) => {
+      if (!tsMs) return "";
+      const d = new Date(tsMs);
+      if (Number.isNaN(d.getTime())) return "";
+      const days = ["일", "월", "화", "수", "목", "금", "토"];
+      return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 (${days[d.getDay()]})`;
+    };
+
+    const markChatRoomRead = async (roomId, myKey, readTsMs = Date.now()) => {
+      if (!roomId || !myKey) return;
+      saveLocalChatRead(roomId, readTsMs);
+      const safeMy = safeChatFieldSuffix(myKey);
+      const unreadField = `unread_${safeMy}`;
+      const lastReadField = `lastRead_${safeMy}`;
+      const url = `${firestoreDocBase()}/${CHAT_COLLECTION}/${encodeURIComponent(roomId)}?updateMask.fieldPaths=${encodeURIComponent(unreadField)}&updateMask.fieldPaths=${encodeURIComponent(lastReadField)}&key=${encodeURIComponent(FIREBASE_API_KEY)}`;
+      try {
+        await gmRequest({
+          method: "PATCH",
+          url,
+          headers: { "Content-Type": "application/json" },
+          body: {
+            fields: {
+              [unreadField]: { integerValue: "0" },
+              [lastReadField]: { integerValue: String(readTsMs) },
+            },
+          },
+        });
+      } catch (e) {
+        // 방 문서가 아직 없으면 무시
+      }
+    };
+
+    const refreshChatUnreadCounts = async () => {
+      if (isFetchingChatUnread) return;
+      const me = getMyChatIdentity();
+      if (!me.key) return;
+      isFetchingChatUnread = true;
+      try {
+        const res = await gmRequest({
+          method: "POST",
+          url: firestoreRunQueryUrl(),
+          headers: { "Content-Type": "application/json" },
+          body: {
+            structuredQuery: {
+              from: [{ collectionId: CHAT_COLLECTION }],
+              where: {
+                fieldFilter: {
+                  field: { fieldPath: "participants" },
+                  op: "ARRAY_CONTAINS",
+                  value: { stringValue: me.key },
+                },
+              },
+              limit: 100,
+            },
+          },
+        });
+        if (!document.getElementById(OVERLAY_ID)) return;
+        const rows = JSON.parse(res.text);
+        if (!Array.isArray(rows)) return;
+        const safeMy = safeChatFieldSuffix(me.key);
+        const unreadField = `unread_${safeMy}`;
+        const lastReadField = `lastRead_${safeMy}`;
+        const localReads = loadLocalChatReads();
+        const nextMap = new Map();
+        let newlyArrived = null;
+
+        rows.forEach((item) => {
+          const doc = item && item.document;
+          if (!doc || !doc.name || !doc.fields) return;
+          const parts = doc.name.split("/");
+          const roomId = parts[parts.length - 1] || "";
+          const fields = doc.fields;
+          const participants = Array.isArray(fields.participants?.arrayValue?.values)
+            ? fields.participants.arrayValue.values.map((v) => String(v.stringValue || "")).filter(Boolean)
+            : [];
+          const peerKey = participants.find((p) => p !== me.key) || "";
+          if (!peerKey) return;
+          if (activeChatRoomId && roomId === activeChatRoomId) return;
+
+          const lastAt = Number(fields.lastAt?.integerValue || 0);
+          const lastSenderKey = String(fields.lastSenderKey?.stringValue || "");
+          const lastSenderName = String(fields.lastSenderName?.stringValue || "승무원");
+          const lastText = String(fields.lastText?.stringValue || "");
+          const remoteReadAt = Number(fields[lastReadField]?.integerValue || 0);
+          const localReadAt = Number(localReads[roomId] || 0);
+          const effectiveReadAt = Math.max(remoteReadAt, localReadAt);
+          let cnt = Number(fields[unreadField]?.integerValue || 0);
+          if (lastSenderKey && lastSenderKey !== me.key && lastAt > effectiveReadAt) {
+            if (cnt <= 0) cnt = 1;
+          } else if (lastAt <= effectiveReadAt) {
+            cnt = 0;
+          }
+          if (cnt > 0) {
+            nextMap.set(peerKey, (nextMap.get(peerKey) || 0) + cnt);
+            const sig = `${roomId}|${lastAt}`;
+            if (chatUnreadLoadedOnce && lastSenderKey !== me.key && lastAt > effectiveReadAt && sig !== lastUnreadToastSig) {
+              if (!newlyArrived || lastAt > newlyArrived.lastAt) {
+                newlyArrived = { sig, lastAt, senderName: lastSenderName, text: lastText };
+              }
+            }
+          }
+        });
+
+        let changed = nextMap.size !== chatUnreadMap.size;
+        if (!changed) {
+          for (const [k, v] of nextMap) {
+            if (chatUnreadMap.get(k) !== v) {
+              changed = true;
+              break;
+            }
+          }
+        }
+        chatUnreadMap = nextMap;
+        chatUnreadLoadedOnce = true;
+        if (changed) render();
+        if (newlyArrived) {
+          lastUnreadToastSig = newlyArrived.sig;
+          const preview = newlyArrived.text.length > 22 ? `${newlyArrived.text.slice(0, 22)}…` : newlyArrived.text;
+          toast(`💬 ${newlyArrived.senderName}: ${preview}`);
+        }
+      } catch (e) {
+        // 규칙 미적용/네트워크 오류 시 기존 화면 유지
+      } finally {
+        isFetchingChatUnread = false;
+      }
+    };
+
+    const publishMyOnlineStatus = async (isLeaving = false) => {
+      const me = getMyChatIdentity();
+      if (!me.key) return;
+      const docId = safeChatFieldSuffix(me.key);
+      const lastSeen = isLeaving ? 0 : Date.now();
+      const url = `${firestoreDocBase()}/${ONLINE_COLLECTION}/${encodeURIComponent(docId)}?updateMask.fieldPaths=key&updateMask.fieldPaths=name&updateMask.fieldPaths=lastSeen&key=${encodeURIComponent(FIREBASE_API_KEY)}`;
+      try {
+        await gmRequest({
+          method: "PATCH",
+          url,
+          headers: { "Content-Type": "application/json" },
+          body: {
+            fields: {
+              key: { stringValue: me.key },
+              name: { stringValue: me.name || "" },
+              lastSeen: { integerValue: String(lastSeen) },
+            },
+          },
+          timeout: 6000,
+        });
+      } catch (e) {
+        // 규칙 미적용/네트워크 오류 시 무시
+      }
+    };
+
+    const refreshOnlineStatuses = async () => {
+      if (isFetchingOnline) return;
+      isFetchingOnline = true;
+      try {
+        const url = `${firestoreDocBase()}/${ONLINE_COLLECTION}?pageSize=200&key=${encodeURIComponent(FIREBASE_API_KEY)}&t=${Date.now()}`;
+        const res = await gmRequest({ method: "GET", url, timeout: 8000 });
+        if (!document.getElementById(OVERLAY_ID)) return;
+        const json = JSON.parse(res.text || "{}");
+        const docs = Array.isArray(json.documents) ? json.documents : [];
+        const nowMs = Date.now();
+        const nextSet = new Set();
+        docs.forEach((d) => {
+          const f = d && d.fields;
+          if (!f) return;
+          const k = String(f.key?.stringValue || "").trim();
+          const lastSeen = Number(f.lastSeen?.integerValue || 0);
+          if (k && lastSeen > 0 && nowMs - lastSeen <= ONLINE_TTL_MS) {
+            nextSet.add(k);
+          }
+        });
+        let changed = nextSet.size !== chatOnlineSet.size;
+        if (!changed) {
+          for (const k of nextSet) {
+            if (!chatOnlineSet.has(k)) {
+              changed = true;
+              break;
+            }
+          }
+        }
+        chatOnlineSet = nextSet;
+        updateChatStatusBadge();
+        if (changed) render();
+      } catch (e) {
+        // 규칙 미적용/네트워크 오류 시 기존 화면 유지
+      } finally {
+        isFetchingOnline = false;
+      }
+    };
+
+    const updateChatStatusBadge = () => {
+      if (!chatStatusEl) return;
+      const me = getMyChatIdentity();
+      let cnt = 0;
+      for (const k of chatOnlineSet) {
+        if (k && k !== me.key) cnt += 1;
+      }
+      const isOn = cnt > 0;
+      chatStatusEl.textContent = isOn ? "채팅 ON" : "채팅 OFF";
+      chatStatusEl.classList.toggle("is-on", isOn);
+      chatStatusEl.title = isOn ? `현재 채팅 가능 승무원 ${cnt}명` : "현재 접속 중인 다른 승무원이 없습니다";
+    };
+
+    const startOnlineStatusPolling = () => {
+      if (onlineHeartbeatTimer) {
+        clearInterval(onlineHeartbeatTimer);
+        onlineHeartbeatTimer = null;
+      }
+      if (onlinePollTimer) {
+        clearInterval(onlinePollTimer);
+        onlinePollTimer = null;
+      }
+      publishMyOnlineStatus(false);
+      refreshOnlineStatuses();
+      onlineHeartbeatTimer = setInterval(() => publishMyOnlineStatus(false), ONLINE_HEARTBEAT_MS);
+      onlinePollTimer = setInterval(refreshOnlineStatuses, ONLINE_POLL_MS);
+    };
+
+    const startChatUnreadPolling = () => {
+      if (chatUnreadTimer) {
+        clearInterval(chatUnreadTimer);
+        chatUnreadTimer = null;
+      }
+      refreshChatUnreadCounts();
+      chatUnreadTimer = setInterval(refreshChatUnreadCounts, CHAT_UNREAD_POLL_MS);
+    };
+
+    const closeDriverChatModal = () => {
+      if (chatRoomTimer) {
+        clearInterval(chatRoomTimer);
+        chatRoomTimer = null;
+      }
+      activeChatRoomId = "";
+      activeChatPeerKey = "";
+      const old = wrap.querySelector("#bm-chat-modal");
+      if (old) old.remove();
+    };
+
+    const openDriverChatModal = async ({ targetId = "", targetName = "" }) => {
+      const me = getMyChatIdentity();
+      if (!me.key) {
+        toast("로그인 아이디 확인 후 채팅할 수 있습니다");
+        return;
+      }
+      const peerKey = makeChatKey(targetId, targetName);
+      if (!peerKey) {
+        toast("상대 승무원 정보를 확인하지 못했습니다");
+        return;
+      }
+      if (peerKey === me.key) {
+        toast("본인과는 채팅할 수 없습니다");
+        return;
+      }
+      closeDriverChatModal();
+      const roomId = makeChatRoomId(me.key, peerKey);
+      activeChatRoomId = roomId;
+      activeChatPeerKey = peerKey;
+      const displayPeer = targetName || targetId || "승무원";
+      const isPeerOnline = chatOnlineSet.has(peerKey);
+      const subPeer = `${isPeerOnline ? "● 접속 중" : "오프라인"}${targetId ? ` · 사번 ${targetId}` : ""}`;
+
+      if (chatUnreadMap.has(peerKey)) {
+        chatUnreadMap.delete(peerKey);
+        render();
+      }
+
+      const modal = document.createElement("div");
+      modal.id = "bm-chat-modal";
+      modal.style.cssText =
+        "position:fixed;left:10px;bottom:max(40px,calc(env(safe-area-inset-bottom) + 34px));max-width:calc(100% - 20px);z-index:2147483647;pointer-events:none;display:flex;align-items:flex-end;justify-content:flex-start;";
+      modal.innerHTML = `
+        <div class="bm-chat-card" role="dialog" aria-label="${esc(displayPeer)} 1:1 채팅">
+          <div class="bm-chat-head">
+            <div class="bm-chat-head-top">
+              <div class="bm-chat-title-wrap">
+                <div class="bm-chat-title">${esc(displayPeer)}</div>
+                <div class="bm-chat-sub">${esc(subPeer)}</div>
+              </div>
+              <button id="bm-chat-close" class="bm-chat-close" type="button">닫기</button>
+            </div>
+            <div class="bm-chat-warn">⚠ 운행중에는 절대 채팅을 하지 마세요</div>
+          </div>
+          <div id="bm-chat-body" class="bm-chat-body">
+            <div class="bm-chat-empty">대화 내용을 불러오는 중…</div>
+          </div>
+          <form id="bm-chat-form" class="bm-chat-foot">
+            <textarea id="bm-chat-input" class="bm-chat-input" rows="1" placeholder="메시지 입력…"></textarea>
+            <button id="bm-chat-send" class="bm-chat-send" type="submit">전송</button>
+          </form>
+        </div>
+      `;
+      modal.addEventListener("click", (e) => {
+        if (e.target === modal) closeDriverChatModal();
+      });
+      wrap.appendChild(modal);
+
+      const bodyEl = modal.querySelector("#bm-chat-body");
+      const formEl = modal.querySelector("#bm-chat-form");
+      const inputEl = modal.querySelector("#bm-chat-input");
+      const sendBtn = modal.querySelector("#bm-chat-send");
+      modal.querySelector("#bm-chat-close").addEventListener("click", closeDriverChatModal);
+
+      let lastRenderSig = "";
+      let isPollingMsgs = false;
+      let isSending = false;
+      let loadedOnce = false;
+      let lastMarkedReadAt = 0;
+
+      const resizeInput = () => {
+        inputEl.style.height = "auto";
+        inputEl.style.height = `${Math.min(64, Math.max(28, inputEl.scrollHeight))}px`;
+      };
+      inputEl.addEventListener("input", resizeInput);
+      inputEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+          e.preventDefault();
+          if (typeof formEl.requestSubmit === "function") formEl.requestSubmit();
+          else formEl.dispatchEvent(new Event("submit", { cancelable: true }));
+        }
+      });
+
+      const renderMessages = (msgs, forceBottom = false) => {
+        if (!document.getElementById("bm-chat-modal") || activeChatRoomId !== roomId) return;
+        const sig = msgs.map((m) => `${m.id}|${m.createdAt}|${m.text}`).join(";");
+        if (sig === lastRenderSig && !forceBottom) return;
+        const nearBottom = !loadedOnce || (bodyEl.scrollHeight - bodyEl.scrollTop - bodyEl.clientHeight < 90);
+        lastRenderSig = sig;
+        if (!msgs.length) {
+          bodyEl.innerHTML = `<div class="bm-chat-empty">아직 대화가 없습니다.<br>아래 입력창에 첫 메시지를 보내 보세요.</div>`;
+          return;
+        }
+        let html = "";
+        let prevDay = "";
+        msgs.forEach((m) => {
+          const dayTxt = fmtChatDay(m.createdAt);
+          if (dayTxt && dayTxt !== prevDay) {
+            prevDay = dayTxt;
+            html += `<div class="bm-chat-day">${esc(dayTxt)}</div>`;
+          }
+          const isMine = m.senderKey === me.key;
+          const cls = isMine ? "mine" : "peer";
+          const senderHtml = !isMine ? `<div class="bm-msg-sender">${esc(m.senderName || displayPeer)}</div>` : "";
+          html += `<div class="bm-msg-row ${cls}">${senderHtml}<div class="bm-msg-line"><div class="bm-msg-bubble">${esc(m.text)}</div><span class="bm-msg-time">${esc(fmtChatClock(m.createdAt))}</span></div></div>`;
+        });
+        bodyEl.innerHTML = html;
+        if (forceBottom || nearBottom) {
+          bodyEl.scrollTop = bodyEl.scrollHeight;
+        }
+      };
+
+      const fetchRoomMessages = async (forceBottom = false) => {
+        if (isPollingMsgs || activeChatRoomId !== roomId) return;
+        isPollingMsgs = true;
+        try {
+          const url = `${firestoreDocBase()}/${CHAT_COLLECTION}/${encodeURIComponent(roomId)}/messages?pageSize=120&key=${encodeURIComponent(FIREBASE_API_KEY)}&t=${Date.now()}`;
+          const res = await gmRequest({ method: "GET", url });
+          if (!document.getElementById("bm-chat-modal") || activeChatRoomId !== roomId) return;
+          const json = JSON.parse(res.text || "{}");
+          const docs = Array.isArray(json.documents) ? json.documents : [];
+          const msgs = docs
+            .map((d) => {
+              const f = d.fields || {};
+              const parts = String(d.name || "").split("/");
+              return {
+                id: parts[parts.length - 1] || "",
+                senderKey: String(f.senderKey?.stringValue || ""),
+                senderName: String(f.senderName?.stringValue || ""),
+                text: String(f.text?.stringValue || ""),
+                createdAt: Number(f.createdAt?.integerValue || 0),
+              };
+            })
+            .filter((m) => m.text !== "")
+            .sort((a, b) => a.createdAt - b.createdAt);
+
+          renderMessages(msgs, forceBottom);
+          const newest = msgs.length ? msgs[msgs.length - 1] : null;
+          if (!loadedOnce || (newest && newest.createdAt > lastMarkedReadAt)) {
+            const markTs = Math.max(Date.now(), newest ? newest.createdAt : 0);
+            lastMarkedReadAt = markTs;
+            markChatRoomRead(roomId, me.key, markTs);
+          }
+          loadedOnce = true;
+        } catch (err) {
+          if (!loadedOnce && document.getElementById("bm-chat-modal")) {
+            bodyEl.innerHTML = `<div class="bm-chat-empty">메시지를 불러오지 못했습니다.<br><small>${esc((err && err.message) ? err.message : err)}</small></div>`;
+          }
+        } finally {
+          isPollingMsgs = false;
+        }
+      };
+
+      const sendChatMessage = async (text) => {
+        const clean = String(text || "").trim();
+        if (!clean || isSending) return;
+        isSending = true;
+        sendBtn.disabled = true;
+        const nowMs = Date.now();
+        try {
+          const msgUrl = `${firestoreDocBase()}/${CHAT_COLLECTION}/${encodeURIComponent(roomId)}/messages?key=${encodeURIComponent(FIREBASE_API_KEY)}`;
+          await gmRequest({
+            method: "POST",
+            url: msgUrl,
+            headers: { "Content-Type": "application/json" },
+            body: {
+              fields: {
+                senderKey: { stringValue: me.key },
+                senderName: { stringValue: me.name },
+                text: { stringValue: clean },
+                createdAt: { integerValue: String(nowMs) },
+              },
+            },
+          });
+
+          const safeMy = safeChatFieldSuffix(me.key);
+          const safePeer = safeChatFieldSuffix(peerKey);
+          const docName = `projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/${CHAT_COLLECTION}/${roomId}`;
+          try {
+            await gmRequest({
+              method: "POST",
+              url: firestoreCommitUrl(),
+              headers: { "Content-Type": "application/json" },
+              body: {
+                writes: [
+                  {
+                    update: {
+                      name: docName,
+                      fields: {
+                        participants: {
+                          arrayValue: {
+                            values: [
+                              { stringValue: me.key },
+                              { stringValue: peerKey },
+                            ],
+                          },
+                        },
+                        lastText: { stringValue: clean },
+                        lastSenderKey: { stringValue: me.key },
+                        lastSenderName: { stringValue: me.name },
+                        lastAt: { integerValue: String(nowMs) },
+                        [`unread_${safeMy}`]: { integerValue: "0" },
+                        [`lastRead_${safeMy}`]: { integerValue: String(nowMs) },
+                      },
+                    },
+                    updateMask: {
+                      fieldPaths: [
+                        "participants",
+                        "lastText",
+                        "lastSenderKey",
+                        "lastSenderName",
+                        "lastAt",
+                        `unread_${safeMy}`,
+                        `lastRead_${safeMy}`,
+                      ],
+                    },
+                    updateTransforms: [
+                      {
+                        fieldPath: `unread_${safePeer}`,
+                        increment: { integerValue: "1" },
+                      },
+                    ],
+                  },
+                ],
+              },
+            });
+          } catch (metaErr) {
+            // commit 실패 시에도 메시지는 이미 저장됨
+          }
+
+          saveLocalChatRead(roomId, nowMs);
+          lastMarkedReadAt = nowMs;
+          inputEl.value = "";
+          resizeInput();
+          await fetchRoomMessages(true);
+        } catch (err) {
+          toast(`전송 실패: ${(err && err.message) ? err.message : "네트워크 오류"}`);
+        } finally {
+          isSending = false;
+          if (document.getElementById("bm-chat-modal")) {
+            sendBtn.disabled = false;
+            inputEl.focus();
+          }
+        }
+      };
+
+      formEl.addEventListener("submit", (e) => {
+        e.preventDefault();
+        sendChatMessage(inputEl.value);
+      });
+
+      setTimeout(() => {
+        if (document.getElementById("bm-chat-modal")) inputEl.focus();
+      }, 40);
+      await fetchRoomMessages(true);
+      chatRoomTimer = setInterval(() => fetchRoomMessages(false), CHAT_ROOM_POLL_MS);
+    };
+
     const closeOffCalendarModal = () => {
       const old = wrap.querySelector("#bm-off-cal-modal");
       if (old) old.remove();
@@ -4941,8 +6075,22 @@
     refreshEl.addEventListener("click", openOffCalendarModal);
 
     wrap.querySelector("#bm-close").addEventListener("click", () => {
+      closeDriverChatModal();
       closeOffCalendarModal();
       closeAdminPinModal();
+      if (chatUnreadTimer) {
+        clearInterval(chatUnreadTimer);
+        chatUnreadTimer = null;
+      }
+      if (onlineHeartbeatTimer) {
+        clearInterval(onlineHeartbeatTimer);
+        onlineHeartbeatTimer = null;
+      }
+      if (onlinePollTimer) {
+        clearInterval(onlinePollTimer);
+        onlinePollTimer = null;
+      }
+      publishMyOnlineStatus(true);
       closeAdminModal();
       closeLineModal();
       closeMapModal();
@@ -5158,6 +6306,9 @@
       if (document.visibilityState && document.visibilityState !== "visible") return;
       if (!document.getElementById(OVERLAY_ID)) return;
       recordCurrentPresence(true, true);
+      refreshChatUnreadCounts();
+      publishMyOnlineStatus(false);
+      refreshOnlineStatuses();
       if (Date.now() - lastUpdateCheckMs >= 60000) {
         checkScriptUpdate(false);
       }
@@ -5184,6 +6335,8 @@
     applyTheme(theme);
     startAuto(); // 실시간 갱신 자동 시작
     startTableBimsPolling(); // 메인 테이블 정류소/상·하행 자동 갱신
+    startChatUnreadPolling(); // 승무원 1:1 채팅 안 읽음 배지 확인
+    startOnlineStatusPolling(); // 승무원 실시간 접속 중(초록 점) 표시
     checkScriptUpdate(); // 서버 새 버전 확인
     updateCheckTimer = setInterval(checkScriptUpdate, UPDATE_CHECK_INTERVAL_MS);
     autoSelectDefaultRoute();
